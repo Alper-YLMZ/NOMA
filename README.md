@@ -21,10 +21,6 @@ NOMA est un assistant IA local conçu pour adapter les modèles, les moteurs d'i
 
 > État du dépôt : la présentation de la 0.3.0 est disponible. L'intégralité des sources reste à importer sur la branche principale. Les versions distribuées, lorsqu'elles sont publiées, sont accessibles dans Releases.
 
-<p align="center">
-  <img src="./docs/images/models.webp" width="760" alt="Aperçu des réglages de NOMA, extrait des ressources du projet">
-</p>
-
 ## Ce que propose NOMA 0.3.0
 
 | Fonctionnalité | Description |
