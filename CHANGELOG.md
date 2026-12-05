@@ -1,0 +1,38 @@
+# Historique des versions
+
+## 0.3.0 — première étape de refonte locale, 5 décembre 2026
+
+- Chat dimensionné autour de la fenêtre, saisie ancrée et modes compacts ; défilement respectant la relecture.
+- Paramètres navigables et recherchables ; apparence indépendante, profil facultatif enrichi et désactivable.
+- Century Gothic, navigation des dossiers plus discrète, identité vectorielle et ICO multi-résolutions.
+- Moniteur temporel avec statistiques complètes, capteurs identifiés et historique borné ; fournisseur AMD persistant et sorties vidéo regroupées par adresse PCI.
+- Régulation conservant le verrou thermique du composant concerné lors d'une perte de capteur, entre chargements et générations.
+- Essais approfondis par catégorie, résultats détaillés, courbes enregistrées, cache explicite et tests ciblés d'un moteur.
+- Choix multicritère du moteur, exploitation de catégories mesurées pour le routage et calcul rationnel local sans modèle.
+- Édition/régénération dans une discussion dérivée ; continuation de blocs de code ouverts et garde contre les segments répétés.
+- Parcours photo dédié avec stockage et retrait du complément ; remplacement Windows avec restauration des fichiers en cas d'échec.
+- Cette étape ne livre ni LibreHardwareMonitor/PawnIO, ni WebView2, NPU ou NOMA Developer.
+
+## 0.2.2 — version expérimentale préparée le 5 décembre 2026
+
+- Diagnostics consultables depuis une ancienne réponse, même après plus de 100 générations.
+- Chargement, actualisation et erreurs des diagnostics explicitement affichés ; motifs de fin traduits.
+- Une écriture de journal bloquée ne peut plus retenir indéfiniment la fin d’une réponse. Un journal actif désigné est protégé de la purge.
+- Validation renforcée des messages reçus et suppression d’une donnée de rafraîchissement visuel de l’historique.
+- Les opérations arithmétiques courtes sont reconnues plus largement par le routage automatique, y compris les additions et formulations françaises.
+- Export des sources renforcé, contrôles de publication et fichiers communautaires GitHub.
+
+## 0.2.1 — 5 décembre 2026
+
+- Formules LaTeX locales avec KaTeX, y compris les formules en ligne.
+- Génération jusqu’à la fin du modèle, avec reprise à saturation de contexte.
+- Réduction de cadence et attente de refroidissement avec reprise, sans échéance de pause.
+- Journaux locaux détaillés par génération, compteurs du moteur et export compressé.
+
+## 0.2.0 — 4 décembre 2026
+
+- Alternatives de modèles par niveau, essai avant activation et retour à la sélection automatique.
+- Benchmarks persistants, profil de ressources et températures selon les sondes disponibles.
+- Documentation open source et validation des moteurs CPU/Vulkan sur la machine de développement.
+
+Les essais matériels décrivent les machines testées ; ils ne constituent pas une garantie de compatibilité universelle.

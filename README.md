@@ -1,104 +1,70 @@
-<p align="center"><img src="public/assets/noma-mark.png" width="96" alt="NOMA"></p>
+<p align="center">
+  <img src="./public/assets/noma-mark.svg" width="110" alt="Logo NOMA">
+</p>
 <h1 align="center">NOMA</h1>
-<p align="center"><strong>Une IA locale à la mesure de votre ordinateur.</strong><br>Neural Orchestration, Machine Adaptation</p>
+<p align="center"><strong>Local AI. Built around your hardware.</strong><br>
+Une IA locale à la mesure de votre ordinateur.<br>
+<sub>Neural Orchestration, Machine Adaptation</sub></p>
 
-NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et choisit le niveau d’effort pour chaque question. Vous pouvez conserver les recommandations ou attribuer un modèle compatible à chaque niveau de réflexion.
+<p align="center">
+  <a href="./CHANGELOG.md">Versions</a> ·
+  <a href="./CONTRIBUTING.md">Contribuer</a> ·
+  <a href="./SECURITY.md">Sécurité</a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases">Releases</a>
+</p>
 
-[Dépôt GitHub](https://github.com/Alper-YLMZ/NOMA) · [Contribuer](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Historique des versions](CHANGELOG.md)
+---
 
-**Version 0.2.2, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
+**Version 0.3.0 — expérimentale · Windows 10/11 x64 · [MIT](./LICENSE)**
 
-## Ce qui fonctionne
+NOMA est un assistant IA local conçu pour adapter les modèles, les moteurs d'inférence et l'effort de génération aux capacités de chaque ordinateur. Le calibrage mesure les performances de la machine, propose des modèles compatibles et laisse l'utilisateur libre de modifier ses choix.
 
-- Personnalisation facultative, thèmes clair, anthracite et système ; calibrage avant la première discussion.
-- Routage Automatique, Instantané, Confort, Réfléchi et Approfondi. Les questions de calcul et de mécanique privilégient le profil de réflexion.
-- Alternatives compatibles avec la mémoire disponible, choix manuel par niveau, essai avant activation et retour aux recommandations.
-- Mesures enregistrées : chargement, premier token, débit, durée, RAM résidente, marge mémoire et, lorsque disponibles, VRAM, températures et énergie GPU échantillonnée.
-- Pause/reprise manuelle ; cadence réduite ou attente de refroidissement sans abandon de la réponse. Mémoire critique : arrêt de sécurité. Les pauses conservent la mémoire du modèle sans durée maximale imposée.
-- Formules LaTeX rendues localement avec KaTeX, code coloré et copiable ; diagnostics compressés par génération avec compteurs exacts du moteur, températures disponibles et changements de cadence.
-- Historique local, recherche, dossiers, renommage, épinglage, proposition de classement, Markdown et code coloré.
-- Photos sur matériel compatible après préparation du modèle visuel ; fichiers texte ; recherche Web facultative et explicitement activée.
-- API locale compatible avec une partie de l’API OpenAI, protégée par clé et désactivée par défaut. Exposition LAN facultative.
-- Setup par utilisateur, menu Démarrer, inscription dans les applications Windows et désinstalleur. Les discussions et modèles sont conservés à la désinstallation.
+> État du dépôt : la présentation de la 0.3.0 est disponible. L'intégralité des sources reste à importer sur la branche principale. Les versions distribuées, lorsqu'elles sont publiées, sont accessibles dans Releases.
 
-![Réglages NOMA](docs/images/models.jpg)
+<p align="center">
+  <img src="./docs/images/models.webp" width="760" alt="Aperçu des réglages de NOMA, extrait des ressources du projet">
+</p>
 
-## Installation et premier lancement
+## Ce que propose NOMA 0.3.0
 
-Utilisez un setup construit depuis cette source ou un installateur publié dans les [Releases du dépôt officiel](https://github.com/Alper-YLMZ/NOMA/releases). La préparation locale d’une version n’implique pas que sa release GitHub soit déjà publiée. Vérifiez les empreintes SHA-256 fournies avec chaque distribution.
+| Fonctionnalité | Description |
+| --- | --- |
+| Intelligence adaptative | Calibrage local, sélection automatique et choix manuel des modèles par niveau. |
+| Cinq niveaux | Automatique, Instantané, Confort, Réfléchi, Approfondi. |
+| Ressources matérielles | CPU, GPU compatibles, suivi de la mémoire, températures disponibles et régulation thermique. |
+| Benchmarks | Essais rapides ou approfondis, résultats par catégorie, mesures et export JSON. |
+| Conversation | Historique, dossiers, recherche, Markdown, LaTeX et code coloré. |
+| Interface | Chat redimensionnable, saisie ancrée et paramètres par catégories. |
+| Confidentialité | Génération locale, pas de compte ni de télémétrie automatique. |
+| Outils | Calcul arithmétique déterministe, pièces jointes, photos compatibles et recherche Web facultative. |
 
-Le lanceur et le setup ne sont pas encore signés Authenticode ; une signature de distribution reste prévue. Ne désactivez pas votre antivirus pour installer NOMA. Le runtime Python officiel et les téléchargements de modèles/moteurs sont vérifiés séparément.
+## Matériel et compatibilité
 
-1. Lancez le setup, choisissez le dossier et le raccourci facultatif.
-2. Choisissez votre thème et, si souhaité, votre prénom et quelques préférences.
-3. Lancez le calibrage obligatoire. Seuls les modèles sélectionnés et le moteur nécessaire sont téléchargés ; les fichiers sont vérifiés par SHA-256.
-4. Discutez en local. Dans **Réglages → Personnaliser les modèles par niveau**, essayez une alternative si le compromis vitesse/pertinence ne vous convient pas.
+- **CPU Intel/AMD x64 :** llama.cpp CPU.
+- **AMD / Intel :** Vulkan selon le matériel et le moteur disponibles.
+- **NVIDIA :** CUDA ou repli Vulkan/CPU ; validation physique à élargir.
+- **ROCm / SYCL :** chemins expérimentaux, dépendants des runtimes compatibles.
 
-Après une mise à jour depuis 0.1, relancez le calibrage proposé pour bénéficier des nouvelles recommandations ; le profil précédent reste utilisable en attendant.
+Les GPU intégrés, les capteurs et les modèles ne sont pas universellement compatibles. LibreHardwareMonitor/PawnIO, le NPU, WebView2 et les portages macOS/Linux ne sont pas livrés dans la 0.3.0.
 
-Une connexion est nécessaire aux téléchargements initiaux. Après préparation, la génération fonctionne sans Internet. La recherche Web envoie la question au moteur de recherche lorsqu’elle est activée ; le modèle de génération reste local. Pas de compte ni de télémétrie automatique.
+## Mesurer, plutôt que promettre
 
-## Moteurs et matériel
+NOMA enregistre le temps de chargement, le temps avant le premier token, le débit, la durée de génération, la mémoire et les températures lorsqu'elles sont accessibles. Les essais approfondis évaluent plusieurs catégories de tâches.
 
-| Matériel | Chemin actuel | État |
-| --- | --- | --- |
-| CPU Intel/AMD x64 | llama.cpp CPU, threads bornés | Intégré, testé sur Ryzen 5800X |
-| GPU AMD / Intel | Vulkan, avec offload CPU/GPU selon capacité | Intégré, testé sur RX 6700 XT ; autres GPU à valider |
-| GPU NVIDIA | CUDA 12.4, puis repli Vulkan/CPU | Intégré avec artefacts officiels figés ; matériel NVIDIA non testé dans cette passe |
-| AMD ROCm / Intel SYCL | Adaptateurs llama.cpp et manifestes figés | Expérimental, essayé si runtime optionnel déjà préparé ; dépendances et compatibilité à valider |
-| Apple Silicon | Metal / MLX | Portage prévu, non intégré |
-| NPU | ONNX Runtime GenAI et modèles spécifiques | Prévu, non intégré ; aucun support universel annoncé |
+Le projet ne revendique pas encore une supériorité sur Ollama ou LM Studio : il faut des comparaisons reproductibles sur plusieurs configurations, à qualité et conditions comparables.
 
-Le calibrage compare les moteurs candidats réellement utilisables. Il n’installe ni pilote, ni toolkit système, ni service de surveillance. Une VRAM dédiée inconnue n’est pas assimilée à la RAM partagée. Les modèles sont admis selon la RAM disponible avec une marge de sécurité ; un chargement peut encore échouer et déclencher un repli explicite.
+## Installation
 
-## Raisonnement, limites et températures
+Consultez les [Releases officielles](https://github.com/Alper-YLMZ/NOMA/releases) pour les distributions éventuellement disponibles.
 
-Un modèle plus lourd n’est pas systématiquement meilleur. Les modes Réfléchi et Approfondi autorisent le raisonnement du modèle sans plafond arbitraire de durée ou de sortie. Ils ne corrigent pas magiquement ses erreurs de physique, de calcul ou de connaissances. Contrôlez les unités, les hypothèses et les résultats importants.
+L'installateur de cette version est expérimental et non signé Authenticode. Vérifiez les empreintes des fichiers lorsqu'elles sont fournies ; ne désactivez pas votre antivirus. Les téléchargements initiaux nécessitent Internet. Ensuite, la génération fonctionne localement. La recherche Web, lorsqu'elle est activée, transmet la demande au moteur de recherche.
 
-La génération se poursuit jusqu’à la fin indiquée par le modèle, votre arrêt ou une erreur réelle. À saturation du contexte physique, NOMA poursuit dans une nouvelle fenêtre en conservant la demande et la fin de la réponse ; ce déplacement peut perdre des détails anciens. Une limite explicitement demandée par un client API reste respectée. Les benchmarks courts gardent leurs propres limites.
+## Contribuer
 
-Sous Windows, NOMA peut lire les températures via le pilote AMD existant (ADL), `nvidia-smi` ou un fournisseur WMI LibreHardwareMonitor/OpenHardwareMonitor déjà actif. Aucun pilote de capteurs n’est installé. Sous les systèmes fournissant des capteurs à psutil, ceux-ci peuvent également être lus. Les sondes absentes sont affichées comme indisponibles, jamais inventées. Les seuils de pause sont abaissables dans les réglages, avec plafonds CPU 85 °C et GPU 83 °C ; le point chaud GPU dispose d’une garde supplémentaire. Ces seuils applicatifs ne remplacent pas les protections du constructeur.
+Les retours de test sur différentes configurations matérielles seront particulièrement utiles : compatibilité GPU et iGPU, mesures reproductibles, fiabilité des capteurs et accessibilité de l'interface.
 
-La batterie, la chaleur et la forte charge CPU externe réduisent la cadence. Le moteur fonctionne à priorité réduite et attend le refroidissement si nécessaire, puis reprend automatiquement. Il ne consulte pas les titres de fenêtres ni les contenus des autres applications. La pause garde les poids et le contexte en mémoire : elle ne résout pas une pénurie de RAM.
+Consultez [les règles de contribution](./CONTRIBUTING.md) et [les consignes de sécurité](./SECURITY.md).
 
-Les **Diagnostics** accessibles dans les réglages et sous chaque réponse enregistrent localement les mesures dans des journaux JSONL compressés. Les compteurs de tokens proviennent du moteur, avec leur provenance ; les sondes sont horodatées et peuvent être indisponibles. Le texte des échanges, le raisonnement et les clés ne sont pas copiés dans ces journaux. Les identifiants de discussion et l’empreinte matérielle y figurent : relisez les fichiers avant partage. Vous pouvez désactiver la collecte et régler la conservation (30 jours par défaut, plafond de 512 Mio pour les anciens journaux terminés).
+## Licence
 
-## Benchmarks : des mesures, pas une promesse commerciale
-
-Le protocole court `noma-mechanics-smoke-v1` utilise une même graine, un même plafond de sortie et trois exercices numériques à réponse exacte (arithmétique, force, énergie d’un ressort), plus une courte génération de texte. Il vérifie quelques cas élémentaires ; il ne mesure pas l’intelligence générale d’un modèle.
-
-Les résultats préliminaires et leur portée sont décrits dans [le protocole de benchmark](docs/BENCHMARKS.md). Nous ne revendiquons pas encore une supériorité sur Ollama, LM Studio ou d’autres solutions à temps, qualité et énergie égaux. Une telle affirmation exige plusieurs machines, des répétitions et une évaluation indépendante plus riche.
-
-L’interface permet de comparer un ou deux modèles et d’exporter les mesures en JSON. L’export exclut conversations, profil personnel, chemins, empreinte machine et clés API ; il contient les caractéristiques CPU/GPU/RAM. **Relisez-le avant de le partager. Aucun envoi automatique n’a lieu.** La base communautaire volontaire est une étape future.
-
-## Développer
-
-Python 3.13 et Node.js 22.12+ sont recommandés. Le lanceur et le setup sont construits avec le compilateur .NET Framework livré avec Windows.
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-npm ci
-npm run build
-.venv\Scripts\python noma.py
-```
-
-```powershell
-python -m unittest discover -s tests -p "test_*.py" -v
-python -m ruff check backend noma.py scripts tests
-python scripts/check_release.py
-npm run format:check
-npm run test:ui
-npm run test:sites
-python scripts/build_transparent.py
-```
-
-Le build Windows produit `release/v0.2.2/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
-
-## Projet et contributions
-
-[Architecture](docs/ARCHITECTURE.md) · [Contribuer](CONTRIBUTING.md) · [Feuille de route](docs/ROADMAP.md) · [Sécurité](SECURITY.md) · [Licences tierces](THIRD_PARTY_NOTICES.md)
-
-Les échanges suivent les [règles de conduite](CODE_OF_CONDUCT.md). Les pull requests indiquent le problème traité, les vérifications réalisées et les machines réellement testées. La CI vérifie Python et le client sur Windows et Linux ; cela ne signifie pas que l’application Linux est livrée.
-
-Le code NOMA est sous licence MIT. Les moteurs et modèles conservent leurs licences respectives ; leurs sources, révisions et empreintes sont dans `backend/catalogue.json`. Les références du catalogue ne sont pas toutes validées sur chaque architecture : les contributions de compatibilité et les rapports reproductibles sont bienvenus.
+Le code de NOMA est destiné à être distribué sous [licence MIT](./LICENSE). Les modèles, moteurs et dépendances conservent leurs licences respectives.
