@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "runtime_version": "b12969",
+  "runtimes": {
+    "cpu": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/llama-b12969-bin-win-cpu-x64.zip",
+      "size": 25598165,
+      "sha256": "c0a96cbe0db84bcaf9f7cd3d45b564320a33b5cfb44f3ddd258faa57fb0fe0e7"
+    },
+    "vulkan": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/llama-b12969-bin-win-vulkan-x64.zip",
+      "size": 38595017,
+      "sha256": "3fee05b4c7123a20a4a4c314b117ad87c31191565ed5baf84af90ee0766a344f"
+    },
+    "cuda": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/llama-b12969-bin-win-cuda-12.4-x64.zip",
+      "size": 375547193,
+      "sha256": "6b5c2e901b2e09cc9310353cfe1c0e710d31c5f2b9d93e4ab0e6d34df34f43e1",
+      "dependencies": [
+        {
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "size": 391443627,
+          "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+        }
+      ]
+    },
+    "rocm": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/llama-b12969-bin-win-rocm-10.0-x64.zip",
+      "size": 314779088,
+      "sha256": "b45f1b2cd2d05445102a91b9bb8b8f31d530678eba189fdc98e5ae4a128561d1"
+    },
+    "sycl": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12969/llama-b12969-bin-win-sycl-x64.zip",
+      "size": 174577097,
+      "sha256": "1a39066dc75bf7230b8bc002d9bb9b4412da4f6d305fa2070aee076337f0d6f3"
+    }
+  },
+  "models": {
+    "0.8b": {
+      "id": "0.8b",
+      "name": "Qwen3.5 · 0,8B",
+      "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "size": 532517120,
+      "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF",
+      "license": "Apache-2.0",
+      "family": "Qwen",
+      "thinking": true,
+      "purpose": "Chat multilingue, code et raisonnement",
+      "min_ram": 4
+    },
+    "2b": {
+      "id": "2b",
+      "name": "Qwen3.5 · 2B",
+      "file": "Qwen3.5-2B-Q4_K_M.gguf",
+      "size": 1280835840,
+      "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF",
+      "license": "Apache-2.0",
+      "family": "Qwen",
+      "thinking": true,
+      "purpose": "Chat multilingue, code et raisonnement",
+      "min_ram": 8
+    },
+    "4b": {
+      "id": "4b",
+      "name": "Qwen3.5 · 4B",
+      "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "size": 2740937888,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
+      "license": "Apache-2.0",
+      "family": "Qwen",
+      "thinking": true,
+      "purpose": "Chat multilingue, code et raisonnement",
+      "min_ram": 8
+    },
+    "9b": {
+      "id": "9b",
+      "name": "Qwen3.5 · 9B",
+      "file": "Qwen3.5-9B-Q4_K_M.gguf",
+      "size": 5680522464,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+      "license": "Apache-2.0",
+      "family": "Qwen",
+      "thinking": true,
+      "purpose": "Chat multilingue, code et raisonnement",
+      "min_ram": 8
+    },
+    "smol-1.7b": {
+      "id": "smol-1.7b",
+      "name": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "file": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "size": 1055609536,
+      "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/2d4a76a30b4af41ecd395c35725ac11688d4cfe4/smollm2-1.7b-instruct-q4_k_m.gguf",
+      "source": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+      "license": "Apache-2.0",
+      "family": "SmolLM2",
+      "thinking": false,
+      "purpose": "CPU et mémoire réduite, anglais surtout",
+      "min_ram": 8
+    },
+    "smol-3b": {
+      "id": "smol-3b",
+      "name": "SmolLM3",
+      "file": "SmolLM3-Q4_K_M.gguf",
+      "size": 1915305312,
+      "sha256": "8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e",
+      "url": "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF/resolve/4965cb60b150737b68a0408c36aeefb65078f894/SmolLM3-Q4_K_M.gguf",
+      "source": "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF",
+      "license": "Apache-2.0",
+      "family": "SmolLM3",
+      "thinking": true,
+      "purpose": "Chat multilingue et raisonnement sur CPU",
+      "min_ram": 12
+    },
+    "granite-micro": {
+      "id": "granite-micro",
+      "name": "granite-4.0-micro",
+      "file": "granite-4.0-micro-Q4_K_M.gguf",
+      "size": 2099502528,
+      "sha256": "97c417dcc0534b0737c74016fb2af083cb17c3b51eaac621192d23961b7024eb",
+      "url": "https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/resolve/55cded3dcb8ab9f0fdd5373f4e960ffb7fda1c61/granite-4.0-micro-Q4_K_M.gguf",
+      "source": "https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF",
+      "license": "Apache-2.0",
+      "family": "Granite",
+      "thinking": false,
+      "purpose": "Documents, rédaction et instructions structurées",
+      "min_ram": 12
+    },
+    "granite-2b": {
+      "id": "granite-2b",
+      "name": "granite-3.3-2b-instruct",
+      "file": "granite-3.3-2b-instruct-Q4_K_M.gguf",
+      "size": 1545303328,
+      "sha256": "ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852",
+      "url": "https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/resolve/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q4_K_M.gguf",
+      "source": "https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF",
+      "license": "Apache-2.0",
+      "family": "Granite",
+      "thinking": true,
+      "purpose": "Documents courts et mémoire modeste",
+      "min_ram": 8
+    },
+    "granite-8b": {
+      "id": "granite-8b",
+      "name": "granite-3.3-8b-instruct",
+      "file": "granite-3.3-8b-instruct-Q4_K_M.gguf",
+      "size": 4942873344,
+      "sha256": "77bcee066a76dcdd10d0d123c87e32c8ec2c74e31b6ffd87ebee49c9ac215dca",
+      "url": "https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-GGUF/resolve/e40e9dd739c7be00fa965c16ce167088190ce114/granite-3.3-8b-instruct-Q4_K_M.gguf",
+      "source": "https://huggingface.co/ibm-granite/granite-3.3-8b-instruct-GGUF",
+      "license": "Apache-2.0",
+      "family": "Granite",
+      "thinking": true,
+      "purpose": "Documents et rédaction sur carte graphique",
+      "min_ram": 16
+    },
+    "ministral-3b": {
+      "id": "ministral-3b",
+      "name": "Ministral-3-3B-Instruct-2512",
+      "file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "size": 2146497824,
+      "sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4",
+      "url": "https://huggingface.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF/resolve/7564922f37fa5bbb62b87f09a55c12f1f91d7a6a/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+      "license": "Apache-2.0",
+      "family": "Ministral",
+      "thinking": false,
+      "purpose": "Chat et rédaction en français",
+      "min_ram": 12
+    },
+    "ministral-8b": {
+      "id": "ministral-8b",
+      "name": "Ministral-3-8B-Instruct-2512",
+      "file": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+      "size": 5198386720,
+      "sha256": "5dbc3647eb563b9f8d3c70ec3d906cce84b86bb35c5e0b8a36e7df3937ab7174",
+      "url": "https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF/resolve/3731507ec3e867db16d620f73e14d689125758f4/Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Ministral-3-8B-Instruct-2512-GGUF",
+      "license": "Apache-2.0",
+      "family": "Ministral",
+      "thinking": false,
+      "purpose": "Français, rédaction et usage général sur GPU",
+      "min_ram": 24
+    },
+    "ministral-14b": {
+      "id": "ministral-14b",
+      "name": "Ministral-3-14B-Instruct-2512",
+      "file": "Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+      "size": 8239067840,
+      "sha256": "76ce697c065f2e40f1e8e958118b02cab38e2c10a6015f7d7908036a292dc8c8",
+      "url": "https://huggingface.co/unsloth/Ministral-3-14B-Instruct-2512-GGUF/resolve/9b948841b705cc11285ff274b84ba6c885908b19/Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Ministral-3-14B-Instruct-2512-GGUF",
+      "license": "Apache-2.0",
+      "family": "Ministral",
+      "thinking": false,
+      "purpose": "Carte graphique avec beaucoup de mémoire",
+      "min_ram": 32
+    },
+    "phi-mini": {
+      "id": "phi-mini",
+      "name": "Phi-4-mini-instruct",
+      "file": "Phi-4-mini-instruct-Q4_K_M.gguf",
+      "size": 2491874272,
+      "sha256": "88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a",
+      "url": "https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF",
+      "license": "MIT",
+      "family": "Phi",
+      "thinking": false,
+      "purpose": "Logique, code et consignes précises",
+      "min_ram": 12
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Sécurité
 
-NOMA 0.3.0 est expérimental. Un compte Windows de confiance est supposé : un programme malveillant déjà exécuté sous le même compte peut lire ou modifier ses fichiers. SQLite et les clés locales ne sont pas chiffrés au repos.
+NOMA 0.2 est expérimental. Un compte Windows de confiance est supposé : un programme malveillant déjà exécuté sous le même compte peut lire ou modifier ses fichiers. SQLite et les clés locales ne sont pas chiffrés au repos.
 
 L’application et le moteur utilisent des ports loopback séparés. Les requêtes de l’interface sont protégées par une session, un en-tête spécifique et les contrôles Host/Origin. L’API LAN est distincte, facultative et protégée par clé ; elle utilise HTTP et doit rester sur un réseau de confiance. N’exposez pas son port sur Internet.
 
@@ -10,6 +10,6 @@ La pause conserve la mémoire. Une pression mémoire critique arrête la génér
 
 ## Signaler un problème
 
-Ne joignez pas de discussions privées, de clé API, de chemin personnel ou de journal non relu à une issue publique. Utilisez le signalement privé GitHub si les mainteneurs l’activent. Sans canal privé disponible, demandez un moyen de contact en décrivant la catégorie du problème sans publier les détails exploitables ou sensibles.
+Ne joignez pas de discussions privées, de clé API, de chemin personnel ou de journal non relu à une issue publique. Après publication du dépôt, utilisez le signalement privé GitHub si les mainteneurs l’activent. Sans canal privé disponible, demandez un moyen de contact en décrivant la catégorie du problème sans publier les détails exploitables ou sensibles.
 
-Ces indications ne remplacent pas un audit indépendant et ne permettent pas de conclure à l’innocuité absolue d’un exécutable ou d’un modèle.
+Les essais de provenance précédents sont documentés dans [le rapport du 3 décembre](docs/SECURITY-AUDIT-2026-12-03.md). Ils ne remplacent pas un audit indépendant et ne permettent pas de conclure à l’innocuité absolue d’un exécutable ou d’un modèle.

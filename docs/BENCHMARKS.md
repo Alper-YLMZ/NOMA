@@ -1,0 +1,41 @@
+# Protocole et résultats préliminaires
+
+## Protocole 0.3.0
+
+La suite `noma-objective-v2` conserve les quatre demandes du protocole rapide. La profondeur `extended` ajoute neuf vérifications : logique, consignes, compréhension, traduction, loi d’Ohm, équation, prémisse incorrecte, rappel d’une clé dans un petit contexte et fonction Python inspectée par AST. Il y a douze contrôles notés et une sonde de texte non notée. Le code n’est jamais exécuté. Les formats attendus sont stricts ; ces résultats ne couvrent pas les problèmes ouverts ni la qualité générale.
+
+Les réponses, paramètres, threads, température initiale/moyenne/maximale, échantillons de ressources et conditions d’alimentation sont conservés. Une courbe absente correspond à un capteur absent, pas à une mesure nulle. L’export reprend les résultats réels, pas des évaluations produites par le modèle lui-même.
+
+Les essais ciblés peuvent réutiliser un résultat identique de moins de sept jours, en l’annonçant. Décochez cette option pour comparer plusieurs répétitions. Les modèles et le moteur sont choisis avant l’essai ; les fichiers manquants sont téléchargés seulement pour ces choix. Les poids sont vérifiés avant utilisation.
+
+La sélection combine un poids de qualité de 60 points, un débit saturant sur 20, le premier token sur 12 et le chargement sur 8, moins une pénalité de pression CPU externe. Ces pondérations sont une politique heuristique, pas un score scientifique. Les ressources et l’énergie restent consultables ; une mesure d’énergie manquante n’est pas assimilée à une consommation nulle.
+
+## Protocole historique v1
+
+La suite `noma-mechanics-smoke-v1` charge un GGUF figé et utilise le mode Confort sans raisonnement caché, un contexte de 4096 tokens sur le PC de référence, une température de 0, une graine de 42 et au maximum 48 tokens de sortie par cas. Les paramètres et empreintes des modèles sont conservés dans le JSON.
+
+Une courte explication en français sert de sonde de débit. Trois questions demandent une valeur numérique : `17 × 23`, `F = ma` pour 2 kg et 3 m/s², puis `E = 1/2 k x²` pour 200 N/m et 0,03 m. Le score compte les réponses numériques exactes qui respectent la consigne de format. Il ne couvre ni les problèmes ouverts, ni la justification, ni la rédaction, ni l’intelligence générale. Une erreur de format compte comme un échec du contrôle, même si une explication pourrait contenir la bonne valeur.
+
+Le chargement est séparé du temps avant le premier token après préparation du contexte. La durée du moteur inclut préremplissage et sortie ; les statistiques de réponse indiquent aussi un temps incluant chargement et préparation. Le débit affiché est celui de la sonde de texte et ne mélange pas une réponse d’un token avec une rédaction longue.
+
+Les ressources sont échantillonnées toutes les 500 ms : RAM résidente, mémoire système minimale disponible, charge CPU du processus et estimation de la charge CPU externe. Les compteurs WDDM donnent la mémoire GPU dédiée du processus lorsqu’ils sont accessibles. Les températures et la puissance GPU viennent de sondes plus lentes. L’énergie GPU est une intégration approximative d’un capteur de périphérique ; elle comprend les autres usages de ce GPU, ne soustrait pas l’inactivité et ne mesure ni le CPU ni le PC entier. Sur plusieurs GPU, la sonde de puissance la plus élevée n’équivaut pas à leur somme. Les valeurs indisponibles restent nulles.
+
+## Résultats publics
+
+Les mesures du PC de validation restent locales : leur export contient des caractéristiques matérielles et n'est pas inclus dans le dépôt. Aucun résultat chiffré de qualité, de vitesse ou de consommation n'est revendiqué publiquement à ce stade. Il manque des répétitions, une mesure CPU/plateforme, des comparaisons à configuration identique avec les autres logiciels, plusieurs machines et une évaluation indépendante de la pertinence. Les règles d'admission de matériel portable ont été vérifiées par tests automatisés, mais pas encore sur tous les portables concernés.
+
+## Reproduire et étendre
+
+Lancez une instance avec un dossier distinct sous `validation/`, effectuez le calibrage et utilisez les réglages pour mesurer un ou deux modèles. Les fichiers absents sont annoncés avant le téléchargement. L’export JSON est consultable avant tout partage.
+
+```powershell
+python scripts/validate_adaptive.py --url http://127.0.0.1:PORT/
+```
+
+Ce script refuse une installation personnelle hors de `validation/`. Il vérifie attribution/réinitialisation, routage de mécanique, pause/reprise, limites thermiques et export. Il nécessite les modèles 9B et Ministral 3B préparés et une instance au repos. Il n’injecte pas de pression mémoire réelle ni de charge thermique artificielle.
+
+Pour une étude comparative publiable : questions nouvelles et plus nombreuses, corrections indépendantes, quantification et limites explicites, exécutions à froid et à chaud, plusieurs répétitions et tous les résultats, y compris les échecs. Comparez les fronts qualité/latence/énergie plutôt qu’un seul débit maximal.
+
+## Partage communautaire
+
+Aucun envoi automatique ni serveur communautaire n’est livré. Le JSON exclut discussions, profil personnel, chemins, clés et empreinte machine. Il contient les caractéristiques CPU/GPU/RAM et les résultats des prompts publics du protocole. Relisez-le avant de le publier volontairement via le modèle d’issue Benchmark. Une future base devra traiter consentement, retrait des données, normalisation et reproductibilité.

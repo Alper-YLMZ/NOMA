@@ -14,4 +14,4 @@ Avant une proposition de changement, exécutez les tests, le contrôle Python, l
 
 L’installateur est autorisé à créer et retirer sa propre entrée de désinstallation HKCU et ses raccourcis. Le moteur ne doit pas modifier les réglages matériels. Les choix de modèle par niveau sont facultatifs et réversibles ; les contrôles de mémoire et de température s’appliquent aussi aux choix manuels.
 
-Pour un rapport de performance, exportez les mesures depuis une instance de test, relisez le JSON et utilisez le modèle d’issue Benchmark lorsqu'il sera disponible. Ne mélangez pas des séries effectuées avec des versions de moteur, contextes, alimentations ou états thermiques différents. Distinguez résultats exacts, vérifications limitées et appréciation humaine.
+Pour un rapport de performance, exportez les mesures depuis une instance de test, relisez le JSON et utilisez le modèle d’issue Benchmark. Ne mélangez pas des séries effectuées avec des versions de moteur, contextes, alimentations ou états thermiques différents. Distinguez résultats exacts, vérifications limitées et appréciation humaine.

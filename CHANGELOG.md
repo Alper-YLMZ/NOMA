@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.3.1 — thèmes, classement et détection GPU, 5 décembre 2026
+
+- Douze palettes supplémentaires, logo vectoriel adaptatif ou monochrome et correction d'une course lors du changement rapide de thème.
+- Titres courts générés localement après trois messages utilisateur ; renommages manuels conservés.
+- Propositions de classement modifiables avant validation et dossiers classés manuellement protégés.
+- Découverte GPU Windows via DXGI, avec mémoire dédiée et capacité partagée distinguées ; empreinte de calibrage conservée.
+- Audit local de LibreHardwareMonitor et PawnIO : aucun pilote ou binaire tiers ajouté au setup.
+
 ## 0.3.0 — première étape de refonte locale, 5 décembre 2026
 
 - Chat dimensionné autour de la fenêtre, saisie ancrée et modes compacts ; défilement respectant la relecture.
@@ -11,7 +19,7 @@
 - Choix multicritère du moteur, exploitation de catégories mesurées pour le routage et calcul rationnel local sans modèle.
 - Édition/régénération dans une discussion dérivée ; continuation de blocs de code ouverts et garde contre les segments répétés.
 - Parcours photo dédié avec stockage et retrait du complément ; remplacement Windows avec restauration des fichiers en cas d'échec.
-- Cette étape ne livre ni LibreHardwareMonitor/PawnIO, ni WebView2, NPU ou NOMA Developer.
+- Cette étape ne livre ni LibreHardwareMonitor/PawnIO, ni WebView2, NPU ou NOMA Developer. Voir le rapport de version pour les limites.
 
 ## 0.2.2 — version expérimentale préparée le 5 décembre 2026
 
