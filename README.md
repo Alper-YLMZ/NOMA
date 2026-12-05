@@ -17,9 +17,7 @@ Une IA locale à la mesure de votre ordinateur.<br>
 
 **Version 0.3.0 — expérimentale · Windows 10/11 x64 · [MIT](./LICENSE)**
 
-NOMA est un assistant IA local conçu pour adapter les modèles, les moteurs d'inférence et l'effort de génération aux capacités de chaque ordinateur. Le calibrage mesure les performances de la machine, propose des modèles compatibles et laisse l'utilisateur libre de modifier ses choix.
-
-> État du dépôt : la présentation de la 0.3.0 est disponible. L'intégralité des sources reste à importer sur la branche principale. Les versions distribuées, lorsqu'elles sont publiées, sont accessibles dans Releases.
+NOMA est un assistant IA qui fonctionne sur votre ordinateur. Il teste les modèles compatibles avec votre matériel et choisit automatiquement celui qui convient à votre demande. Vous pouvez aussi choisir vos modèles vous-même.
 
 ## Ce que propose NOMA 0.3.0
 
@@ -38,29 +36,29 @@ NOMA est un assistant IA local conçu pour adapter les modèles, les moteurs d'i
 
 - **CPU Intel/AMD x64 :** llama.cpp CPU.
 - **AMD / Intel :** Vulkan selon le matériel et le moteur disponibles.
-- **NVIDIA :** CUDA ou repli Vulkan/CPU ; validation physique à élargir.
+- **NVIDIA :** CUDA ou repli Vulkan/CPU ; compatibilité à tester sur davantage de cartes.
 - **ROCm / SYCL :** chemins expérimentaux, dépendants des runtimes compatibles.
 
 Les GPU intégrés, les capteurs et les modèles ne sont pas universellement compatibles. LibreHardwareMonitor/PawnIO, le NPU, WebView2 et les portages macOS/Linux ne sont pas livrés dans la 0.3.0.
 
-## Mesurer, plutôt que promettre
+## Benchmarks
 
 NOMA enregistre le temps de chargement, le temps avant le premier token, le débit, la durée de génération, la mémoire et les températures lorsqu'elles sont accessibles. Les essais approfondis évaluent plusieurs catégories de tâches.
 
-Le projet ne revendique pas encore une supériorité sur Ollama ou LM Studio : il faut des comparaisons reproductibles sur plusieurs configurations, à qualité et conditions comparables.
+Les comparaisons avec Ollama et LM Studio restent à réaliser.
 
 ## Installation
 
-Consultez les [Releases officielles](https://github.com/Alper-YLMZ/NOMA/releases) pour les distributions éventuellement disponibles.
+Les installateurs Windows seront publiés dans [Releases](https://github.com/Alper-YLMZ/NOMA/releases).
 
 L'installateur de cette version est expérimental et non signé Authenticode. Vérifiez les empreintes des fichiers lorsqu'elles sont fournies ; ne désactivez pas votre antivirus. Les téléchargements initiaux nécessitent Internet. Ensuite, la génération fonctionne localement. La recherche Web, lorsqu'elle est activée, transmet la demande au moteur de recherche.
 
 ## Contribuer
 
-Les retours de test sur différentes configurations matérielles seront particulièrement utiles : compatibilité GPU et iGPU, mesures reproductibles, fiabilité des capteurs et accessibilité de l'interface.
+Vous pouvez aider en testant NOMA sur votre matériel, en signalant des bugs ou en proposant des améliorations.
 
 Consultez [les règles de contribution](./CONTRIBUTING.md) et [les consignes de sécurité](./SECURITY.md).
 
 ## Licence
 
-Le code de NOMA est destiné à être distribué sous [licence MIT](./LICENSE). Les modèles, moteurs et dépendances conservent leurs licences respectives.
+Licence [MIT](./LICENSE). Les modèles, moteurs et dépendances conservent leurs licences respectives.
