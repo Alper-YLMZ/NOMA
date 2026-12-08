@@ -29,11 +29,22 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useState(false);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const chats = (status?.chats || []).filter(
+  const allChats = status?.chats || [];
+  const folders = status?.folders || [];
+  const activeFilter =
+    filter === "all" ||
+    filter === "loose" ||
+    folders.some((folder) => folder.id === filter)
+      ? filter
+      : "all";
+  const query = search.trim().toLocaleLowerCase("fr");
+  const chats = allChats.filter(
     (chat) =>
-      (filter === "all" ||
-        (filter === "loose" ? !chat.folder : chat.folder === filter)) &&
-      chat.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+      (activeFilter === "all" ||
+        (activeFilter === "loose"
+          ? !chat.folder
+          : chat.folder === activeFilter)) &&
+      chat.title.toLocaleLowerCase("fr").includes(query),
   );
   function row(chat) {
     return (
@@ -46,6 +57,7 @@ export function Sidebar({
           onClick={() => openChat(chat.id)}
           disabled={busy}
           title={chat.title}
+          aria-current={chatId === chat.id ? "page" : undefined}
         >
           {!!chat.pinned && <PushPin size={12} weight="fill" />}
           <span>{chat.title}</span>
@@ -86,6 +98,8 @@ export function Sidebar({
               : "Réduire la barre latérale"
           }
           title={collapsed ? "Déplier" : "Réduire"}
+          aria-expanded={!collapsed}
+          aria-controls="sidebar-library"
           onClick={() => setCollapsed(!collapsed)}
         >
           <SidebarSimple size={21} />
@@ -101,7 +115,11 @@ export function Sidebar({
         <Plus size={21} />
         <span>Nouvelle discussion</span>
       </button>
-      <div className="sidebar-details">
+      <div
+        id="sidebar-library"
+        className="sidebar-details"
+        inert={collapsed || undefined}
+      >
         <label className="history-search">
           <MagnifyingGlass size={16} />
           <input
@@ -111,32 +129,43 @@ export function Sidebar({
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
+        <div className="library-heading">
+          <h2>Bibliothèque</h2>
+          <button
+            className="icon-button"
+            onClick={() => onFolder(null)}
+            aria-label="Nouveau dossier"
+            title="Nouveau dossier"
+          >
+            <FolderPlus size={17} />
+          </button>
+        </div>
         <nav className="folder-nav" aria-label="Bibliothèque des discussions">
           <button
-            className={filter === "all" ? "active" : ""}
-            aria-current={filter === "all" ? "page" : undefined}
+            className={activeFilter === "all" ? "active" : ""}
+            aria-current={activeFilter === "all" ? "page" : undefined}
             onClick={() => setFilter("all")}
           >
             <ChatsCircle size={16} />
-            Toutes les discussions
-            <small className="folder-count">{status?.chats?.length || 0}</small>
+            <span>Toutes les discussions</span>
+            <small className="folder-count">{allChats.length}</small>
           </button>
           <button
-            className={filter === "loose" ? "active" : ""}
-            aria-current={filter === "loose" ? "page" : undefined}
+            className={activeFilter === "loose" ? "active" : ""}
+            aria-current={activeFilter === "loose" ? "page" : undefined}
             onClick={() => setFilter("loose")}
           >
             <Folder size={16} />
-            Sans dossier
+            <span>Sans dossier</span>
             <small className="folder-count">
-              {status?.chats?.filter((c) => !c.folder).length || 0}
+              {allChats.filter((c) => !c.folder).length}
             </small>
           </button>
-          {(status?.folders || []).map((folder) => (
+          {folders.map((folder) => (
             <div className="folder-row" key={folder.id}>
               <button
-                className={filter === folder.id ? "active" : ""}
-                aria-current={filter === folder.id ? "page" : undefined}
+                className={activeFilter === folder.id ? "active" : ""}
+                aria-current={activeFilter === folder.id ? "page" : undefined}
                 onClick={() => setFilter(folder.id)}
               >
                 <Folder size={16} />
@@ -151,24 +180,20 @@ export function Sidebar({
               </button>
             </div>
           ))}
-          <button className="new-folder" onClick={() => onFolder(null)}>
-            <FolderPlus size={16} />
-            Nouveau dossier
-          </button>
         </nav>
         <div className="history-heading">
           <h2>
-            {filter === "all"
+            {activeFilter === "all"
               ? "Discussions récentes"
-              : filter === "loose"
+              : activeFilter === "loose"
                 ? "Sans dossier"
-                : status?.folders?.find((f) => f.id === filter)?.name}
+                : folders.find((f) => f.id === activeFilter)?.name}
           </h2>
           <button
             className="icon-button organize-button"
             aria-label="Organiser les discussions avec NOMA"
             title="Proposer un classement"
-            disabled={busy || !status?.profile || !status?.chats.length}
+            disabled={busy || !status?.profile || !allChats.length}
             onClick={onOrganize}
           >
             <Sparkle size={17} />
@@ -185,9 +210,7 @@ export function Sidebar({
             </>
           ) : (
             <p className="empty-history">
-              {search
-                ? "Aucune discussion trouvée."
-                : "Vos premières idées trouveront leur place ici."}
+              {search ? "Aucune discussion trouvée." : "Aucune discussion ici."}
             </p>
           )}
         </div>
@@ -207,7 +230,6 @@ export function Sidebar({
                 ? "Profil calibré"
                 : "À préparer"}
           </small>
-          <u>{status?.profile ? "Voir le calibrage" : "Préparer NOMA"}</u>
         </span>
       </button>
       <button
@@ -217,7 +239,6 @@ export function Sidebar({
       >
         <GearSix size={24} />
         <span>Réglages</span>
-        <small>V1</small>
       </button>
     </aside>
   );

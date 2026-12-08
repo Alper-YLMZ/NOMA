@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
-[assembly: AssemblyVersion("0.3.1.0")]
-[assembly: AssemblyFileVersion("0.3.1.0")]
+[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyFileVersion("0.3.2.0")]
 
 // Standard .NET Framework installer. No native bootstrap extraction, elevation,
 // service registration, driver install, shell command construction or firewall edits.
@@ -24,7 +24,7 @@ class NomaSetup : Form {
     static string DefaultPath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","NOMA"); } }
 
     NomaSetup() {
-        Text="Installer NOMA · 0.3.1"; ClientSize=new Size(610,480); FormBorderStyle=FormBorderStyle.FixedDialog;
+        Text="Installer NOMA · 0.3.2"; ClientSize=new Size(610,480); FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen; BackColor=Color.FromArgb(247,246,242);
         Font=new Font("Century Gothic",10); Padding=new Padding(36);
         AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;

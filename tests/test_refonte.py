@@ -143,6 +143,7 @@ class RefonteTests(unittest.TestCase):
 
     def test_static_code_validation_rejects_side_effects_without_execution(self):
         self.assertTrue(static_square("```python\ndef carre(x):\n    return x*x\n```"))
+        self.assertTrue(static_square("def carre(x):\n    return x**2"))
         self.assertFalse(static_square("import os\ndef carre(x):\n    return x*x"))
         self.assertFalse(static_square("def carre(x):\n    print(x)\n    return x*x"))
 
@@ -167,6 +168,8 @@ class RefonteTests(unittest.TestCase):
         ]
         self.assertEqual(measured_choice(models, records, "code", "a")["id"], "b")
         self.assertIsNone(measured_choice(models, records[:1], "code", "a"))
+        records[1]["quality"]["categories"]["code"]["passed"] = 0
+        self.assertIsNone(measured_choice(models, records, "code", "a"))
 
     def test_summary_does_not_poll_large_time_series(self):
         value = summary(
@@ -185,6 +188,7 @@ class RefonteTests(unittest.TestCase):
     def test_structural_intent_signals(self):
         self.assertEqual(task_category([dict(content="def carre(x):\n    return x*x")]), "code")
         self.assertEqual(task_category([dict(content="2 kg à 3 m/s²")]), "mechanics")
+        self.assertEqual(task_category([dict(content="Quel est le couple de sortie du réducteur ?")]), "mechanics")
 
     def test_open_code_block_and_tilde_fences(self):
         self.assertTrue(open_code_fence("```python\nprint(1)"))

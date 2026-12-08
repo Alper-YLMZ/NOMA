@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.3.2 — ergonomie et essais de mécanique
+
+- Ruban redessiné sur un contour commun, exports Windows et logo de l’application issus du SVG de référence.
+- Nouvel accueil, exemples de départ, bibliothèque compacte et choix d’effort dans le champ de saisie.
+- Réglages avec repères visuels. Les contrôles changent de palette sans passer par des couleurs intermédiaires difficiles à lire.
+- Seize contrôles approfondis, dont six en mécanique, et consultation des réponses attendues. La réflexion est mesurée sur les modèles compatibles.
+- Le routage reconnaît davantage de demandes de mécanique et conserve le choix habituel quand tous les modèles échouent aux contrôles de la catégorie.
+
 ## 0.3.1 — thèmes, classement et détection GPU, 5 décembre 2026
 
 - Douze palettes supplémentaires, logo vectoriel adaptatif ou monochrome et correction d'une course lors du changement rapide de thème.

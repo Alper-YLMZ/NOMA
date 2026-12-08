@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  ArrowUpRight,
+  Code,
   CaretRight,
   Check,
   Copy,
@@ -9,6 +11,7 @@ import {
   Lightning,
   LockSimple,
   Paperclip,
+  PencilSimpleLine,
   Scales,
   Square,
   Stack,
@@ -53,6 +56,28 @@ const MODES = [
   { id: "comfort", name: "Confort", detail: "Le bon équilibre", icon: Scales },
   { id: "reflect", name: "Réfléchi", detail: "Prendre du recul", icon: Leaf },
   { id: "deep", name: "Approfondi", detail: "Explorer en détail", icon: Stack },
+];
+
+const STARTERS = [
+  {
+    icon: PencilSimpleLine,
+    title: "Affiner un texte",
+    detail: "Rédiger, reformuler ou résumer",
+    prompt: "Aide-moi à reformuler ce texte :\n",
+  },
+  {
+    icon: Scales,
+    title: "Résoudre un problème",
+    detail: "Calcul, logique ou mécanique",
+    prompt:
+      "Aide-moi à résoudre ce problème. Explique les étapes et vérifie le résultat :\n",
+  },
+  {
+    icon: Code,
+    title: "Travailler sur du code",
+    detail: "Expliquer, corriger ou écrire",
+    prompt: "Aide-moi avec ce code. Explique ce qui peut être amélioré :\n",
+  },
 ];
 
 function Dialog({ title, children, onClose, wide = false }) {
@@ -119,7 +144,6 @@ export function App() {
   const textarea = useRef(null);
   const fileInput = useRef(null);
   const active = useRef(false);
-  const lastPhase = useRef("idle");
   const firstStatus = useRef(true);
 
   const preferredTheme = themeDraft ?? status?.preferences?.theme ?? "system";
@@ -155,11 +179,6 @@ export function App() {
         else if (!state.profile) setPanel("setup-benchmark");
       }
       setOffline(false);
-      if (state.job.phase === "ready" && lastPhase.current !== "ready")
-        setNotice(
-          "Votre ordinateur est prêt. Tout se passe désormais ici, en local.",
-        );
-      lastPhase.current = state.job.phase;
     } catch {
       setOffline(true);
     }
@@ -504,6 +523,7 @@ export function App() {
   }
 
   const ready = !!status?.profile;
+  const ModeIcon = MODES.find((item) => item.id === mode)?.icon || Sparkle;
   const job = status?.job;
   const hasMessages = messages.length > 0;
   if (!status)
@@ -636,9 +656,11 @@ export function App() {
                   : "Nouvelle discussion"}
               </h1>
             </div>
-            <div className="local-label">
-              <LockSimple size={19} />
-              <span>Exécution locale</span>
+            <div className={`local-label${webEnabled ? " web-active" : ""}`}>
+              {webEnabled ? <Globe size={16} /> : <LockSimple size={16} />}
+              <span>
+                {webEnabled ? "Recherche Web activée" : "Inférence locale"}
+              </span>
             </div>
           </header>
           {offline && (
@@ -668,19 +690,39 @@ export function App() {
             {!hasMessages ? (
               <section className="welcome">
                 <BrandMark className="hero-mark" />
-                <span className="eyebrow">VOTRE ESPACE, EN LOCAL</span>
                 <h2>
                   {status.user_profile?.enabled !== false &&
                   status.user_profile?.name
                     ? `Bonjour ${status.user_profile.name}.`
-                    : "De la place pour vos idées."}
+                    : "Sur quoi travaillez-vous ?"}
                 </h2>
                 <p className="intro">
-                  Une question, un projet, quelque chose à comprendre ?
+                  Posez une question, déposez un fichier ou partez d’un exemple.
                 </p>
-                <p className="privacy">
-                  Vos conversations restent sur cet appareil.
-                </p>
+                <div
+                  className="starter-grid"
+                  aria-label="Exemples pour commencer"
+                >
+                  {STARTERS.map(({ icon: Icon, title, detail, prompt }) => (
+                    <button
+                      type="button"
+                      className="starter-card"
+                      key={title}
+                      disabled={busy || !!input.trim()}
+                      onClick={() => {
+                        setInput(prompt);
+                        textarea.current?.focus();
+                      }}
+                    >
+                      <Icon className="starter-icon" size={19} />
+                      <span>
+                        <strong>{title}</strong>
+                        <small>{detail}</small>
+                      </span>
+                      <ArrowUpRight className="starter-arrow" size={14} />
+                    </button>
+                  ))}
+                </div>
               </section>
             ) : (
               <section
@@ -847,27 +889,6 @@ export function App() {
                   Revenir à la réponse ↓
                 </button>
               )}
-              <div className="compose-heading">
-                <label className="mode-select">
-                  <Sparkle size={16} />
-                  <select
-                    aria-label="Niveau de réflexion"
-                    value={mode}
-                    disabled={busy}
-                    onChange={(e) => setMode(e.target.value)}
-                  >
-                    {MODES.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <span>
-                  {status.active_model?.name ||
-                    "Modèle choisi selon votre machine"}
-                </span>
-              </div>
               <div className="compose-feedback">
                 {busy && status.generation?.reason && (
                   <div className="notice" role="status">
@@ -973,7 +994,7 @@ export function App() {
                       disabled={busy}
                       onClick={() => fileInput.current.click()}
                     >
-                      <Paperclip size={25} />
+                      <Paperclip size={20} />
                     </button>
                     <button
                       type="button"
@@ -988,9 +1009,21 @@ export function App() {
                       <Globe size={18} />
                       <span>Web</span>
                     </button>
-                    <span className="keyboard-hint">
-                      <kbd>↵ Entrée</kbd> pour envoyer
-                    </span>
+                    <label className="mode-select">
+                      <ModeIcon size={16} />
+                      <select
+                        aria-label="Niveau de réflexion"
+                        value={mode}
+                        disabled={busy}
+                        onChange={(e) => setMode(e.target.value)}
+                      >
+                        {MODES.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     {busy && (
                       <button
                         type="button"
@@ -1044,37 +1077,20 @@ export function App() {
                 onChange={attach}
                 hidden
               />
-              {!hasMessages ? (
-                <div className="suggestions">
-                  <button
-                    onClick={() => {
-                      setInput(
-                        "Explique-moi simplement comment fonctionne une intelligence artificielle locale.",
-                      );
-                      textarea.current.focus();
-                    }}
-                  >
-                    Explique-moi simplement…
-                  </button>
-                  <span />
-                  <button
-                    onClick={() => {
-                      setInput("Aide-moi à rédiger un message pour ");
-                      textarea.current.focus();
-                    }}
-                  >
-                    Aide-moi à rédiger…
-                  </button>
-                </div>
-              ) : (
-                <p className="disclaimer">
-                  NOMA peut se tromper. Vérifiez les informations qui comptent.
-                </p>
-              )}
+              <div className="compose-caption">
+                <span>
+                  {hasMessages
+                    ? "NOMA peut se tromper."
+                    : "Historique conservé sur cet appareil."}
+                </span>
+                {status.active_model?.name && (
+                  <span title="Modèle chargé">{status.active_model.name}</span>
+                )}
+              </div>
             </div>
           </div>
           <footer className="app-footer">
-            <span>NOMA · Neural Orchestration, Machine Adaptation</span>
+            <span>NOMA</span>
             <span className="footer-version">Version {status.version}</span>
           </footer>
         </main>

@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.3.1";
+    internal const string Version = "0.3.2";
     internal const string ManifestName = "install-manifest.json";
     internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
     internal sealed class Manifest {

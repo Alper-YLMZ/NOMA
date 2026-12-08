@@ -10,8 +10,10 @@ import uuid
 import psutil
 from .gpu_memory import GPUProcessMemory
 from .benchmark_cases import EXTENDED_CASES, category, score
+from .engine import MODES
 
 SUITE = "noma-objective-v2"
+EXTENDED_SUITE = "noma-objective-v3"
 CASES = (
     (
         "prose",
@@ -154,13 +156,22 @@ class Measurements:
         return self.values
 
 
+def suite_for(depth):
+    return EXTENDED_SUITE if depth == "extended" else SUITE
+
+
 def run(engine, model, backend, progress, cancel, depth="quick"):
+    extended = depth == "extended"
+    mode = "reflect" if extended else "comfort"
+    output_limit = 384 if extended else 48
+    uses_thinking = extended and bool(model.get("thinking"))
+    policy = {**MODES[mode], "thinking": uses_thinking, "budget": 256 if uses_thinking else 0}
     engine.start(model, backend, progress, cancel, budget=0)
     loading = engine.load_seconds
     samples = Measurements(engine.process, engine.monitor)
     results = []
     try:
-        for key, prompt, expected in (*CASES, *(EXTENDED_CASES if depth == "extended" else ())):
+        for key, prompt, expected in (*CASES, *(EXTENDED_CASES if extended else ())):
             if cancel.is_set():
                 from .downloads import Cancelled
 
@@ -168,9 +179,12 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
             chunks = []
             stats = engine.stream(
                 [{"role": "user", "content": prompt}],
-                "comfort",
+                # The prose probe always has the same short, non-thinking policy.
+                "comfort" if key == "prose" else mode,
                 lambda event, data: chunks.append(data["text"]) if event == "token" else None,
                 benchmark=True,
+                max_tokens=48 if key == "prose" else output_limit,
+                policy=None if key == "prose" else policy,
             )
             if stats["interrupted"] or not stats["tokens"]:
                 raise RuntimeError(stats.get("notice") or "L’essai n’a produit aucun texte.")
@@ -179,6 +193,8 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
                 {
                     "case": key,
                     "category": category(key),
+                    "prompt": prompt,
+                    "expected": expected,
                     "answer": answer,
                     "correct": score(answer, expected, correct),
                     "stats": stats,
@@ -195,21 +211,24 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
     return {
         "id": uuid.uuid4().hex,
         "at": time.time(),
-        "suite": SUITE,
+        "suite": suite_for(depth),
         "depth": depth,
         "model_id": model["id"],
         "model_name": model["name"],
         "model_sha256": model["sha256"],
         "backend": backend,
-        "mode": "comfort",
+        "mode": mode,
         "protocol": {
             "context": engine.context,
             "threads": getattr(engine, "threads", None),
-            "max_output_tokens": 48,
+            "max_output_tokens": output_limit,
+            "prose_output_tokens": 48,
             "temperature": 0,
             "seed": 42,
-            "application_version": "0.3.1",
-            "thinking": False,
+            "application_version": "0.3.2",
+            "thinking": uses_thinking,
+            "reasoning_budget": policy["budget"],
+            "personalized": False,
             "validation": "numeric, exact text, static AST; generated code is never executed",
         },
         "load_seconds": loading,

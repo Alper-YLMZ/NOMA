@@ -46,8 +46,12 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
   const [backend, setBackend] = useState(status.profile?.backend || "cpu");
   const [useCache, setUseCache] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [resultsDepth, setResultsDepth] = useState("all");
   const options = status.alternatives || [];
   const records = status.benchmarks || [];
+  const visibleRecords = records.filter(
+    (row) => resultsDepth === "all" || (row.depth || "quick") === resultsDepth,
+  );
   const disabled = busy || status.job.active;
   async function download() {
     setExporting(true);
@@ -143,10 +147,9 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
           <summary>Mesures locales et comparaison</summary>
           <p>
             Le protocole rapide mesure le débit et trois contrôles numériques.
-            L’essai approfondi ajoute neuf exercices objectifs par catégorie,
-            dont un contrôle statique de code Python. Ce petit échantillon ne
-            démontre pas une intelligence générale ni une supériorité sur un
-            autre logiciel.
+            L’essai approfondi ajoute notamment des exercices de mécanique à
+            plusieurs étapes et une vérification statique de code Python.
+            Comparez les modèles avec le même moteur et le même protocole.
           </p>
           {status.profile && (
             <div className="compare-models">
@@ -195,7 +198,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 >
                   <option value="quick">Rapide · 4 demandes</option>
                   <option value="extended">
-                    Approfondi · 13 demandes par modèle
+                    Approfondi · 17 demandes par modèle
                   </option>
                 </select>
               </label>
@@ -224,7 +227,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 Réutiliser les essais identiques de moins de 7 jours
               </label>
               <button
-                className="secondary"
+                className="primary"
                 disabled={disabled || !first || first === second}
                 onClick={() =>
                   act(() =>
@@ -237,7 +240,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   )
                 }
               >
-                Télécharger si nécessaire et mesurer
+                Lancer l’essai
               </button>
             </div>
           )}
@@ -255,6 +258,22 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
           {!status.job.active && status.job.phase === "error" && (
             <p role="alert">{status.job.message}</p>
           )}
+          {records.length > 0 && (
+            <label className="benchmark-filter">
+              Afficher
+              <select
+                value={resultsDepth}
+                onChange={(e) => {
+                  setResultsDepth(e.target.value);
+                  setSelected(null);
+                }}
+              >
+                <option value="all">Tous les essais</option>
+                <option value="quick">Essais rapides</option>
+                <option value="extended">Essais approfondis</option>
+              </select>
+            </label>
+          )}
           <div className="benchmark-table">
             <table>
               <caption>Derniers essais de cet ordinateur</caption>
@@ -265,11 +284,12 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   <th>Premier token</th>
                   <th>Chargement</th>
                   <th>RAM résidente max.</th>
-                  <th>Vérifications</th>
+                  <th>Exactitude</th>
+                  <th>Mécanique</th>
                 </tr>
               </thead>
               <tbody>
-                {records.slice(0, 12).map((row) => (
+                {visibleRecords.slice(0, 12).map((row) => (
                   <tr key={row.id}>
                     <td>
                       <button
@@ -280,7 +300,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                       </button>
                       <small>
                         {row.backend.toUpperCase()} ·{" "}
-                        {row.on_battery ? "batterie" : "secteur"} ·{" "}
+                        {row.depth === "extended" ? "Approfondi" : "Rapide"} ·{" "}
                         {new Date(row.at * 1000).toLocaleString("fr-FR")}
                       </small>
                     </td>
@@ -289,7 +309,14 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                     <td>{number(row.load_seconds)} s</td>
                     <td>{gb(row.resources?.rss_peak_bytes)}</td>
                     <td>
-                      {row.quality?.passed}/{row.quality?.total}
+                      {row.quality?.total
+                        ? `${row.quality.passed}/${row.quality.total}`
+                        : "—"}
+                    </td>
+                    <td>
+                      {row.quality?.categories?.mechanics
+                        ? `${row.quality.categories.mechanics.passed}/${row.quality.categories.mechanics.total}`
+                        : "—"}
                     </td>
                   </tr>
                 ))}
@@ -297,20 +324,18 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
             </table>
           </div>
           {selected && <BenchmarkResult id={selected} />}
-          {!records.length && (
-            <p>
-              Le prochain calibrage ou essai ajoutera des mesures ici. Les
-              anciens profils restent utilisables.
-            </p>
+          {!visibleRecords.length && (
+            <p>Aucun résultat pour ce type d’essai.</p>
           )}
-          {records[0] && (
+          {visibleRecords[0] && (
             <p>
-              Dernier essai : {number(records[0].seconds)} s de génération au
-              total · VRAM du modèle :{" "}
-              {gb(records[0].resources?.gpu_process_memory_peak_bytes)} ·
-              énergie GPU estimée : {number(records[0].resources?.gpu_energy_j)}{" "}
-              {records[0].resources?.gpu_energy_j == null ? "" : "J"}. Les
-              mesures GPU couvrent aussi les autres applications ; l’énergie
+              Dernier essai affiché : {number(visibleRecords[0].seconds)} s de
+              génération au total · VRAM du modèle :{" "}
+              {gb(visibleRecords[0].resources?.gpu_process_memory_peak_bytes)} ·
+              énergie GPU estimée :{" "}
+              {number(visibleRecords[0].resources?.gpu_energy_j)}{" "}
+              {visibleRecords[0].resources?.gpu_energy_j == null ? "" : "J"}.
+              Les mesures GPU couvrent aussi les autres applications ; l’énergie
               totale du PC n’est pas mesurée.
             </p>
           )}

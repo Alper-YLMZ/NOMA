@@ -1,7 +1,5 @@
 /* Complete palettes share surface, text, contrast, controls, charts and code roles. */
 :root {
-  --logo-back-0: color-mix(in srgb, var(--green) 76%, white);
-  --logo-back-1: color-mix(in srgb, var(--green) 78%, black);
   --logo-right-0: color-mix(in srgb, var(--green) 58%, black);
   --logo-right-1: var(--green);
   --logo-front-0: color-mix(in srgb, var(--green) 58%, white);
@@ -9,17 +7,13 @@
   --logo-front-2: color-mix(in srgb, var(--green) 67%, black);
 }
 :root[data-logo="original"] {
-  --logo-back-0: #397e60;
-  --logo-back-1: #0c4c39;
   --logo-right-0: #073d2d;
   --logo-right-1: #246e52;
   --logo-front-0: #58ad84;
-  --logo-front-1: #19694e;
+  --logo-front-1: #287d5c;
   --logo-front-2: #094731;
 }
 :root[data-logo="monochrome"] {
-  --logo-back-0: var(--foreground);
-  --logo-back-1: var(--foreground);
   --logo-right-0: var(--foreground);
   --logo-right-1: var(--foreground);
   --logo-front-0: var(--foreground);
@@ -28,9 +22,6 @@
 }
 .brand-mark {
   display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
 }
 .brand-mark stop {
   transition: stop-color 200ms ease;
@@ -60,9 +51,10 @@
   width: 40px;
   height: 32px;
 }
-.message-avatar .brand-mark {
+.message-name > .brand-mark {
   width: 18px;
-  height: 15px;
+  height: 13px;
+  flex: none;
 }
 
 :root[data-theme="latte"] {

@@ -115,7 +115,7 @@ class Service:
             companion_for(candidate, self.hardware, self.catalogue["models"]) if candidate else None
         )
         return dict(
-            version="0.3.1",
+            version="0.3.2",
             user_profile=self.engine.user_profile,
             preferences=self.store.get("preferences", {"theme": "natural", "onboarded": False}),
             resources={
@@ -412,10 +412,11 @@ class Service:
                             and row.get("model_sha256") == model["sha256"]
                             and row.get("runtime") == self.catalogue["runtime_version"]
                             and row.get("backend") == backend
-                            and row.get("suite") == benchmarks.SUITE
+                            and row.get("suite") == benchmarks.suite_for(depth)
                             and row.get("depth", "quick") == depth
                             and row.get("protocol", {}).get("context") == self.profile["context"]
                             and row.get("protocol", {}).get("threads") == expected_threads
+                            and row.get("protocol", {}).get("personalized") is False
                             and row.get("on_battery") == bool(self.monitor.state.get("on_battery"))
                             and 0 <= time.time() - row.get("at", 0) <= 7 * 86400
                         ),
@@ -879,7 +880,7 @@ class Service:
                 records = [
                     row
                     for row in self.store.benchmarks(self.hardware["fingerprint"])
-                    if row.get("suite") == benchmarks.SUITE
+                    if row.get("suite") in (benchmarks.SUITE, benchmarks.EXTENDED_SUITE)
                     and row.get("runtime") == self.catalogue["runtime_version"]
                     and row.get("model_id") in self.catalogue["models"]
                     and row.get("model_sha256")
@@ -893,7 +894,12 @@ class Service:
                     and (self.data / "models" / candidate["file"]).is_file()
                     and memory_ok(candidate["size"], self.admission_hardware())
                 ]
-                measured = measured_choice(available, records, category, self.engine.model)
+                measured = None
+                for suite in (benchmarks.EXTENDED_SUITE, benchmarks.SUITE):
+                    same_suite = [row for row in records if row["suite"] == suite]
+                    measured = measured_choice(available, same_suite, category, self.engine.model)
+                    if measured:
+                        break
                 if measured:
                     model = measured
                     reason = f"Essais locaux de catégorie {category} ; prise en compte du chargement et du modèle déjà en mémoire."

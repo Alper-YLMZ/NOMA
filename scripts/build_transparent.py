@@ -54,7 +54,7 @@ def extract(content, target):
 
 
 def main(destination=None):
-    destination = Path(destination).resolve() if destination else ROOT / "release/v0.3.1"
+    destination = Path(destination).resolve() if destination else ROOT / "release/v0.3.2"
     app = destination / "NOMA"
     if app.exists():
         raise SystemExit(

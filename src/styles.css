@@ -1972,8 +1972,6 @@ textarea:focus-visible {
 .secondary,
 .primary {
   transition:
-    background-color 170ms ease,
-    color 170ms ease,
     border-color 170ms ease,
     box-shadow 170ms ease;
 }

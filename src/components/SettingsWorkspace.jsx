@@ -4,6 +4,17 @@ import {
   MagnifyingGlass,
   Check,
   ArrowSquareOut,
+  SlidersHorizontal,
+  Palette,
+  UserCircle,
+  Cube,
+  Pulse,
+  Gauge,
+  ChartBar,
+  Toolbox,
+  ShieldCheck,
+  TerminalWindow,
+  Info,
 } from "@phosphor-icons/react";
 import { api } from "../lib/api.js";
 import { BrandMark } from "./BrandMark.jsx";
@@ -54,6 +65,20 @@ const PAGES = [
   ["advanced", "Avancé", "API développeur réseau local réglages techniques"],
   ["about", "À propos", "version licences github documentation open source"],
 ];
+
+const PAGE_ICONS = {
+  general: SlidersHorizontal,
+  appearance: Palette,
+  profile: UserCircle,
+  models: Cube,
+  resources: Pulse,
+  performance: Gauge,
+  benchmarks: ChartBar,
+  tools: Toolbox,
+  privacy: ShieldCheck,
+  advanced: TerminalWindow,
+  about: Info,
+};
 
 function Appearance({ status, act, onThemeChange }) {
   const preferences = status.preferences || {};
@@ -264,7 +289,7 @@ export function SettingsWorkspace({
         <button className="text-button" onClick={onClose}>
           <ArrowLeft size={18} /> Revenir au chat
         </button>
-        <span>PARAMÈTRES</span>
+        <h1>Réglages</h1>
       </header>
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Catégories des paramètres">
@@ -277,23 +302,26 @@ export function SettingsWorkspace({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          {visible.map(([id, label]) => (
-            <button
-              key={id}
-              aria-current={page === id ? "page" : undefined}
-              onClick={() => {
-                setPage(id);
-                setSearch("");
-              }}
-            >
-              {label}
-            </button>
-          ))}
+          {visible.map(([id, label]) => {
+            const Icon = PAGE_ICONS[id];
+            return (
+              <button
+                key={id}
+                aria-current={page === id ? "page" : undefined}
+                onClick={() => {
+                  setPage(id);
+                  setSearch("");
+                }}
+              >
+                <Icon size={17} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
           {!visible.length && <p className="muted">Aucun réglage trouvé.</p>}
         </nav>
         <div className="settings-content" key={page}>
           <div className="settings-title">
-            <span className="eyebrow">VOTRE ESPACE NOMA</span>
             <h2>{title}</h2>
           </div>
           {error && (
@@ -362,12 +390,18 @@ export function SettingsWorkspace({
           )}
           {page === "benchmarks" && (
             <>
-              <MachinePanel
-                status={status}
-                busy={busy}
-                setup={setup}
-                act={act}
-              />
+              <details
+                className="calibration-details"
+                open={!status.profile || undefined}
+              >
+                <summary>Profil de cet ordinateur et recalibrage</summary>
+                <MachinePanel
+                  status={status}
+                  busy={busy}
+                  setup={setup}
+                  act={act}
+                />
+              </details>
               <PerformancePanel
                 section="benchmarks"
                 status={status}

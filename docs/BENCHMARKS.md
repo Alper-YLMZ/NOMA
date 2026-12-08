@@ -1,8 +1,12 @@
 # Protocole et résultats préliminaires
 
-## Protocole 0.3.0
+## Protocole 0.3.2
 
-La suite `noma-objective-v2` conserve les quatre demandes du protocole rapide. La profondeur `extended` ajoute neuf vérifications : logique, consignes, compréhension, traduction, loi d’Ohm, équation, prémisse incorrecte, rappel d’une clé dans un petit contexte et fonction Python inspectée par AST. Il y a douze contrôles notés et une sonde de texte non notée. Le code n’est jamais exécuté. Les formats attendus sont stricts ; ces résultats ne couvrent pas les problèmes ouverts ni la qualité générale.
+L’essai rapide `noma-objective-v2` conserve ses quatre demandes et sa limite de 48 tokens. L’essai approfondi `noma-objective-v3` comporte 16 contrôles notés, dont six en mécanique, et une sonde de débit non notée. Les nouveaux exercices demandent notamment de convertir des unités, d’appliquer un rendement ou de combiner plusieurs relations. Le code Python est vérifié par analyse de sa syntaxe, sans exécution.
+
+La suite approfondie laisse jusqu’à 384 tokens par exercice, dont un budget de réflexion de 256 tokens quand le modèle le prend en charge. La sonde de débit garde le même réglage court sans réflexion. Les essais désactivent la personnalisation, utilisent une température de 0 et une graine de 42. Ces réglages ne s’appliquent qu’aux essais. Les réponses et l’attendu sont consultables dans le détail d’un résultat.
+
+Les notes des anciennes suites restent consultables. Comparez les résultats de même version, avec le même moteur et des conditions similaires. Les scores ne couvrent pas les problèmes ouverts ni la qualité générale.
 
 Les réponses, paramètres, threads, température initiale/moyenne/maximale, échantillons de ressources et conditions d’alimentation sont conservés. Une courbe absente correspond à un capteur absent, pas à une mesure nulle. L’export reprend les résultats réels, pas des évaluations produites par le modèle lui-même.
 

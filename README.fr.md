@@ -6,7 +6,7 @@ NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et c
 
 [Dépôt GitHub](https://github.com/Alper-YLMZ/NOMA) · [Contribuer](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Historique des versions](CHANGELOG.md)
 
-**Version 0.3.1, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
+**Version 0.3.2, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
 
 ## Ce qui fonctionne
 
@@ -23,7 +23,7 @@ NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et c
 - API locale compatible avec une partie de l’API OpenAI, protégée par clé et désactivée par défaut. Exposition LAN facultative.
 - Setup par utilisateur, menu Démarrer, inscription dans les applications Windows et désinstalleur. Les discussions et modèles sont conservés à la désinstallation.
 
-La 0.3.1 reste une **version expérimentale** de la refonte. Consultez [les changements et limites](docs/RELEASE-0.3.1.md), [l'audit préalable](docs/REFONTE_AUDIT.md), [l'étude de télémétrie Windows](docs/TELEMETRY-WINDOWS.md) et [l'audit LibreHardwareMonitor/PawnIO](docs/LHM-PAWNIO-AUDIT-2026-12-05.md).
+Consultez [les changements](CHANGELOG.md), [le protocole d’essais](docs/BENCHMARKS.md), [l'étude de télémétrie Windows](docs/TELEMETRY-WINDOWS.md) et [l'audit LibreHardwareMonitor/PawnIO](docs/LHM-PAWNIO-AUDIT-2026-12-05.md).
 
 Taille de fenêtre conseillée : au moins 640 × 420 pixels CSS ; les résolutions et facteurs d'échelle Windows peuvent produire un viewport différent des pixels physiques.
 
@@ -97,7 +97,7 @@ npm run test:sites
 python scripts/build_transparent.py
 ```
 
-Le build Windows produit `release/v0.3.1/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
+Le build Windows produit `release/v0.3.2/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
 
 ## Projet et contributions
 

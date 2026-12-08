@@ -16,6 +16,13 @@ ARITHMETIC = re.compile(
     r"\d+(?:[.,]\d+)?\s*(?:[+×*÷/^−-]|fois|multipli[ée]e?\s+par|divis[ée]e?\s+par|moins|plus)\s*[-+]?\d+",
     re.I,
 )
+MECHANICS = re.compile(
+    r"\b(?:m[ée]canique|cin[ée]matique|levier|r[ée]ducteur|raideur|ressorts?|"
+    r"couple\s+(?:moteur|d['’]entr[ée]e|de\s+(?:sortie|serrage|rotation))|"
+    r"[ée]nergie\s+(?:cin[ée]tique|[ée]lastique)|moment\s+(?:de\s+force|d['’]inertie)|"
+    r"freinage|acc[ée]l[ée]ration)\b|\d\s*(?:N[·⋅.]m|km/h|rad/s\b)",
+    re.I,
+)
 
 
 def route(profile, mode, messages):
@@ -29,6 +36,7 @@ def route(profile, mode, messages):
     if (
         mode in ("reflect", "deep")
         or COMPLEX.search(question)
+        or MECHANICS.search(question)
         or ARITHMETIC.search(question)
         or len(question) > 1600
     ):
@@ -47,7 +55,7 @@ def estimate_effort(question):
     )
     if deep or len(text) > 4000:
         return "deep", "La demande comporte une analyse poussée ou plusieurs étapes."
-    if COMPLEX.search(text) or len(text) > 1100 or ARITHMETIC.search(text):
+    if COMPLEX.search(text) or MECHANICS.search(text) or len(text) > 1100 or ARITHMETIC.search(text):
         return (
             "reflect",
             "Le calcul, le code ou la comparaison mérite une vérification plus attentive.",
@@ -73,6 +81,8 @@ def task_category(messages):
         return "code"
     if re.search(r"\d\s*(?:kg|N/m|m/s|joules?|newtons?|ohms?|volts?)", text, re.I):
         return "technical" if re.search(r"ohm|volt|ampère", text, re.I) else "mechanics"
+    if MECHANICS.search(text):
+        return "mechanics"
     if ARITHMETIC.search(text):
         return "numeric"
     if re.search(r"[=∫∑√]|\\(?:frac|int|sqrt)|\b(?:équation|théorème|démontr)", text, re.I):

@@ -1,17 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 640" role="img" aria-labelledby="title">
-  <title id="title">NOMA · ruban forêt</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 352" role="img" aria-labelledby="title">
+  <title id="title">NOMA</title>
   <defs>
-    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#397e60"/><stop offset="1" stop-color="#0c4c39"/>
+    <linearGradient id="right" x1="0.35" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#073d2d"/>
+      <stop offset="1" stop-color="#246e52"/>
     </linearGradient>
-    <linearGradient id="right" x1="0" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#073d2d"/><stop offset="1" stop-color="#246e52"/>
-    </linearGradient>
-    <linearGradient id="front" x1="0.5" y1="0" x2="0.2" y2="1">
-      <stop offset="0" stop-color="#58ad84"/><stop offset="0.48" stop-color="#19694e"/><stop offset="1" stop-color="#094731"/>
+    <linearGradient id="front" x1="0.48" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#58ad84"/>
+      <stop offset="0.48" stop-color="#287d5c"/>
+      <stop offset="1" stop-color="#094731"/>
     </linearGradient>
   </defs>
-  <path fill="url(#back)" d="M278 81 C382 -2 529 -8 660 32 C557 16 488 65 437 170 L357 333 L235 283 Z"/>
-  <path fill="url(#right)" d="M430 26 C550 -1 688 20 776 115 C890 238 943 467 1010 600 C933 630 860 643 796 628 C725 611 696 556 668 466 L588 221 C550 108 497 48 430 26 Z"/>
-  <path fill="url(#front)" d="M14 600 C69 456 115 256 216 135 C286 49 370 17 450 28 C499 35 542 49 570 74 C503 54 462 99 423 190 L318 486 C290 565 268 612 207 629 C143 646 65 631 14 600 Z"/>
+  <path fill="url(#right)" d="M22 310 C45 264 64 191 103 123 C141 56 194 24 256 24 C319 24 370 58 409 123 C449 190 468 264 490 310 Q497 324 482 329 C457 338 420 340 396 329 C370 317 359 290 348 260 L309 158 C293 116 279 102 256 102 C233 102 217 118 201 158 L162 260 C151 290 140 317 114 329 C90 340 55 338 30 329 Q15 324 22 310 Z"/>
+  <path fill="url(#front)" d="M22 310 C45 264 64 191 103 123 C141 56 194 24 256 24 C271.75 24 286.75 26.125 301 30.328125 C282 41 270 57 263 76 C260 84 258 94 256 102 C233 102 217 118 201 158 L162 260 C151 290 140 317 114 329 C90 340 55 338 30 329 Q15 324 22 310 Z"/>
 </svg>

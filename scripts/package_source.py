@@ -111,7 +111,7 @@ def source_files(root=ROOT):
 
 
 def main():
-    destination = ROOT / "release" / "NOMA-Source-0.3.1.zip"
+    destination = ROOT / "release" / "NOMA-Source-0.3.2.zip"
     if destination.exists():
         raise SystemExit("Cette archive existe déjà ; utilisez une nouvelle version.")
     destination.parent.mkdir(exist_ok=True)

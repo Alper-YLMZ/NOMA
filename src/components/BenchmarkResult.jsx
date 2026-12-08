@@ -69,7 +69,12 @@ export function BenchmarkResult({ id }) {
         {Object.entries(categories).map(([key, result]) => (
           <div key={key}>
             <span>{LABELS[key] || key}</span>
-            <meter min="0" max={result.total} value={result.passed} />
+            <meter
+              aria-label={LABELS[key] || key}
+              min="0"
+              max={result.total}
+              value={result.passed}
+            />
             <strong>
               {result.passed}/{result.total}
             </strong>
@@ -121,6 +126,12 @@ export function BenchmarkResult({ id }) {
             {record.protocol?.max_output_tokens} tokens
           </dd>
         </div>
+        {record.protocol?.reasoning_budget > 0 && (
+          <div>
+            <dt>Budget de réflexion par exercice</dt>
+            <dd>{record.protocol.reasoning_budget} tokens</dd>
+          </div>
+        )}
       </dl>
       {samples.some((row) => row.cpu_c != null || row.gpu_c != null) ? (
         <figure className="resource-chart">
@@ -171,7 +182,16 @@ export function BenchmarkResult({ id }) {
                   ? "Réussi"
                   : "Non réussi"}
             </strong>
-            <pre>{row.answer}</pre>
+            {row.prompt && <p>{row.prompt}</p>}
+            <pre>{row.answer || "Réponse vide"}</pre>
+            {row.expected != null && (
+              <p>
+                Attendu :{" "}
+                {row.expected === "python_square"
+                  ? "Une fonction carre(x) qui renvoie x × x"
+                  : row.expected}
+              </p>
+            )}
             <small>
               {num(row.stats?.seconds)} s · {row.stats?.tokens} tokens ·{" "}
               {row.stats?.finish_cause}

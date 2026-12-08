@@ -47,6 +47,26 @@ EXTENDED_CASES = (
         "Écris uniquement une fonction Python nommée carre avec un paramètre x, qui retourne x multiplié par lui-même. Pas de commentaire ni d’explication.",
         "python_square",
     ),
+    (
+        "lever_torque",
+        "Une force perpendiculaire de 50 N agit à 25 cm de l'axe d'un levier. Quel est le couple autour de l'axe en N·m ? Réponds uniquement par le nombre.",
+        12.5,
+    ),
+    (
+        "speed_reducer",
+        "Un réducteur divise la vitesse de rotation par 4. Le couple d'entrée est de 10 N·m et le rendement de 80 %. Quel est le couple de sortie en N·m ? Réponds uniquement par le nombre.",
+        32,
+    ),
+    (
+        "acceleration_distance",
+        "Un chariot part de l'arrêt et atteint 12 m/s en 3 secondes sous accélération constante. Quelle distance en mètres a-t-il parcourue ? Réponds uniquement par le nombre.",
+        18,
+    ),
+    (
+        "braking_energy",
+        "Un véhicule de 800 kg roule à 72 km/h avant de s'arrêter. Quelle énergie cinétique en joules est dissipée au freinage ? Réponds uniquement par le nombre sans séparateur de milliers.",
+        160000,
+    ),
 )
 
 
@@ -60,12 +80,17 @@ def static_square(answer):
     except (SyntaxError, ValueError):
         return False
     # Exact, side-effect-free AST shape, no eval/exec/import/test process.
-    expected = ast.parse("def carre(x):\n    return x * x")
-    return ast.dump(tree, include_attributes=False) == ast.dump(expected, include_attributes=False)
+    shape = ast.dump(tree, include_attributes=False)
+    return any(
+        shape == ast.dump(ast.parse(f"def carre(x):\n    return {expression}"), include_attributes=False)
+        for expression in ("x * x", "x ** 2")
+    )
 
 
 def category(case):
-    return {"arithmetic": "numeric", "force": "mechanics", "spring": "mechanics"}.get(case, case)
+    if case in {"force", "spring", "lever_torque", "speed_reducer", "acceleration_distance", "braking_energy"}:
+        return "mechanics"
+    return "numeric" if case == "arithmetic" else case
 
 
 def score(answer, expected, numeric_correct):
