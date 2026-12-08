@@ -24,6 +24,7 @@ from .backends import candidates as backend_candidates, capabilities
 from .model_policy import LEVELS, alternatives, resolve, limits
 from .diagnostics import Journal, prune
 from .titles import clean_title, title_prompt
+from .studio import Studio, decode_proposal, make_prompt
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +37,7 @@ class Service:
             (Path(resources) / "backend" / "catalogue.json").read_text(encoding="utf-8")
         )
         self.store = Storage(self.data / "noma.sqlite3")
+        self.studio = Studio(self.data / "studio.sqlite3")
         self.usage = self.store.get("usage", "balanced")
         self.hardware = discover()
         self.engine = Engine(self.data, self.catalogue)
@@ -115,7 +117,7 @@ class Service:
             companion_for(candidate, self.hardware, self.catalogue["models"]) if candidate else None
         )
         return dict(
-            version="0.3.2",
+            version="0.4.1",
             user_profile=self.engine.user_profile,
             preferences=self.store.get("preferences", {"theme": "natural", "onboarded": False}),
             resources={
@@ -738,6 +740,41 @@ class Service:
             self.job_lock.release()
             self.job = result
 
+    def studio_proposal(self, data):
+        state = self.studio.state(data["id"])
+        self.studio.require_revision(state, data.get("revision"))
+        selected = data.get("files", [])
+        kind = data.get("kind", "edit")
+        if kind not in ("plan", "edit"):
+            raise ValueError("Choisissez une analyse ou une modification.")
+        recipe = next(
+            (item for item in self.studio.extensions() if item["id"] == data.get("extension")), None
+        ) if data.get("extension") else None
+        if data.get("extension") and (not recipe or recipe["mode"] != kind):
+            raise ValueError("Cette extension n’est pas disponible pour ce mode.")
+        previous = state["proposal"] or {}
+        plan = None
+        if data.get("plan_id"):
+            if kind != "edit" or previous.get("kind") != "plan" or previous.get("id") != data["plan_id"]:
+                raise ValueError("Le plan sélectionné n’est plus disponible.")
+            plan = previous["summary"][:2200]
+        prompt = make_prompt(state, data.get("task"), selected, kind=kind, recipe=recipe, plan=plan)
+        parts = []
+        result = self.chat(
+            {"mode": "comfort", "max_tokens": 2200, "messages": [{"role": "user", "content": prompt}]},
+            lambda event, payload: parts.append(payload["text"]) if event == "token" else None,
+        )
+        if result.get("interrupted") or result.get("finish") == "length":
+            raise ValueError("La proposition est incomplète. Aucun fichier n’a été modifié.")
+        answer = "".join(parts).strip()
+        if not answer:
+            raise ValueError("Le modèle n’a produit aucun résultat.")
+        summary, changes = (answer, []) if kind == "plan" else decode_proposal(answer)
+        return self.studio.stage(
+            state["id"], state["revision"], summary, changes, selected,
+            kind=kind, expected=previous.get("id"),
+        )
+
     def chat(self, data, emit):
         if data.get("mode") not in (*MODES, "auto"):
             raise ValueError("Mode inconnu.")
@@ -855,16 +892,27 @@ class Service:
                     )
                     emit("done", stats)
                     return stats
-            if data.get("web"):
+            web_context = None
+            if data.get("web") is True:
                 from .web_search import context, search
 
+                stage = "web_search"
+                search_started = time.monotonic()
                 emit("status", {"message": "Recherche de sources sur le Web…"})
-                result = search(messages[-1]["content"])
-                emit("sources", result)
-                messages = [
-                    *messages[:-1],
-                    {**messages[-1], "content": messages[-1]["content"] + "\n\n" + context(result)},
-                ]
+                result = search(messages[-1]["content"], self.engine.cancel)
+                emit("sources", {"sources": result["sources"]})
+                if result.get("direct_answer"):
+                    emit("model", {"name": result["direct_label"], "family": "Extraction Web"})
+                    emit("token", {"text": result["direct_answer"]})
+                    stats = dict(
+                        seconds=round(time.monotonic() - search_started, 3),
+                        tokens=0, tokens_per_second=0, backend="web-index",
+                        finish="stop", interrupted=False, finish_cause="documented_lookup",
+                        token_count_source="no_model_used", token_count_final=True,
+                    )
+                    emit("done", stats)
+                    return stats
+                web_context = context(result)
             mode = data["mode"]
             if mode == "auto":
                 mode, automatic_reason = estimate_effort(messages[-1]["content"])
@@ -1004,6 +1052,11 @@ class Service:
                     else policy["budget"],
                 )
             stage = "generation"
+            if web_context:
+                messages = [
+                    *messages[:-1],
+                    {**messages[-1], "content": messages[-1]["content"] + "\n\n" + web_context},
+                ]
             return self.engine.stream(
                 messages, data["mode"], emit, max_tokens=data.get("max_tokens"), policy=policy
             )

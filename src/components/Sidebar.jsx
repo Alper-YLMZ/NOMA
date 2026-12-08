@@ -11,6 +11,8 @@ import {
   PushPin,
   Sparkle,
   ChatsCircle,
+  FileDoc,
+  Code,
 } from "@phosphor-icons/react";
 import { BrandMark } from "./BrandMark.jsx";
 
@@ -115,6 +117,26 @@ export function Sidebar({
         <Plus size={21} />
         <span>Nouvelle discussion</span>
       </button>
+      <nav className="workspace-links" aria-label="Espaces NOMA">
+        <button
+          className="text-button"
+          aria-label="Documents"
+          title="Documents"
+          onClick={() => setPanel("documents")}
+        >
+          <FileDoc size={19} />
+          <span>Documents</span>
+        </button>
+        <button
+          className="text-button"
+          aria-label="Studio de développement"
+          title="Studio de développement"
+          onClick={() => setPanel("studio")}
+        >
+          <Code size={19} />
+          <span>Studio</span>
+        </button>
+      </nav>
       <div
         id="sidebar-library"
         className="sidebar-details"

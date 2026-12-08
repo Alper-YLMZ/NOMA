@@ -15,7 +15,7 @@
 
 ---
 
-**Version 0.3.2 · Preview for Windows 10/11 x64 · [MIT](./LICENSE)**
+**Version 0.4.1 · Preview for Windows 10/11 x64 · [MIT](./LICENSE)**
 
 NOMA is a local AI assistant that benchmarks models on your computer and selects one based on your hardware and the task at hand. You can also choose which models to use for each response mode.
 
@@ -31,6 +31,8 @@ NOMA is a local AI assistant that benchmarks models on your computer and selects
 | Interface | Responsive chat, Century Gothic, 15 theme choices, an adaptive vector mark and controls that stay close to the composer. |
 | Privacy | Local inference, no account required and no automatic telemetry. |
 | Tools | Exact arithmetic, file attachments, image analysis on compatible hardware and optional web search. |
+| Documents | Read the digital text of a DOCX or PDF, edit a Markdown draft locally, and export an editable DOCX or a paginated PDF. Scanned pages require OCR outside NOMA. |
+| Studio | Import files or folders into a local working copy. Plan changes, review a diff per file, apply selected files and restore revisions. Reuse local, declarative extensions or export a ZIP. |
 
 ## Hardware support
 

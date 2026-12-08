@@ -8,6 +8,8 @@ import secrets
 import threading
 from urllib.parse import parse_qs, urlparse
 
+from .downloads import Cancelled
+
 
 class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -74,6 +76,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"error": "Session locale invalide. Rechargez la page."}, 403)
             if route == "/api/status":
                 return self.reply(self.server.service.status())
+            if route == "/api/studio":
+                studio = self.server.service.studio
+                return self.reply({"projects": studio.list(), "extensions": studio.extensions()})
+            if route == "/api/document-draft":
+                return self.reply({"draft": self.server.service.store.get("document_draft")})
             if route == "/api/resources":
                 query = parse_qs(urlparse(self.path).query)
                 try:
@@ -153,9 +160,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "Fichier introuvable."}, 404)
         content = path.read_bytes()
         self.send_response(200)
-        self.send_header(
-            "Content-Type", mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        # Windows registry associations can report JavaScript modules as text/plain.
+        content_type = (
+            "text/javascript"
+            if path.suffix.lower() in {".js", ".mjs"}
+            else mimetypes.guess_type(str(path))[0] or "application/octet-stream"
         )
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         if route == "/":
             self.send_header(
@@ -178,6 +189,42 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Requête invalide.")
             route = urlparse(self.path).path
             service = self.server.service
+            if route == "/api/document-draft":
+                title, body = data.get("title"), data.get("text")
+                if not isinstance(title, str) or not 1 <= len(title.strip()) <= 100:
+                    raise ValueError("Donnez un titre au brouillon.")
+                if not isinstance(body, str) or not body.strip() or len(body) > 100_000:
+                    raise ValueError("Le brouillon doit contenir au plus 100 000 caractères.")
+                service.store.set("document_draft", {"title": title.strip(), "text": body})
+                return self.reply({"ok": True})
+            if route == "/api/studio":
+                action = data.get("action")
+                if action == "create":
+                    return self.reply(service.studio.create(data.get("title")))
+                if action == "open":
+                    return self.reply(service.studio.state(data["id"]))
+                if action == "propose":
+                    return self.reply(service.studio_proposal(data))
+                if action == "install-extension":
+                    return self.reply({"extensions": service.studio.install_extension(data.get("manifest"))})
+                if action == "remove-extension":
+                    return self.reply({"extensions": service.studio.remove_extension(data.get("extension"))})
+                if action in ("apply", "dismiss", "edit", "import", "restore", "undo"):
+                    return self.reply(service.studio.save(
+                        data["id"], data.get("revision"), action, data.get("changes"), data.get("proposal_id"),
+                        paths=data.get("paths"), checkpoint=data.get("checkpoint"),
+                    ))
+                if action == "export":
+                    archive = service.studio.archive(data["id"])
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Length", str(len(archive)))
+                    self.send_header("Content-Disposition", 'attachment; filename="noma-studio.zip"')
+                    self.headers_common()
+                    self.end_headers()
+                    self.wfile.write(archive)
+                    return
+                raise ValueError("Action Studio inconnue.")
             if route == "/api/diagnostics-settings":
                 enabled, days = data.get("enabled"), data.get("days")
                 if type(enabled) is not bool or type(days) is not int or not 1 <= days <= 365:
@@ -315,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 return
             self.reply({"error": "Route inconnue."}, 404)
-        except (ValueError, KeyError, TypeError) as exc:
+        except (Cancelled, ValueError, KeyError, TypeError) as exc:
             self.reply({"error": str(exc)}, 400)
         except Exception:
             __import__("logging").getLogger(__name__).exception("API error")

@@ -23,6 +23,12 @@ def main():
         ".github/workflows/ci.yml",
     }
     issues = ["Missing required file: " + name for name in sorted(required - selected)]
+    local_config = {".agents", ".codex", ".openai", ".openia"}
+    issues.extend(
+        "Local assistant configuration in public sources: " + name
+        for name in sorted(selected)
+        if local_config.intersection(part.lower() for part in name.split("/"))
+    )
     secret = re.compile(
         r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|hf_[A-Za-z0-9]{30,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
     )

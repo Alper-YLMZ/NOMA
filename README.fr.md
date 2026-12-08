@@ -6,9 +6,12 @@ NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et c
 
 [Dépôt GitHub](https://github.com/Alper-YLMZ/NOMA) · [Contribuer](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Historique des versions](CHANGELOG.md)
 
-**Version 0.3.2, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
+**Version 0.4.1, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
 
 ## Ce qui fonctionne
+
+- **Documents** : rédiger et enregistrer un brouillon local, ouvrir une réponse du chat dans l’éditeur, exporter en Word ou en PDF, lire le texte d’un DOCX ou d’un PDF numérique.
+- **Studio** : importer des fichiers ou un dossier, analyser une tâche, relire les différences fichier par fichier et restaurer une révision. Les extensions déclaratives permettent de réutiliser des consignes. La copie de travail peut être exportée en ZIP.
 
 - Chat redimensionné, paramètres par catégories avec recherche, Century Gothic et navigation sobre des dossiers. Modification/régénération conservant la discussion originale.
 - Moniteur avec courbes réelles, historique borné et état des capteurs ; essais rapides ou approfondis consultables et calcul arithmétique déterministe en mode Automatique.
@@ -97,7 +100,7 @@ npm run test:sites
 python scripts/build_transparent.py
 ```
 
-Le build Windows produit `release/v0.3.2/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
+Le build Windows produit `release/v0.4.1/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
 
 ## Projet et contributions
 
