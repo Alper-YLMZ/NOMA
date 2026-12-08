@@ -1,0 +1,325 @@
+"""Loopback-only HTTP transport. The renderer never receives engine credentials."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+import secrets
+import threading
+from urllib.parse import parse_qs, urlparse
+
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, service, static, allow_dev=False):
+        self.service = service
+        self.static = Path(static).resolve()
+        self.session = secrets.token_urlsafe(32)
+        self.allow_dev = allow_dev
+        super().__init__(address, Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def valid_host(self):
+        return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+
+    def authenticated(self):
+        if not self.valid_host():
+            return False
+        if self.headers.get("X-Noma-Client") != "1":
+            return False
+        origin = self.headers.get("Origin")
+        allowed = {f"http://127.0.0.1:{self.server.server_port}"}
+        if self.server.allow_dev:
+            allowed |= {"http://127.0.0.1:4173", "http://localhost:4173"}
+        if origin and origin not in allowed:
+            return False
+        cookies = dict(
+            part.strip().split("=", 1)
+            for part in self.headers.get("Cookie", "").split(";")
+            if "=" in part
+        )
+        return secrets.compare_digest(cookies.get("noma_session", ""), self.server.session)
+
+    def headers_common(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        )
+
+    def reply(self, body, code=200):
+        encoded = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.headers_common()
+        self.end_headers()
+        self.wfile.write(encoded)
+
+    def do_GET(self):
+        if not self.valid_host():
+            return self.reply({"error": "Hôte refusé."}, 403)
+        route = urlparse(self.path).path
+        if route.startswith("/api/"):
+            if not self.authenticated():
+                return self.reply({"error": "Session locale invalide. Rechargez la page."}, 403)
+            if route == "/api/status":
+                return self.reply(self.server.service.status())
+            if route == "/api/resources":
+                query = parse_qs(urlparse(self.path).query)
+                try:
+                    seconds = max(60, min(3600, int(query.get("seconds", [300])[0])))
+                except ValueError:
+                    return self.reply({"error": "Période invalide."}, 400)
+                metric = query.get("metric", ["cpu_percent"])[0][:128]
+                return self.reply(self.server.service.monitor.snapshot(seconds, metric))
+            if route == "/api/benchmark-export":
+                return self.reply(self.server.service.export_benchmarks())
+            if route.startswith("/api/benchmark-record/"):
+                key = route.rsplit("/", 1)[-1]
+                service = self.server.service
+                row = next(
+                    (
+                        row
+                        for row in service.store.benchmarks(service.hardware["fingerprint"], 500)
+                        if row["id"] == key
+                    ),
+                    None,
+                )
+                if row is None:
+                    return self.reply({"error": "Essai introuvable."}, 404)
+                return self.reply(
+                    {k: v for k, v in row.items() if k not in ("hardware", "fingerprint")}
+                )
+            if route == "/api/diagnostics" or route.startswith("/api/diagnostics/"):
+                service = self.server.service
+                if route == "/api/diagnostics":
+                    rows = service.store.generations()
+                else:
+                    from .diagnostics import ID
+
+                    key = route.rsplit("/", 1)[-1]
+                    if not ID.fullmatch(key):
+                        return self.reply({"error": "Identifiant invalide."}, 400)
+                    record = service.store.generation(key)
+                    if record is None:
+                        return self.reply({"error": "Diagnostic introuvable."}, 404)
+                    rows = [record]
+                for row in rows:
+                    row["available"] = (
+                        service.data / "diagnostics" / (row["id"] + ".jsonl.gz")
+                    ).is_file()
+                return self.reply({"generations": rows})
+            if route.startswith("/api/generation-log/"):
+                from .diagnostics import ID
+
+                key = route.rsplit("/", 1)[-1]
+                if not ID.fullmatch(key):
+                    return self.reply({"error": "Identifiant invalide."}, 400)
+                path = self.server.service.data / "diagnostics" / (key + ".jsonl.gz")
+                if not path.is_file():
+                    return self.reply({"error": "Journal absent ou expiré."}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/gzip")
+                self.send_header("Content-Length", str(path.stat().st_size))
+                self.send_header(
+                    "Content-Disposition", f'attachment; filename="noma-generation-{key}.jsonl.gz"'
+                )
+                self.headers_common()
+                self.end_headers()
+                with path.open("rb") as stream:
+                    while block := stream.read(1024 * 1024):
+                        self.wfile.write(block)
+                return
+            if route.startswith("/api/chats/"):
+                chat = self.server.service.store.chat(route.rsplit("/", 1)[1])
+                return self.reply(
+                    chat or {"error": "Discussion introuvable."}, 200 if chat else 404
+                )
+            return self.reply({"error": "Route inconnue."}, 404)
+        path = (
+            self.server.static / ("index.html" if route == "/" else route.lstrip("/"))
+        ).resolve()
+        if not path.is_relative_to(self.server.static) or not path.is_file():
+            return self.reply({"error": "Fichier introuvable."}, 404)
+        content = path.read_bytes()
+        self.send_response(200)
+        self.send_header(
+            "Content-Type", mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        )
+        self.send_header("Content-Length", str(len(content)))
+        if route == "/":
+            self.send_header(
+                "Set-Cookie",
+                f"noma_session={self.server.session}; HttpOnly; SameSite=Strict; Path=/",
+            )
+        self.headers_common()
+        self.end_headers()
+        self.wfile.write(content)
+
+    def do_POST(self):
+        if not self.authenticated():
+            return self.reply({"error": "Session locale invalide. Rechargez la page."}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= length <= 12 * 1024**2:
+                return self.reply({"error": "Requête trop volumineuse."}, 413)
+            data = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(data, dict):
+                raise ValueError("Requête invalide.")
+            route = urlparse(self.path).path
+            service = self.server.service
+            if route == "/api/diagnostics-settings":
+                enabled, days = data.get("enabled"), data.get("days")
+                if type(enabled) is not bool or type(days) is not int or not 1 <= days <= 365:
+                    raise ValueError(
+                        "Choisissez une activation et une conservation de 1 à 365 jours."
+                    )
+                service.store.set("diagnostics", {"enabled": enabled, "days": days})
+                return self.reply({"ok": True})
+            if route == "/api/model-choice":
+                service.choose_model(data)
+                return self.reply({"ok": True})
+            if route == "/api/benchmark":
+                service.compare_models(data)
+                return self.reply({"ok": True})
+            if route == "/api/thermal-limits":
+                service.configure_thermal(data)
+                return self.reply({"ok": True})
+            if route == "/api/generation":
+                if (
+                    type(data.get("paused")) is not bool
+                    or not service.engine.generation["active"]
+                    or service.job["active"]
+                ):
+                    raise ValueError("Aucune réponse à mettre en pause.")
+                if data["paused"]:
+                    service.engine.manual_pause.set()
+                else:
+                    service.engine.manual_pause.clear()
+                return self.reply({"ok": True})
+            if route == "/api/preferences":
+                from .preferences import merge_preferences, sanitize_profile
+
+                preferences = merge_preferences(
+                    service.store.get("preferences", {}), data.get("preferences", {})
+                )
+                # Validate both parts before writing either one. An appearance-only save
+                # must never erase the optional profile.
+                profile = sanitize_profile(data["profile"]) if "profile" in data else None
+                service.store.set("preferences", preferences)
+                if profile is not None:
+                    service.store.set("user_profile", profile)
+                    service.engine.user_profile = profile
+                return self.reply({"ok": True})
+            if route == "/api/setup":
+                service.install(lighter=bool(data.get("lighter")))
+                return self.reply({"ok": True})
+            if route == "/api/vision":
+                if data.get("remove") is True:
+                    service.remove_vision()
+                else:
+                    service.prepare_vision()
+                return self.reply({"ok": True})
+            if route == "/api/usage":
+                from .routing import USAGES
+
+                if data.get("usage") not in USAGES:
+                    raise ValueError("Usage inconnu.")
+                if service.job["active"]:
+                    raise ValueError("Attendez la fin de la préparation.")
+                service.usage = data["usage"]
+                service.store.set("usage", service.usage)
+                return self.reply({"ok": True})
+            if route == "/api/developer":
+                if data.get("rotate"):
+                    service.developer.rotate()
+                elif data.get("enabled"):
+                    service.developer.enable(data.get("port", 8787))
+                else:
+                    service.developer.disable()
+                return self.reply({"ok": True})
+            if route == "/api/cancel":
+                service.cancel.set()
+                service.engine.cancel.set()
+                return self.reply({"ok": True})
+            if route == "/api/chats":
+                return self.reply(service.store.save_chat(data))
+            if route == "/api/edit-chat":
+                service.store.edit_chat(str(data["id"]), data)
+                return self.reply({"ok": True})
+            if route == "/api/generate-title":
+                return self.reply(
+                    service.request_title(str(data["id"]), force=data.get("force") is True)
+                )
+            if route == "/api/folders":
+                if data.get("id"):
+                    service.store.edit_folder(
+                        data["id"], data.get("name"), bool(data.get("delete"))
+                    )
+                    return self.reply({"ok": True})
+                return self.reply({"id": service.store.create_folder(data.get("name"))})
+            if route == "/api/organize":
+                return self.reply(service.propose_organization())
+            if route == "/api/apply-organization":
+                return self.reply({"count": service.store.apply_organization(data.get("groups"))})
+            if route == "/api/undo-organization":
+                service.store.undo_organization()
+                return self.reply({"ok": True})
+            if route == "/api/delete-chat":
+                service.store.delete_chat(str(data["id"]))
+                return self.reply({"ok": True})
+            if route == "/api/unload":
+                if not service.engine.lock.acquire(blocking=False):
+                    raise ValueError("Attendez la fin de l’opération en cours.")
+                try:
+                    service.engine.stop()
+                finally:
+                    service.engine.lock.release()
+                return self.reply({"ok": True})
+            if route == "/api/quit":
+                self.reply({"ok": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
+            if route == "/api/chat":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Connection", "close")
+                self.headers_common()
+                self.end_headers()
+                self.close_connection = True
+
+                def emit(event, payload):
+                    self.wfile.write(
+                        f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
+                    )
+                    self.wfile.flush()
+
+                try:
+                    service.chat(data, emit)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    service.engine.cancel.set()
+                except Exception as exc:
+                    try:
+                        emit("error", {"message": str(exc)})
+                    except OSError:
+                        pass
+                return
+            self.reply({"error": "Route inconnue."}, 404)
+        except (ValueError, KeyError, TypeError) as exc:
+            self.reply({"error": str(exc)}, 400)
+        except Exception:
+            __import__("logging").getLogger(__name__).exception("API error")
+            self.reply(
+                {"error": "L’opération a échoué. Consultez noma.log dans le dossier de données."},
+                500,
+            )

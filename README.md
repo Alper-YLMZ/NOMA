@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="./CHANGELOG.md">Changelog</a> ·
+  <a href="./README.fr.md">Français</a> ·
   <a href="./CONTRIBUTING.md">Contributing</a> ·
   <a href="./SECURITY.md">Security</a> ·
   <a href="https://github.com/Alper-YLMZ/NOMA/releases">Releases</a>
@@ -14,7 +15,7 @@
 
 ---
 
-**Version 0.3.0 — experimental · Windows 10/11 x64 · [MIT](./LICENSE)**
+**Version 0.3.2 · Preview for Windows 10/11 x64 · [MIT](./LICENSE)**
 
 NOMA is a local AI assistant that benchmarks models on your computer and selects one based on your hardware and the task at hand. You can also choose which models to use for each response mode.
 
@@ -26,8 +27,8 @@ NOMA is a local AI assistant that benchmarks models on your computer and selects
 | Response modes | Automatic, Instant, Comfort, Thoughtful and In-depth. |
 | Hardware monitoring | CPU and supported GPU monitoring, memory usage, available temperature readings and thermal throttling. |
 | Benchmarks | Quick and extended tests, task-specific scores, performance metrics and JSON export. |
-| Conversations | Local history, folders, search, Markdown, LaTeX and syntax highlighting. |
-| Interface | Responsive chat layout, pinned message composer and organized settings. |
+| Conversations | Local history, folders, editable AI organization suggestions, model suggested titles, search, Markdown, LaTeX and syntax highlighting. |
+| Interface | Responsive chat, Century Gothic, 15 theme choices, an adaptive vector mark and controls that stay close to the composer. |
 | Privacy | Local inference, no account required and no automatic telemetry. |
 | Tools | Exact arithmetic, file attachments, image analysis on compatible hardware and optional web search. |
 
@@ -38,17 +39,19 @@ NOMA is a local AI assistant that benchmarks models on your computer and selects
 - **NVIDIA:** CUDA with Vulkan or CPU fallback. More hardware testing is needed.
 - **ROCm / SYCL:** experimental support requiring compatible runtimes.
 
-Integrated GPU and sensor support varies by hardware. LibreHardwareMonitor/PawnIO, NPU inference, WebView2, macOS and Linux support are not included in 0.3.0.
+Windows GPU discovery uses DXGI to distinguish dedicated memory from the maximum shared memory capacity. Integrated GPU and sensor support still varies by hardware. The [hardware audit](./docs/LHM-PAWNIO-AUDIT-2026-12-05.md) covers the experimental sensor work.
 
 ## Benchmarks
 
-NOMA records model loading time, time to first token, generation speed, total duration, memory usage and temperatures where available. Extended benchmarks cover several types of tasks.
+NOMA records model loading time, time to first token, generation speed, total duration, memory usage and temperatures where available. The [extended benchmark](./docs/BENCHMARKS.md) includes six mechanics questions and displays each response beside the expected result.
 
 Comparative benchmarks against Ollama and LM Studio are planned.
 
 ## Installation
 
 Windows installers will be available under [Releases](https://github.com/Alper-YLMZ/NOMA/releases).
+
+For source builds and calibration instructions, see the [French guide](./README.fr.md). The [project case study](./docs/PORTFOLIO.md) explains what makes NOMA different and what a short demo should show.
 
 The installer is experimental and not Authenticode-signed. Verify the file checksums when provided and keep your antivirus enabled.
 

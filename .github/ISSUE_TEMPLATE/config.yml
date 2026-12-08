@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sécurité et données sensibles
+    url: https://github.com/Alper-YLMZ/NOMA/blob/main/SECURITY.md
+    about: Consultez la procédure avant de publier des détails de vulnérabilité ou des journaux.

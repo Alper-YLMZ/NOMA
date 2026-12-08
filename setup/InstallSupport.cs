@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+// Shared by the setup and uninstaller. All registrations are per Windows user.
+internal static class InstallSupport {
+    internal const string Version = "0.3.2";
+    internal const string ManifestName = "install-manifest.json";
+    internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+    internal sealed class Manifest {
+        public Manifest() { }
+        public string Product { get; set; }
+        public string Root { get; set; }
+        public string[] Files { get; set; }
+    }
+
+    internal static string Root(string location) {
+        string root = Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar);
+        if (root.Length < 8 || root.Equals(Path.GetPathRoot(root).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            || new DirectoryInfo(root).Name.Equals("Windows", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Choisissez un sous-dossier dédié à NOMA.");
+        CheckLinks(root);
+        return root;
+    }
+
+    // Never follow directory junctions or symlinks while writing/removing app files.
+    static void CheckLinks(string path) {
+        for (string part = path; !String.IsNullOrEmpty(part); part = Path.GetDirectoryName(part)) {
+            if ((Directory.Exists(part) || File.Exists(part))
+                && (File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
+                throw new Exception("Ce chemin contient un lien de fichiers. Choisissez un dossier direct.");
+        }
+    }
+
+    internal static string OwnedPath(string root, string relative) {
+        if (Path.IsPathRooted(relative)) throw new Exception("Chemin de fichier interdit.");
+        string path = Path.GetFullPath(Path.Combine(root, relative));
+        if (!path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Chemin de fichier hors de l’installation.");
+        if (path.StartsWith(Path.Combine(root, "data") + "\\", StringComparison.OrdinalIgnoreCase)
+            || path.Equals(Path.Combine(root, "data"), StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Les données personnelles ne font pas partie des fichiers du programme.");
+        CheckLinks(path);
+        return path;
+    }
+
+    internal static string Id(string root) {
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))
+                .Replace("-", "").Substring(0, 16);
+    }
+
+    internal static string RegistryPath(string root) {
+        return @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NOMA_" + Id(root);
+    }
+
+    internal static string Quote(string value) {
+        // All callers pass filesystem paths, which cannot contain double quotes.
+        return "\"" + value.TrimEnd('\\') + "\"";
+    }
+
+    internal static bool Running(string root) {
+        string path = Path.Combine(root, "data", "instance.lock");
+        if (!File.Exists(path)) return false;
+        try {
+            using (var handle = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) {
+                handle.Lock(0, 1);
+                handle.Unlock(0, 1);
+            }
+            return false;
+        } catch (IOException) { return true; }
+    }
+
+    internal static void EnsureStopped(string root, bool closeRunning) {
+        if (!Running(root)) return;
+        if (!closeRunning)
+            throw new Exception("NOMA fonctionne encore en arrière-plan. Supprimer son raccourci ne la ferme pas. Relancez le setup normalement pour lui demander de fermer NOMA.");
+        try {
+            var session = Json.Deserialize<Dictionary<string, object>>(
+                File.ReadAllText(Path.Combine(root, "data", "session.json")));
+            var url = new Uri((string)session["url"]);
+            if (url.Scheme != "http" || url.Host != "127.0.0.1" || url.AbsolutePath != "/"
+                || !String.IsNullOrEmpty(url.UserInfo) || !String.IsNullOrEmpty(url.Query))
+                throw new Exception("Adresse locale inattendue.");
+            var cookies = new CookieContainer();
+            var hello = (HttpWebRequest)WebRequest.Create(url);
+            hello.Proxy = null;
+            hello.AllowAutoRedirect = false;
+            hello.CookieContainer = cookies;
+            hello.Timeout = 3000;
+            using (var response = hello.GetResponse())
+            using (var stream = response.GetResponseStream()) { stream.CopyTo(Stream.Null); }
+            var quit = (HttpWebRequest)WebRequest.Create(new Uri(url, "api/quit"));
+            quit.Proxy = null;
+            quit.AllowAutoRedirect = false;
+            quit.CookieContainer = cookies;
+            quit.Method = "POST";
+            quit.ContentType = "application/json";
+            quit.Headers["X-Noma-Client"] = "1";
+            quit.Timeout = 3000;
+            quit.ContentLength = 2;
+            using (var stream = quit.GetRequestStream()) {
+                byte[] body = Encoding.UTF8.GetBytes("{}");
+                stream.Write(body, 0, body.Length);
+            }
+            using (var response = quit.GetResponse()) { }
+            for (int attempt = 0; attempt < 80 && Running(root); attempt++) Thread.Sleep(100);
+            // The .NET launcher exits just after Python releases its instance lock.
+            Thread.Sleep(400);
+        } catch (Exception exception) {
+            throw new Exception("Impossible de fermer NOMA proprement. Ouvrez NOMA puis Réglages > Quitter NOMA, et réessayez.\n\n" + exception.Message);
+        }
+        if (Running(root)) throw new Exception("NOMA est encore en cours de fermeture. Réessayez dans quelques secondes.");
+    }
+
+    internal static string StartMenu(string root) {
+        string standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "NOMA");
+        string name = root.Equals(standard, StringComparison.OrdinalIgnoreCase) ? "NOMA" : "NOMA " + Id(root);
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), name);
+    }
+
+    internal static void Shortcut(string path, string executable, string root) {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        Type type = Type.GetTypeFromProgID("WScript.Shell");
+        object shell = Activator.CreateInstance(type);
+        object link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
+        Type linkType = link.GetType();
+        linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { executable });
+        linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { root });
+        linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(root, "NOMA.exe") + ",0" });
+        linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+    }
+
+    internal static void RemoveShortcut(string path, string expectedTarget) {
+        if (!File.Exists(path)) return;
+        Type type = Type.GetTypeFromProgID("WScript.Shell");
+        object shell = Activator.CreateInstance(type);
+        object link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
+        string target = (string)link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, null);
+        if (String.Equals(Path.GetFullPath(target), expectedTarget, StringComparison.OrdinalIgnoreCase))
+            File.Delete(path);
+    }
+
+    internal static void Register(string root, IEnumerable<string> files) {
+        var owned = new List<string>(files);
+        owned.Add(ManifestName);
+        File.WriteAllText(Path.Combine(root, ManifestName),
+            Json.Serialize(new Manifest { Product = "NOMA", Root = root, Files = owned.ToArray() }), Encoding.UTF8);
+        using (var key = Registry.CurrentUser.CreateSubKey(RegistryPath(root))) {
+            key.SetValue("DisplayName", "NOMA");
+            key.SetValue("DisplayVersion", Version);
+            key.SetValue("Publisher", "Projet NOMA");
+            key.SetValue("InstallLocation", root);
+            key.SetValue("DisplayIcon", Path.Combine(root, "NOMA.exe") + ",0");
+            key.SetValue("UninstallString", Quote(Path.Combine(root, "Uninstall.exe")));
+            key.SetValue("QuietUninstallString", Quote(Path.Combine(root, "Uninstall.exe")) + " --silent");
+            key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+            key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+            key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+            long bytes = 0;
+            foreach (string file in owned) bytes += new FileInfo(OwnedPath(root, file)).Length;
+            key.SetValue("EstimatedSize", (int)Math.Min(Int32.MaxValue, (bytes + 1023) / 1024), RegistryValueKind.DWord);
+        }
+    }
+
+    // Stage first, then replace only validated program files. Roll back byte-for-byte
+    // if copying or registration fails. data/ never enters the replacement set.
+    internal static void ReplaceFiles(string root, string staged, IEnumerable<string> files, Action register) {
+        root=Root(root); staged=Root(staged);
+        var owned=new List<string>(files);
+        var destinations=new List<string>();
+        foreach(string relative in owned) {
+            destinations.Add(OwnedPath(root,relative));
+            if(!File.Exists(OwnedPath(staged,relative))) throw new Exception("Fichier de préparation absent : "+relative);
+        }
+        string backup=Path.Combine(staged,"rollback-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(backup);
+        var changed=new List<string>();
+        string manifest=Path.Combine(root,ManifestName);
+        byte[] previousManifest=File.Exists(manifest)?File.ReadAllBytes(manifest):null;
+        var registryValues=new Dictionary<string,object>();
+        var registryKinds=new Dictionary<string,RegistryValueKind>();
+        bool hadRegistry=false;
+        using(var key=Registry.CurrentUser.OpenSubKey(RegistryPath(root))) {
+            if(key!=null){hadRegistry=true;foreach(string name in key.GetValueNames()){registryValues[name]=key.GetValue(name);registryKinds[name]=key.GetValueKind(name);}}
+        }
+        try {
+            for(int i=0;i<owned.Count;i++) {
+                string destination=destinations[i];
+                if(File.Exists(destination)) {
+                    string old=OwnedPath(backup,owned[i]);Directory.CreateDirectory(Path.GetDirectoryName(old));File.Copy(destination,old);
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                // Record before opening: even a partially written file is restored.
+                changed.Add(owned[i]);
+                File.Copy(OwnedPath(staged,owned[i]),destination,true);
+            }
+            register();
+        } catch(Exception failure) {
+            var recovery=new List<string>();
+            changed.Reverse();
+            foreach(string relative in changed) {
+                try {string old=OwnedPath(backup,relative),destination=OwnedPath(root,relative);
+                    if(File.Exists(old))File.Copy(old,destination,true);else if(File.Exists(destination))File.Delete(destination);
+                } catch(Exception e){recovery.Add(relative+": "+e.Message);}
+            }
+            try {
+                if(previousManifest!=null)File.WriteAllBytes(manifest,previousManifest);else if(File.Exists(manifest))File.Delete(manifest);
+                if(hadRegistry)using(var key=Registry.CurrentUser.CreateSubKey(RegistryPath(root))){foreach(string name in key.GetValueNames())key.DeleteValue(name);foreach(var item in registryValues)key.SetValue(item.Key,item.Value,registryKinds[item.Key]);}
+                else Registry.CurrentUser.DeleteSubKeyTree(RegistryPath(root),false);
+            }catch(Exception e){recovery.Add("Enregistrement Windows : "+e.Message);}
+            if(recovery.Count>0)throw new Exception("Échec de mise à jour. La restauration est incomplète ; conservez ce dossier : "+backup+"\n"+String.Join("\n",recovery),failure);
+            throw new Exception("La mise à jour a échoué. Les fichiers précédents et les données ont été conservés.\n"+failure.Message,failure);
+        }
+    }
+}
