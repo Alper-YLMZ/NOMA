@@ -27,7 +27,7 @@
     "pdfmake": "0.3.16",
     "quickjs-emscripten-core": "0.32.0",
     "react": "19.2.0",
-    "react-dom": "19.2.0",
+    "react-dom": "19.3.1",
     "sax": "1.6.1",
     "vite": "6.4.6"
   },
