@@ -1,0 +1,55 @@
+# Build and release
+
+## Prerequisites
+
+- Windows 10 or 11 x64 for the desktop app and installer.
+- Python 3.13 and Node.js 22 with npm for development.
+- The Windows .NET Framework C# compiler for the launcher and installer. Packaging checks vendor downloads against pinned SHA-256 values.
+
+Clone the [official repository](https://github.com/Alper-YLMZ/NOMA) and run these commands from its root in PowerShell.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+npm ci --ignore-scripts
+npm run build
+.\.venv\Scripts\python.exe noma.py --data-dir validation/dev
+```
+
+The test instance opens its local interface in a browser window. First-run calibration downloads the inference runtime and selected models. The automated test suite runs without model weights.
+
+## Run the checks
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
+.\.venv\Scripts\python.exe -m ruff check backend noma.py scripts tests
+.\.venv\Scripts\python.exe scripts/check_release.py
+npm run format:check
+npm run test:ui
+npm run test:sites
+.\scripts\test_windows.ps1
+```
+
+Run `npm run build` before `npm run test:sites`. GitHub Actions also checks the Python service and frontend on Linux. The Windows runner verifies the installer update rollback.
+
+## Build the Windows distribution
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_windows.py
+```
+
+The files are written to `release/v<version>/`, where the version comes from `package.json`.
+
+| File | Purpose |
+| --- | --- |
+| `NOMA-Setup.exe` | Per-user installer with a registered uninstaller |
+| `NOMA-V1-Windows-x64.zip` | Portable Windows distribution |
+| `SHA256SUMS.txt` | SHA-256 for the installer and portable ZIP |
+
+Use `--destination` with a fresh directory to rebuild the same version. The setup includes the Python runtime and downloads models during calibration. To export the reviewed source allowlist separately, run `python scripts/package_source.py`.
+
+## Public releases
+
+Maintainers add `docs/releases/v<version>.md` with the release notes for the version declared in `package.json`. On the official repository’s `main` branch, the release job waits for the test matrix and dependency audit, builds the Windows distribution, and tests installation and removal in an isolated folder. It publishes the setup, portable ZIP and hashes as a GitHub prerelease tied to the checked commit. An already published tag is skipped.
+
+For install or compatibility reports, use the [GitHub issue forms](https://github.com/Alper-YLMZ/NOMA/issues/new/choose).

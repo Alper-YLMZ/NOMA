@@ -50,3 +50,74 @@ jobs:
       - run: python -m pip_audit --disable-pip --no-deps -r requirements.txt -r requirements-dev.txt
       - run: npm ci --ignore-scripts
       - run: npm audit
+  windows-release:
+    name: Publish Windows preview
+    needs: [test, dependency-audit]
+    if: github.repository == 'Alper-YLMZ/NOMA' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release intent and existing tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
+          $tag = "v$version"
+          $notes = "docs/releases/$tag.md"
+          if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { exit 0 }
+
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to list GitHub releases.' }
+          $existing = $releases | ConvertFrom-Json | Where-Object tagName -eq $tag
+          if ($existing) {
+            if ($existing.isDraft) { throw "A draft already exists for $tag. Review it before publishing." }
+            exit 0
+          }
+
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.release.outputs.tag != ''
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.release.outputs.tag != ''
+        with:
+          node-version: '22'
+      - name: Build and verify Windows setup
+        if: steps.release.outputs.tag != ''
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/build_windows.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/check_windows_release.ps1 -SetupPath "release/$env:RELEASE_TAG/NOMA-Setup.exe"
+      - name: Publish verified artifacts
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_NOTES: ${{ steps.release.outputs.notes }}
+        run: |
+          $release = "release/$env:RELEASE_TAG"
+          $options = @(
+            '--repo', $env:GITHUB_REPOSITORY,
+            '--target', $env:GITHUB_SHA,
+            '--prerelease',
+            '--title', "NOMA $($env:RELEASE_TAG) · Windows preview",
+            '--notes-file', $env:RELEASE_NOTES
+          )
+          gh release create $env:RELEASE_TAG @options "$release/NOMA-Setup.exe" "$release/NOMA-V1-Windows-x64.zip" "$release/SHA256SUMS.txt"
+          exit $LASTEXITCODE

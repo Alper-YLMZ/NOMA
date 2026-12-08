@@ -22,7 +22,6 @@ FILES = (
     ".gitignore",
     ".gitattributes",
     ".editorconfig",
-    ".graphifyignore",
     ".npmrc",
     "CHANGELOG.md",
     "CODE_OF_CONDUCT.md",
@@ -58,6 +57,12 @@ PRIVATE_PARTS = {
     ".graphify-local",
     ".pytest_cache",
     ".ruff_cache",
+}
+LOCAL_DOCS = {
+    "GITHUB-PROJECT.md",
+    "GRAPHIFY.md",
+    "PORTFOLIO.md",
+    "REFONTE_AUDIT.md",
 }
 PRIVATE_SUFFIXES = {
     ".exe",
@@ -101,7 +106,8 @@ def source_files(root=ROOT):
                 for suffix in (".db", ".sqlite", ".sqlite3")
                 for tail in ("-wal", "-shm")
             )
-            or relative.as_posix() == "docs/GRAPHIFY.md"
+            or name == ".graphifyignore"
+            or (relative.parts[0] == "docs" and (path.name in LOCAL_DOCS or name.startswith("release-0.")))
             or (relative.parts[:2] == ("benchmarks", "results") and path.suffix.lower() == ".json")
             or (relative.parts[:2] == ("docs", "images") and path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"})
             or (relative.parts[:2] == ("public", "assets") and name.startswith("noma-mark-") and path.suffix.lower() == ".png")
@@ -114,7 +120,8 @@ def source_files(root=ROOT):
 
 
 def main():
-    destination = ROOT / "release" / "NOMA-Source-0.4.1.zip"
+    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    destination = ROOT / "release" / f"NOMA-Source-{version}.zip"
     if destination.exists():
         raise SystemExit("Cette archive existe déjà ; utilisez une nouvelle version.")
     destination.parent.mkdir(exist_ok=True)

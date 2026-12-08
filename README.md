@@ -1,70 +1,57 @@
 <p align="center">
-  <img src="./public/assets/noma-mark.svg" width="110" alt="NOMA logo">
+  <img src="./public/assets/noma-mark.svg" width="104" alt="NOMA logo">
 </p>
 <h1 align="center">NOMA</h1>
-<p align="center"><strong>Local AI. Built around your hardware.</strong><br>
-<sub>Neural Orchestration, Machine Adaptation</sub></p>
-
+<p align="center"><strong>A local AI assistant that adapts to your Windows PC.</strong></p>
 <p align="center">
-  <a href="./CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1"><strong>Download for Windows</strong></a> ·
   <a href="./README.fr.md">Français</a> ·
-  <a href="./CONTRIBUTING.md">Contributing</a> ·
-  <a href="./SECURITY.md">Security</a> ·
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases">Releases</a>
+  <a href="./docs/BUILD.md">Build from source</a> ·
+  <a href="./CHANGELOG.md">Changelog</a>
+</p>
+<p align="center">
+  <a href="https://github.com/Alper-YLMZ/NOMA/actions/workflows/ci.yml"><img src="https://github.com/Alper-YLMZ/NOMA/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and tests"></a>
+  <a href="./LICENSE">MIT license</a> · Windows 10/11 x64 · Preview
 </p>
 
----
+NOMA measures compatible models on your computer, then adjusts which model and response mode it uses for each task. On the same laptop, a quick rewrite can use a lighter model while a mechanics question can use a more capable one. You can try alternatives for each mode and return to the calibrated recommendations at any time.
 
-**Version 0.4.1 · Preview for Windows 10/11 x64 · [MIT](./LICENSE)**
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Alper-YLMZ/NOMA/main/docs/images/models.webp" alt="NOMA settings showing model recommendations and alternatives by response mode">
+</p>
 
-NOMA is a local AI assistant that benchmarks models on your computer and selects one based on your hardware and the task at hand. You can also choose which models to use for each response mode.
+## Get started
 
-## Features
+1. Download `NOMA-Setup.exe` and `SHA256SUMS.txt` from the [Windows preview](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1).
+2. Verify the setup hash, install and run the first-launch calibration. Internet access is needed for the initial engine and model downloads.
+3. Use **Automatic** in chat. Check **Settings → Calibration and benchmarks** to see how compatible models performed on your computer.
 
-| Feature | Description |
+Run `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` in PowerShell and compare the result with `SHA256SUMS.txt`. The preview installer is unsigned.
+
+## What you can do
+
+| Workflow | In NOMA |
 | --- | --- |
-| Adaptive model selection | Local calibration, automatic routing and manual model selection. |
-| Response modes | Automatic, Instant, Comfort, Thoughtful and In-depth. |
-| Hardware monitoring | CPU and supported GPU monitoring, memory usage, available temperature readings and thermal throttling. |
-| Benchmarks | Quick and extended tests, task-specific scores, performance metrics and JSON export. |
-| Conversations | Local history, folders, editable AI organization suggestions, model suggested titles, search, Markdown, LaTeX and syntax highlighting. |
-| Interface | Responsive chat, Century Gothic, 15 theme choices, an adaptive vector mark and controls that stay close to the composer. |
-| Privacy | Local inference, no account required and no automatic telemetry. |
-| Tools | Exact arithmetic, file attachments, image analysis on compatible hardware and optional web search. |
-| Documents | Read the digital text of a DOCX or PDF, edit a Markdown draft locally, and export an editable DOCX or a paginated PDF. Scanned pages require OCR outside NOMA. |
-| Studio | Import files or folders into a local working copy. Plan changes, review a diff per file, apply selected files and restore revisions. Reuse local, declarative extensions or export a ZIP. |
+| Calibrate and chat | Compare models on your machine, see the automatic selection, and override choices per response mode. Conversation history, folders, Markdown and LaTeX stay local. |
+| Work with files | Read text from PDF and Word, draft locally, and export an editable DOCX or a paginated PDF. Scanned PDFs require OCR beforehand. |
+| Review code | Import a working copy into Studio, plan a change, review each diff, apply selected files and restore revisions. Studio does not execute proposed changes. |
+| Watch performance | See available memory, temperatures, first-token latency and generation speed. NOMA can slow down or pause when supported temperature readings cross the configured limits. |
 
-## Hardware support
+[Documents, Studio and optional Web search](./docs/WORKSPACES.md) · [Local API](./docs/API.md)
 
-- **Intel / AMD x64 CPUs:** llama.cpp CPU inference.
-- **AMD / Intel GPUs:** Vulkan, depending on hardware and backend compatibility.
-- **NVIDIA:** CUDA with Vulkan or CPU fallback. More hardware testing is needed.
-- **ROCm / SYCL:** experimental support requiring compatible runtimes.
+## Compatibility and privacy
 
-Windows GPU discovery uses DXGI to distinguish dedicated memory from the maximum shared memory capacity. Integrated GPU and sensor support still varies by hardware. The [hardware audit](./docs/LHM-PAWNIO-AUDIT-2026-12-05.md) covers the experimental sensor work.
+The Windows preview supports Intel and AMD x64 CPU inference. GPU acceleration uses CUDA on supported NVIDIA configurations and Vulkan on compatible hardware. NOMA can fall back to CPU. GPU and sensor coverage varies by driver and machine, and Windows ARM, macOS and Linux packages are unavailable in this preview. [Hardware details](./README.fr.md#moteurs-et-matériel)
 
-## Benchmarks
+Local inference works offline once models are downloaded. NOMA requires no account and sends no automatic telemetry. When you enable Web search, the question is sent to search providers. [Security policy](./SECURITY.md)
 
-NOMA records model loading time, time to first token, generation speed, total duration, memory usage and temperatures where available. The [extended benchmark](./docs/BENCHMARKS.md) includes six mechanics questions and displays each response beside the expected result.
+## Measure and contribute
 
-Comparative benchmarks against Ollama and LM Studio are planned.
+The open benchmark protocol separates answer accuracy, model loading time, time to first token, generation speed and memory use. Cross-hardware results and comparisons are still being collected. To contribute, run the extended benchmark on your Windows PC and review the export before attaching it to a benchmark issue.
 
-## Installation
+- [Benchmark protocol](./docs/BENCHMARKS.md)
+- [Report a benchmark or bug](https://github.com/Alper-YLMZ/NOMA/issues/new/choose)
+- [Build, test and package NOMA](./docs/BUILD.md)
+- [Architecture](./docs/ARCHITECTURE.md) and [contribution guide](./CONTRIBUTING.md)
 
-Windows installers will be available under [Releases](https://github.com/Alper-YLMZ/NOMA/releases).
-
-For source builds and calibration instructions, see the [French guide](./README.fr.md). The [project case study](./docs/PORTFOLIO.md) explains what makes NOMA different and what a short demo should show.
-
-The installer is experimental and not Authenticode-signed. Verify the file checksums when provided and keep your antivirus enabled.
-
-An internet connection is required for the initial downloads. Inference runs locally afterwards. Optional web search sends your query to a search engine.
-
-## Contributing
-
-Hardware testing, bug reports and code contributions are welcome. Testing on different CPUs, GPUs and integrated graphics would be especially helpful.
-
-See the [contribution guidelines](./CONTRIBUTING.md) and [security policy](./SECURITY.md).
-
-## License
-
-[MIT](./LICENSE). Models, inference engines and dependencies retain their respective licenses.
+NOMA is licensed under [MIT](./LICENSE). Model weights, inference engines and dependencies retain their respective licenses. [Third-party notices](./THIRD_PARTY_NOTICES.md)

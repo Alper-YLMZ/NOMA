@@ -1,38 +1,25 @@
-<p align="center"><img src="public/assets/noma-mark.png" width="96" alt="NOMA"></p>
+<p align="center"><img src="public/assets/noma-mark.svg" width="104" alt="NOMA"></p>
 <h1 align="center">NOMA</h1>
-<p align="center"><strong>Une IA locale à la mesure de votre ordinateur.</strong><br>Neural Orchestration, Machine Adaptation</p>
+<p align="center"><strong>Un assistant IA local qui s’adapte à votre PC Windows.</strong></p>
 
 NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et choisit le niveau d’effort pour chaque question. Vous pouvez conserver les recommandations ou attribuer un modèle compatible à chaque niveau de réflexion.
 
-[Dépôt GitHub](https://github.com/Alper-YLMZ/NOMA) · [Contribuer](CONTRIBUTING.md) · [Sécurité](SECURITY.md) · [Historique des versions](CHANGELOG.md)
+**[Télécharger NOMA pour Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1)** · [Compilation](docs/BUILD.md) · [Historique des versions](CHANGELOG.md) · [English](README.md)
 
-**Version 0.4.1, expérimentale · Windows 10/11 x64 · MIT.** Le projet est développé et testé localement. Les portages macOS, Linux et NPU ne sont pas livrés. NOMA ne promet pas les capacités d’un grand modèle distant sur un ordinateur modeste.
+**Préversion 0.4.1 · Windows 10/11 x64 · MIT.**
 
-## Ce qui fonctionne
+## En pratique
 
-- **Documents** : rédiger et enregistrer un brouillon local, ouvrir une réponse du chat dans l’éditeur, exporter en Word ou en PDF, lire le texte d’un DOCX ou d’un PDF numérique.
-- **Studio** : importer des fichiers ou un dossier, analyser une tâche, relire les différences fichier par fichier et restaurer une révision. Les extensions déclaratives permettent de réutiliser des consignes. La copie de travail peut être exportée en ZIP.
+- **Calibrage et chat.** Sur le même PC, une reformulation courte peut utiliser un modèle léger et un problème de mécanique un modèle plus capable. Consultez le choix automatique, essayez une alternative ou revenez aux recommandations.
+- **Documents.** Relisez le texte d’un PDF ou d’un DOCX, rédigez un brouillon et exportez-le en PDF ou Word. Les PDF scannés demandent un OCR préalable.
+- **Studio.** Importez une copie de travail, préparez un plan, relisez les différences fichier par fichier et restaurez une révision. Le Studio ne lance pas le code proposé.
+- **Mesures.** Comparez l’exactitude, le chargement, le premier token, le débit et la mémoire. Les températures s’affichent lorsque les capteurs sont accessibles.
 
-- Chat redimensionné, paramètres par catégories avec recherche, Century Gothic et navigation sobre des dossiers. Modification/régénération conservant la discussion originale.
-- Moniteur avec courbes réelles, historique borné et état des capteurs ; essais rapides ou approfondis consultables et calcul arithmétique déterministe en mode Automatique.
-- Personnalisation facultative, quinze choix de thèmes dont système, logo adaptatif ou monochrome ; calibrage avant la première discussion.
-- Routage Automatique, Instantané, Confort, Réfléchi et Approfondi. Les questions de calcul et de mécanique privilégient le profil de réflexion.
-- Alternatives compatibles avec la mémoire disponible, choix manuel par niveau, essai avant activation et retour aux recommandations.
-- Mesures enregistrées : chargement, premier token, débit, durée, RAM résidente, marge mémoire et, lorsque disponibles, VRAM, températures et énergie GPU échantillonnée.
-- Pause/reprise manuelle ; cadence réduite ou attente de refroidissement sans abandon de la réponse. Mémoire critique : arrêt de sécurité. Les pauses conservent la mémoire du modèle sans durée maximale imposée.
-- Formules LaTeX rendues localement avec KaTeX, code coloré et copiable ; diagnostics compressés par génération avec compteurs exacts du moteur, températures disponibles et changements de cadence.
-- Historique local, recherche, dossiers, renommage, épinglage, proposition de classement modifiable avant validation, titres suggérés par le modèle après trois messages utilisateur, Markdown et code coloré.
-- Photos sur matériel compatible après préparation du modèle visuel ; fichiers texte ; recherche Web facultative et explicitement activée.
-- API locale compatible avec une partie de l’API OpenAI, protégée par clé et désactivée par défaut. Exposition LAN facultative.
-- Setup par utilisateur, menu Démarrer, inscription dans les applications Windows et désinstalleur. Les discussions et modèles sont conservés à la désinstallation.
-
-Consultez [les changements](CHANGELOG.md), [le protocole d’essais](docs/BENCHMARKS.md), [l'étude de télémétrie Windows](docs/TELEMETRY-WINDOWS.md) et [l'audit LibreHardwareMonitor/PawnIO](docs/LHM-PAWNIO-AUDIT-2026-12-05.md).
-
-Taille de fenêtre conseillée : au moins 640 × 420 pixels CSS ; les résolutions et facteurs d'échelle Windows peuvent produire un viewport différent des pixels physiques.
+[Guide Web, Documents et Studio](docs/WORKSPACES.md) · [API locale](docs/API.md) · [Protocole de benchmark](docs/BENCHMARKS.md)
 
 ## Installation et premier lancement
 
-Utilisez un setup construit depuis cette source ou un installateur publié dans les [Releases du dépôt officiel](https://github.com/Alper-YLMZ/NOMA/releases). La préparation locale d’une version n’implique pas que sa release GitHub soit déjà publiée. Vérifiez les empreintes SHA-256 fournies avec chaque distribution.
+Téléchargez `NOMA-Setup.exe` et `SHA256SUMS.txt` depuis la [page de la préversion Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte du setup.
 
 Le lanceur et le setup ne sont pas encore signés Authenticode ; une signature de distribution reste prévue. Ne désactivez pas votre antivirus pour installer NOMA. Le runtime Python officiel et les téléchargements de modèles/moteurs sont vérifiés séparément.
 
@@ -78,29 +65,9 @@ Les résultats préliminaires et leur portée sont décrits dans [le protocole d
 
 L’interface permet de comparer un ou deux modèles et d’exporter les mesures en JSON. L’export exclut conversations, profil personnel, chemins, empreinte machine et clés API ; il contient les caractéristiques CPU/GPU/RAM. **Relisez-le avant de le partager. Aucun envoi automatique n’a lieu.** La base communautaire volontaire est une étape future.
 
-## Développer
+## Compiler
 
-Python 3.13 et Node.js 22.12+ sont recommandés. Le lanceur et le setup sont construits avec le compilateur .NET Framework livré avec Windows.
-
-```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-npm ci
-npm run build
-.venv\Scripts\python noma.py
-```
-
-```powershell
-python -m unittest discover -s tests -p "test_*.py" -v
-python -m ruff check backend noma.py scripts tests
-python scripts/check_release.py
-npm run format:check
-npm run test:ui
-npm run test:sites
-python scripts/build_transparent.py
-```
-
-Le build Windows produit `release/v0.4.1/NOMA-Setup.exe` et une archive portable, sans modèles, données personnelles ou Python global requis chez l’utilisateur. Il utilise un runtime officiel Python vérifié, un petit lanceur .NET et des sources backend lisibles. Un dossier de destination existant n’est pas écrasé. Les intégrations réelles sont explicites, nécessitent des modèles locaux et utilisent un répertoire `validation/` isolé ; voir le protocole.
+Le [guide de compilation](docs/BUILD.md) couvre les prérequis, le démarrage depuis les sources, les tests et la création du setup. L’installateur fournit son propre runtime Python vérifié.
 
 ## Projet et contributions
 
