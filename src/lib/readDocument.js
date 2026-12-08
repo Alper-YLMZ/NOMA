@@ -3,6 +3,40 @@ const MAX_PAGES = 20;
 const MAX_BYTES = 16 * 1024 * 1024;
 const WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+const MATH = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+
+function paragraphText(node, depth = 0) {
+  if (depth > 64)
+    throw new Error("Le document contient trop de niveaux imbriqués.");
+  const name = node.localName;
+  if (
+    name === "t" &&
+    (node.namespaceURI === WORD || node.namespaceURI === MATH)
+  )
+    return node.textContent;
+  if (node.namespaceURI === WORD && (name === "br" || name === "tab"))
+    return name === "tab" ? "\t" : "\n";
+  const children = [...node.children];
+  if (node.namespaceURI === MATH) {
+    const field = (key) => {
+      const match = children.find(
+        (child) => child.namespaceURI === MATH && child.localName === key,
+      );
+      return match ? paragraphText(match, depth + 1) : "";
+    };
+    if (name === "f") return "(" + field("num") + ")/(" + field("den") + ")";
+    if (name === "rad")
+      return field("deg")
+        ? "root(" + field("deg") + ", " + field("e") + ")"
+        : "√(" + field("e") + ")";
+    if (name === "sSup") return field("e") + "^(" + field("sup") + ")";
+    if (name === "sSub") return field("e") + "_(" + field("sub") + ")";
+    if (name === "sSubSup")
+      return field("e") + "_(" + field("sub") + ")^(" + field("sup") + ")";
+  }
+  return children.map((child) => paragraphText(child, depth + 1)).join("");
+}
+
 export async function readWord(bytes) {
   const { unzipSync } = await import("fflate");
   const entry = unzipSync(bytes, {
@@ -32,9 +66,7 @@ export async function readWord(bytes) {
   let text = "";
   let partial = false;
   for (const paragraph of paragraphs) {
-    const line = [...paragraph.getElementsByTagNameNS(WORD, "t")]
-      .map((run) => run.textContent)
-      .join("");
+    const line = paragraphText(paragraph);
     if (!line.trim()) continue;
     if (text.length + line.length + 2 > MAX_EXCERPT) {
       text += `${line.slice(0, MAX_EXCERPT - text.length)}`;

@@ -1,7 +1,11 @@
-import { marked } from "marked";
+import { Marked } from "marked";
+import { mathExtensions } from "./math.js";
+import { documentFormula, wordFormula } from "./documentMath.js";
+
+const lexer = new Marked({ gfm: true, extensions: mathExtensions });
 
 const INK = "20272B";
-const ACCENT = "205745";
+const ACCENT = "62417D";
 const A4_TWIPS = { width: 11906, height: 16838 };
 const MARGIN = 1134;
 
@@ -32,6 +36,8 @@ function inline(tokens, inherited = {}) {
           ...inherited,
           link: safeLink(token.href),
         });
+      case "inlineMath":
+        return [{ ...inherited, ...documentFormula(token.formula) }];
       case "codespan":
         return [{ ...inherited, text: token.text, code: true }];
       case "br":
@@ -53,6 +59,8 @@ function blocks(tokens, depth = 0) {
     throw new Error("Le document contient des listes trop imbriquées.");
   return tokens.flatMap((token) => {
     switch (token.type) {
+      case "blockMath":
+        return [{ kind: "body", runs: [documentFormula(token.formula)] }];
       case "heading":
         return [
           {
@@ -105,7 +113,7 @@ export function documentModel(title, text) {
       "Ajoutez un titre et un document de 100 000 caractères maximum.",
     );
   }
-  const result = blocks(marked.lexer(text, { gfm: true }));
+  const result = blocks(lexer.lexer(text));
   if (
     result[0]?.kind === "heading" &&
     result[0].runs
@@ -132,6 +140,7 @@ export function docFileName(title, extension) {
 }
 
 export async function makeWord(model) {
+  const word = await import("docx");
   const {
     Document,
     Packer,
@@ -147,7 +156,7 @@ export async function makeWord(model) {
     Footer,
     PageNumber,
     LevelFormat,
-  } = await import("docx");
+  } = word;
   const numbering = [];
   const headings = [
     HeadingLevel.HEADING_1,
@@ -157,6 +166,7 @@ export async function makeWord(model) {
   ];
   const colorRuns = (runs, header = false) =>
     runs.flatMap((run) => {
+      if (run.formula) return [wordFormula(run.formula, word)];
       const lineRuns = run.text.split("\n").map(
         (text, line) =>
           new TextRun({

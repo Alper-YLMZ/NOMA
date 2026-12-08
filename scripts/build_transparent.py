@@ -14,6 +14,14 @@ from package_source import source_files
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = {
+    "python-3.15.2-wasi_sdk-33.zip": dict(
+        url="https://github.com/brettcannon/cpython-wasi-build/releases/download/v3.15.2/python-3.15.2-wasi_sdk-33.zip",
+        sha256="b8a63559c56760bbdc310dedb74fd69d10bcbafae26b705bea0ad353ad256888",
+    ),
+    "wasmtime-51.0.0.whl": dict(
+        url="https://files.pythonhosted.org/packages/8c/77/4ab35eab43a4c333c19b41c6150335444b95cb45069959e3ea73b3b6ad7b/wasmtime-51.0.0-py3-none-win_amd64.whl",
+        sha256="ee0f1c5da515e1b8caaeb755102421a610704777830771d06290fb1e37a9cc49",
+    ),
     "python-3.13.17.zip": dict(
         url="https://www.python.org/ftp/python/3.13.17/python-3.13.17-embeddable-amd64.zip",
         sha256="0ba1ee4bfcbdc3a559d27e2e9ce76d04a7839947a23f46375872c755c0d463b8",
@@ -69,13 +77,13 @@ def main(destination=None):
     for name, spec in ARTIFACTS.items():
         extract(
             archive_bytes(name, spec),
-            runtime if name.endswith(".zip") else runtime / "Lib/site-packages",
+            app / "app/studio-python" if "wasi_sdk" in name else runtime if name.endswith(".zip") else runtime / "Lib/site-packages",
         )
     (runtime / "python313._pth").write_text(
         "python313.zip\n.\nLib/site-packages\n../app\n", encoding="utf-8"
     )
     sources = app / "app"
-    sources.mkdir()
+    sources.mkdir(exist_ok=True)
     shutil.copy2(ROOT / "noma.py", sources / "noma.py")
     shutil.copytree(
         ROOT / "backend", sources / "backend", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
@@ -94,11 +102,10 @@ def main(destination=None):
         shutil.copy2(ROOT / name, app / name)
     for path in source_files():
         relative = path.relative_to(ROOT)
-        if relative.parts[0] == "docs":
+        if relative.parts[0] == "docs" or relative.as_posix() == "benchmarks/results/desktop-0.6.0.csv":
             target = app / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
-    # Benchmark exports describe a private machine and are never bundled.
     shutil.copytree(ROOT / "public/assets", app / "public/assets", ignore=shutil.ignore_patterns("noma-mark-*.png"))
     from license_bundle import license_files
 

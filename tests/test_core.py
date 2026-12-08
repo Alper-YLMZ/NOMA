@@ -212,6 +212,8 @@ class DownloadHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         offset = int(self.headers.get("Range", "bytes=0-")[6:-1])
         body = self.payload[offset:]
+        if self.path == "/interrupted" and not offset:
+            body = body[:100]
         self.send_response(206 if offset else 200)
         if offset:
             self.send_header(
@@ -252,6 +254,13 @@ class DownloadTests(unittest.TestCase):
         download(self.spec, self.path, lambda *_: None, self.cancel)
         self.assertEqual(self.path.read_bytes(), DownloadHandler.payload)
         self.assertFalse(self.path.with_suffix(".gguf.part").exists())
+
+    def test_short_response_resumes_without_manual_restart(self):
+        self.spec["url"] = self.spec["url"].replace("/model", "/interrupted")
+        notices = []
+        download(self.spec, self.path, lambda *event: notices.append(event), self.cancel)
+        self.assertEqual(self.path.read_bytes(), DownloadHandler.payload)
+        self.assertTrue(any("Reprise" in event[-1] for event in notices if len(event) == 3))
 
     def test_corruption_rejected(self):
         self.spec["sha256"] = "0" * 64

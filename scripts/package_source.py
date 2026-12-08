@@ -64,7 +64,7 @@ LOCAL_DOCS = {
     "PORTFOLIO.md",
     "REFONTE_AUDIT.md",
 }
-PUBLIC_SCREENSHOT = "docs/images/noma-chat-0.5.0.jpg"
+PUBLIC_SCREENSHOTS = {"docs/images/noma-chat-0.5.0.jpg", "docs/images/noma-studio-0.6.0.webp"}
 PRIVATE_SUFFIXES = {
     ".exe",
     ".dll",
@@ -109,8 +109,8 @@ def source_files(root=ROOT):
             )
             or name == ".graphifyignore"
             or (relative.parts[0] == "docs" and (path.name in LOCAL_DOCS or name.startswith("release-0.")))
-            or (relative.parts[:2] == ("benchmarks", "results") and path.suffix.lower() == ".json")
-            or (relative.parts[:2] == ("docs", "images") and relative.as_posix() != PUBLIC_SCREENSHOT)
+            or (relative.parts[:2] == ("benchmarks", "results") and name != "desktop-0.6.0.csv")
+            or (relative.parts[:2] == ("docs", "images") and relative.as_posix() not in PUBLIC_SCREENSHOTS)
             or (relative.parts[:2] == ("public", "assets") and name.startswith("noma-mark-") and path.suffix.lower() == ".png")
         ):
             continue

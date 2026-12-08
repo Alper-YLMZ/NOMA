@@ -111,6 +111,7 @@ class ResourceMonitor:
             ("gpu_c", "Température GPU accessible (agrégée)", "°C"),
             ("gpu_hotspot_c", "Point chaud GPU accessible", "°C"),
             ("gpu_power_w", "Puissance GPU accessible", "W"),
+            ("gpu_percent", "Occupation du GPU", "%"),
             ("gpu_memory_bytes", "Mémoire GPU du périphérique", "bytes"),
         ):
             value = state.get(key)
@@ -180,6 +181,7 @@ class ResourceMonitor:
                         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
                         capture_output=True,
                         text=True,
+                        errors="replace",
                         timeout=3,
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     )
@@ -226,11 +228,12 @@ class ResourceMonitor:
                 response = subprocess.run(
                     [
                         nvidia,
-                        "--query-gpu=uuid,name,temperature.gpu,memory.used,power.draw",
+                        "--query-gpu=uuid,name,temperature.gpu,memory.used,power.draw,utilization.gpu",
                         "--format=csv,noheader,nounits",
                     ],
                     capture_output=True,
                     text=True,
+                    errors="replace",
                     timeout=2,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
@@ -239,6 +242,7 @@ class ResourceMonitor:
                         (2, "gpu_c", 1),
                         (3, "gpu_memory_bytes", 1024**2),
                         (4, "gpu_power_w", 1),
+                        (5, "gpu_percent", 1),
                     ]:
                         try:
                             value = float(columns[column].strip()) * factor

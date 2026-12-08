@@ -6,11 +6,12 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Diagnostics;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.0.0")]
+[assembly: AssemblyFileVersion("0.6.0.0")]
 
 // Standard .NET Framework installer. No native bootstrap extraction, elevation,
 // service registration, driver install, shell command construction or firewall edits.
@@ -33,19 +34,23 @@ class NomaSetup : Form {
         var secondary = Color.FromArgb(82, 72, 96);
         Text = "Installer NOMA · " + InstallSupport.Version;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(620, 480);
+        ClientSize = new Size(680, 520);
         MinimumSize = new Size(360, 300);
         BackColor = Color.FromArgb(249, 246, 252);
         ForeColor = ink;
         Font = new Font("Century Gothic", 11);
         AutoScaleMode = AutoScaleMode.Font;
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
 
+        var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         var layout = new TableLayoutPanel {
-            Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(28, 22, 28, 22), ColumnCount = 1
+            Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(28, 22, 28, 22), ColumnCount = 1
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var title = new Label { Text = "NOMA", Font = new Font(Font.FontFamily, 26, FontStyle.Bold), ForeColor = iris, AutoSize = true };
+        var banner = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(16), BackColor = Color.FromArgb(48,39,62), Margin = new Padding(0,0,0,12) };
+        banner.Controls.Add(new PictureBox { Image = Icon.ToBitmap(), BackColor = Color.FromArgb(242,235,249), Padding = new Padding(5), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(46,46), Margin = new Padding(0,1,12,1) });
+        var title = new Label { Text = "NOMA", Font = new Font(Font.FontFamily, 23, FontStyle.Bold), ForeColor = Color.White, AutoSize = true };
+        banner.Controls.Add(title);
         var headline = new Label { Text = "Installer NOMA", Font = new Font(Font.FontFamily, 16, FontStyle.Bold), AutoSize = true, Margin = new Padding(3, 10, 3, 4) };
         var introduction = new Label {
             Text = "Au premier lancement, NOMA prépare les modèles adaptés à cet ordinateur.",
@@ -67,20 +72,54 @@ class NomaSetup : Form {
         location.Controls.Add(browse, 1, 0);
         shortcut = new CheckBox { Text = "Créer un raccourci sur le Bureau", Checked = true, AutoSize = true, Margin = new Padding(3, 12, 3, 10) };
         status = new Label { Text = "Le setup n’installe aucun pilote ni service Windows.", ForeColor = secondary, AutoSize = true, Margin = new Padding(3, 10, 3, 5) };
-        progress = new ProgressBar { Dock = DockStyle.Top, Height = 8, Style = ProgressBarStyle.Marquee, Visible = false };
+        progress = new ProgressBar { Dock = DockStyle.Top, Height = 10, Style = ProgressBarStyle.Continuous, Visible = false, AccessibleName = "Avancement de l’installation" };
         install = new Button {
             Text = "Installer NOMA", BackColor = iris, ForeColor = Color.White, FlatStyle = FlatStyle.Flat,
             AutoSize = true, Padding = new Padding(17, 7, 17, 7), Anchor = AnchorStyles.Right,
             Margin = new Padding(0, 18, 3, 0), UseVisualStyleBackColor = false
         };
         install.FlatAppearance.BorderSize = 0;
-        foreach (Control row in new Control[] {
-            title, headline, introduction,
-            new Label { Text = "Dossier d’installation", AutoSize = true },
-            location, shortcut, status, progress, install
-        }) layout.Controls.Add(row);
-        Controls.Add(layout);
+        var locationLabel = new Label { Text = "Dossier d’installation", AutoSize = true };
+        var back = new Button {
+            Text = "Retour", AutoSize = true, FlatStyle = FlatStyle.Flat, Visible = false,
+            Anchor = AnchorStyles.Left, Padding = new Padding(12, 6, 12, 6), Margin = new Padding(0)
+        };
+        back.FlatAppearance.BorderColor = Color.FromArgb(196, 184, 206);
+        var actions = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Margin = new Padding(3, 10, 3, 0) };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        install.Margin = new Padding(0);
+        actions.Controls.Add(back, 0, 0);
+        actions.Controls.Add(install, 1, 0);
+        var rows = new Control[] { banner, headline, introduction, locationLabel, location, shortcut, status, progress };
+        for (int index = 0; index < rows.Length; index++) {
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(rows[index], 0, index);
+        }
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(actions, 0, rows.Length + 1);
+        viewport.Controls.Add(layout);
+        Controls.Add(viewport);
+        viewport.ClientSizeChanged += (sender, args) => layout.MinimumSize = new Size(0, viewport.ClientSize.Height);
         AcceptButton = install;
+        bool configured = false, working = false, commitStarted = false;
+        Action<bool> selectPage = options => {
+            configured = options;
+            location.Visible = locationLabel.Visible = shortcut.Visible = back.Visible = options;
+            headline.Text = options ? "Options d’installation" : "Votre assistant local";
+            introduction.Text = options ? "Choisissez où installer l’application et ses raccourcis." : "Discutez, travaillez sur vos documents et développez dans Studio depuis votre ordinateur.";
+            status.Text = options ? "Les conversations et les modèles existants sont conservés." : "À la première ouverture, le calibrage mesure les performances de votre machine.";
+            install.Text = options ? "Installer NOMA" : "Continuer";
+        };
+        selectPage(false);
+        back.Click += (sender,args) => selectPage(false);
+        CancellationTokenSource cancellation = null;
+        FormClosing += (sender,args) => {
+            if (!working) return;
+            args.Cancel = true;
+            if (!commitStarted && cancellation != null) { cancellation.Cancel(); status.Text = "Interruption de la préparation…"; }
+        };
         layout.SizeChanged += (sender, args) => {
             var wrap = new Size(Math.Max(160, layout.ClientSize.Width - layout.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth - 8), 0);
             introduction.MaximumSize = wrap;
@@ -92,6 +131,7 @@ class NomaSetup : Form {
         };
         install.Click+=async(s,e)=>{
             if(installed!=null){Process.Start(new ProcessStartInfo(Path.Combine(installed,"NOMA.exe")){WorkingDirectory=installed});Close();return;}
+            if(!configured){selectPage(true);return;}
             install.Enabled=false;directory.Enabled=false;browse.Enabled=false;shortcut.Enabled=false;
             progress.Visible=true;status.Text="Installation des fichiers de NOMA…";
             string path=directory.Text;bool makeShortcut=shortcut.Checked;
@@ -99,10 +139,21 @@ class NomaSetup : Form {
                 string target=InstallSupport.Root(path);
                 bool closeRunning=InstallSupport.Running(target);
                 if(closeRunning && MessageBox.Show(this,"NOMA fonctionne encore en arrière-plan.\n\nLa fermer pour mettre à jour l’application ? Une réponse en cours sera interrompue ; vos discussions et modèles seront conservés.","Mettre à jour NOMA",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
-                await Task.Run(()=>Install(target,makeShortcut,closeRunning));installed=target;status.Text="NOMA est prête et apparaît dans les applications Windows.\nVos données existantes sont conservées.";install.Text="Ouvrir NOMA";
+                working=true; back.Visible=false; location.Visible=locationLabel.Visible=shortcut.Visible=false;
+                cancellation=new CancellationTokenSource();commitStarted=false;
+                headline.Text="Installation en cours"; introduction.Text=target;
+                var updates = new Progress<Tuple<int,string>>(item=>{
+                    progress.Value=item.Item1; status.Text=item.Item2;
+                    if(item.Item1>=75)commitStarted=true;
+                });
+                await Task.Run(()=>Install(target,makeShortcut,closeRunning,updates,cancellation.Token));
+                installed=target;headline.Text="Votre espace est prêt";introduction.Text="Ouvrez NOMA pour retrouver votre espace ou personnaliser votre première session.";
+                status.Text="Installation terminée. Vos données existantes sont conservées.";install.Text="Ouvrir NOMA";
             }
-            catch(Exception exception){MessageBox.Show(this,exception.Message,"Installation interrompue",MessageBoxButtons.OK,MessageBoxIcon.Error);status.Text="Vérifiez le dossier puis relancez l’installation.";}
+            catch(OperationCanceledException){selectPage(true);status.Text="Préparation interrompue avant le remplacement des fichiers.";}
+            catch(Exception exception){selectPage(true);MessageBox.Show(this,exception.Message,"Installation interrompue",MessageBoxButtons.OK,MessageBoxIcon.Error);status.Text="Vérifiez le dossier puis relancez l’installation.";}
             finally{
+                working=false;if(cancellation!=null){cancellation.Dispose();cancellation=null;}
                 install.Enabled=true;progress.Visible=false;
                 directory.Enabled=browse.Enabled=shortcut.Enabled=installed==null;
                 if(installed==null && status.Text=="Installation des fichiers de NOMA…")status.Text="Choisissez le dossier d’installation.";
@@ -110,51 +161,109 @@ class NomaSetup : Form {
         };
     }
 
-    static void Install(string location,bool makeShortcut,bool closeRunning=false) {
-        string target=InstallSupport.Root(location);
+    static void Install(string location,bool makeShortcut,bool closeRunning=false,IProgress<Tuple<int,string>> progress=null,CancellationToken cancel=default(CancellationToken)) {
+        Action<int,string> report=(percent,message)=>{if(progress!=null)progress.Report(Tuple.Create(percent,message));};
+        report(0,"Vérification de l’intégrité du programme…");
+        string target = InstallSupport.Root(location);
+        using (var mutex = new Mutex(false, "Local\\NOMA-Setup-" + InstallSupport.Id(target))) {
+            bool acquired;
+            try { acquired = mutex.WaitOne(0); }
+            catch (AbandonedMutexException) { acquired = true; }
+            if (!acquired) throw new IOException("Une installation est déjà en cours dans ce dossier.");
+            try { InstallLocked(target, makeShortcut, closeRunning, report, cancel); }
+            finally { mutex.ReleaseMutex(); }
+        }
+    }
+
+    static void InstallLocked(string target, bool makeShortcut, bool closeRunning,
+                              Action<int,string> report, CancellationToken cancel) {
         Directory.CreateDirectory(target);
-        InstallSupport.EnsureStopped(target,closeRunning);
-        var files=new List<string>();
-        string stage=Path.Combine(Path.GetDirectoryName(target),".noma-setup-"+Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(stage);
-        var assembly=Assembly.GetExecutingAssembly();
-        using(var payload=assembly.GetManifestResourceStream("NomaPayload"))
-        using(var expectedReader=new StreamReader(assembly.GetManifestResourceStream("NomaPayloadHash"))) {
-            string expected=expectedReader.ReadToEnd().Trim();
-            using(var sha=SHA256.Create()){string actual=BitConverter.ToString(sha.ComputeHash(payload)).Replace("-","").ToLowerInvariant();if(actual!=expected)throw new Exception("L’archive d’installation est endommagée.");}
-            payload.Position=0;
-            using(var archive=new ZipArchive(payload,ZipArchiveMode.Read)) {
-                foreach(var entry in archive.Entries){
-                    string relative=entry.FullName.Replace('/','\\');if(relative.StartsWith("NOMA\\",StringComparison.Ordinal))relative=relative.Substring(5);if(relative.Length==0)continue;
-                    InstallSupport.OwnedPath(target,relative);
-                    string destination=InstallSupport.OwnedPath(stage,relative);
-                    if(entry.Name.Length==0){Directory.CreateDirectory(destination);continue;}
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                    using(var input=entry.Open())using(var output=new FileStream(destination,FileMode.Create,FileAccess.Write)){input.CopyTo(output);}
-                    files.Add(relative);
-                }
+        var files = new List<string>();
+        var owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string previous = Path.Combine(target, InstallSupport.ManifestName);
+        if (File.Exists(previous)) {
+            var old = InstallSupport.Json.Deserialize<InstallSupport.Manifest>(File.ReadAllText(previous));
+            if (old == null || old.Product != "NOMA" || old.Files == null ||
+                !String.Equals(old.Root, target, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Le manifeste de l’installation existante est invalide.");
+            foreach (string relative in old.Files) {
+                if (relative == InstallSupport.ManifestName) continue;
+                InstallSupport.OwnedPath(target,relative);
+                owned.Add(relative);
             }
         }
-        if(!File.Exists(Path.Combine(stage,"NOMA.exe")))throw new Exception("L’exécutable NOMA est absent de l’archive.");
-        string executable=Path.Combine(target,"NOMA.exe");
+        string stage = Path.Combine(Path.GetDirectoryName(target), ".noma-setup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stage);
+        var assembly = Assembly.GetExecutingAssembly();
+        try {
+            using (var payload = assembly.GetManifestResourceStream("NomaPayload"))
+            using (var expected = new StreamReader(assembly.GetManifestResourceStream("NomaPayloadHash"))) {
+                using (var sha = SHA256.Create()) {
+                    string actual = BitConverter.ToString(sha.ComputeHash(payload)).Replace("-", "").ToLowerInvariant();
+                    if (actual != expected.ReadToEnd().Trim()) throw new IOException("L’archive d’installation est endommagée.");
+                }
+                payload.Position = 0;
+                using (var archive = new ZipArchive(payload, ZipArchiveMode.Read)) {
+                    long total = 0, done = 0;
+                    int last = -1;
+                    foreach (var entry in archive.Entries) total += entry.Length;
+                    foreach (var entry in archive.Entries) {
+                        cancel.ThrowIfCancellationRequested();
+                        string relative = entry.FullName.Replace('/', '\\');
+                        if (relative.StartsWith("NOMA\\",StringComparison.Ordinal)) relative = relative.Substring(5);
+                        if (relative.Length == 0) continue;
+                        string final = InstallSupport.OwnedPath(target,relative);
+                        string destination = InstallSupport.OwnedPath(stage,relative);
+                        if (entry.Name.Length == 0) { Directory.CreateDirectory(destination); continue; }
+                        if (File.Exists(final) && !owned.Contains(relative))
+                            throw new IOException("Un fichier extérieur à NOMA existe déjà dans le dossier choisi : " + relative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                        using (var input = entry.Open())
+                        using (var output = new FileStream(destination,FileMode.CreateNew,FileAccess.Write))
+                            input.CopyTo(output);
+                        files.Add(relative);
+                        done += entry.Length;
+                        int percent = 5 + (int)(69 * done / Math.Max(1L,total));
+                        if (percent != last) { report(percent,"Préparation de " + relative); last = percent; }
+                    }
+                }
+            }
+            if (!File.Exists(Path.Combine(stage,"NOMA.exe"))) throw new IOException("L’exécutable NOMA est absent de l’archive.");
+            cancel.ThrowIfCancellationRequested();
+            InstallSupport.EnsureStopped(target,closeRunning);
+            cancel.ThrowIfCancellationRequested();
+        } catch { Directory.Delete(stage,true); throw; }
+
+        string menu = InstallSupport.StartMenu(target);
+        var links = new Dictionary<string,string> {
+            {Path.Combine(menu,"NOMA.lnk"), Path.Combine(target,"NOMA.exe")},
+            {Path.Combine(menu,"Désinstaller NOMA.lnk"), Path.Combine(target,"Uninstall.exe")}
+        };
+        if (makeShortcut) links.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"NOMA.lnk"),Path.Combine(target,"NOMA.exe"));
+        int lastCopy = -1;
+        report(75,"Mise en place du programme…");
         InstallSupport.ReplaceFiles(target,stage,files,()=>{
-        // Keep ownership of obsolete program files until a future cleanup, so the
-        // uninstaller can remove them without touching unknown files.
-        string previous=Path.Combine(target,InstallSupport.ManifestName);
-        if(File.Exists(previous)) {
-            var old=InstallSupport.Json.Deserialize<InstallSupport.Manifest>(File.ReadAllText(previous));
-            if(old.Product!="NOMA"||!String.Equals(old.Root,target,StringComparison.OrdinalIgnoreCase))throw new Exception("Manifeste de mise à jour invalide.");
-            foreach(string relative in old.Files)if(relative!=InstallSupport.ManifestName && !files.Contains(relative) && File.Exists(InstallSupport.OwnedPath(target,relative)))files.Add(relative);
-        }
-        InstallSupport.Register(target,files);
+            foreach (string relative in owned)
+                if (!files.Contains(relative) && File.Exists(InstallSupport.OwnedPath(target,relative))) files.Add(relative);
+            InstallSupport.Register(target,files);
+            report(97,"Vérification des raccourcis…");
+            var saved = new Dictionary<string,byte[]>();
+            try {
+                foreach (var link in links) {
+                    saved.Add(link.Key, File.Exists(link.Key) ? File.ReadAllBytes(link.Key) : null);
+                    InstallSupport.Shortcut(link.Key,link.Value,target);
+                }
+            } catch {
+                foreach (var old in saved)
+                    if (old.Value == null) File.Delete(old.Key); else File.WriteAllBytes(old.Key,old.Value);
+                throw;
+            }
+        }, (count,total)=>{
+            int percent = 75 + count * 21 / Math.Max(1,total);
+            if (percent != lastCopy) { report(percent, "Installation · " + count + " / " + total + " fichiers"); lastCopy = percent; }
         });
-        string menu=InstallSupport.StartMenu(target);
-        InstallSupport.Shortcut(Path.Combine(menu,"NOMA.lnk"),executable,target);
-        InstallSupport.Shortcut(Path.Combine(menu,"Désinstaller NOMA.lnk"),Path.Combine(target,"Uninstall.exe"),target);
-        if(makeShortcut)InstallSupport.Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"NOMA.lnk"),executable,target);
-        // Every path in this random staging tree was validated before extraction.
-        // On failed restoration the method throws before reaching this cleanup.
         Directory.Delete(stage,true);
+        report(100,"Installation terminée.");
     }
 
     [STAThread] static int Main(string[] args) {

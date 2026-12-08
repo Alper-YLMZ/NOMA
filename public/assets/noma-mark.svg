@@ -2,13 +2,13 @@
   <title id="title">NOMA</title>
   <defs>
     <linearGradient id="right" x1="0.35" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#073d2d"/>
-      <stop offset="1" stop-color="#246e52"/>
+      <stop offset="0" stop-color="#38253f"/>
+      <stop offset="1" stop-color="#684a7a"/>
     </linearGradient>
     <linearGradient id="front" x1="0.48" y1="0" x2="0.2" y2="1">
-      <stop offset="0" stop-color="#58ad84"/>
-      <stop offset="0.48" stop-color="#287d5c"/>
-      <stop offset="1" stop-color="#094731"/>
+      <stop offset="0" stop-color="#b794ca"/>
+      <stop offset="0.48" stop-color="#78518b"/>
+      <stop offset="1" stop-color="#462e55"/>
     </linearGradient>
   </defs>
   <path fill="url(#right)" d="M22 310 C45 264 64 191 103 123 C141 56 194 24 256 24 C319 24 370 58 409 123 C449 190 468 264 490 310 Q497 324 482 329 C457 338 420 340 396 329 C370 317 359 290 348 260 L309 158 C293 116 279 102 256 102 C233 102 217 118 201 158 L162 260 C151 290 140 317 114 329 C90 340 55 338 30 329 Q15 324 22 310 Z"/>

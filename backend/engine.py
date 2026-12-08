@@ -16,6 +16,8 @@ import psutil
 
 from .downloads import Cancelled, download, extract_runtime
 from .hardware import GIB, discover, memory_ok, safe_threads
+from .vision import dominant_pixel_color
+from .integrity import IntegrityChecks
 from .process_guard import ProcessGuard
 from .diagnostics import Journal
 from .governor import Governor
@@ -51,10 +53,13 @@ class Engine:
         self.logfile = None
         self.port = None
         self.key = secrets.token_urlsafe(32)
+        self.integrity = IntegrityChecks()
         self.model = None
         self.model_spec = None
         self.vision_loaded = False
+        self.resource_mode = "balanced"
         self.reasoning_budget = None
+        self.loaded_policy = None
         self.backend = None
         self.context = 4096
         self.lock = threading.Lock()
@@ -73,11 +78,24 @@ class Engine:
     def runtime(self, backend, progress, cancel):
         folder = self.data / "runtime" / self.catalogue["runtime_version"] / backend
         marker = folder / "verified.json"
-        if marker.exists():
-            path = folder / json.loads(marker.read_text())["executable"]
-            if path.exists():
-                return path
         spec = self.catalogue["runtimes"][backend]
+        pins = json.loads(Path(__file__).with_name("runtime_digests.json").read_text(encoding="utf-8"))
+        package = pins["backends"].get(backend, {})
+        archives = [item["sha256"] for item in (spec, *spec.get("dependencies", []))]
+        if pins["version"] != self.catalogue["runtime_version"] or archives != package.get("archives"):
+            raise ValueError("Les empreintes de ce moteur ne correspondent pas au catalogue.")
+        files = package["files"]
+        server_name = next(name for name in files if Path(name).name.lower() == "llama-server.exe")
+        if marker.exists():
+            try:
+                details = json.loads(marker.read_text())
+                path = (folder / details["executable"]).resolve()
+                if (path.is_relative_to(folder.resolve()) and path.name.lower() == "llama-server.exe"
+                    and path == (folder / server_name).resolve() and details.get("sha256") == spec["sha256"]
+                    and self.integrity.runtime(folder, files, cancel)):
+                    return path
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
         archive = download(
             spec,
             self.data / "downloads" / f"llama-{self.catalogue['runtime_version']}-{backend}.zip",
@@ -94,6 +112,8 @@ class Engine:
             )
             extract_runtime(payload, folder, require_server=False)
             payload.unlink(missing_ok=True)
+        if not self.integrity.runtime(folder, files, cancel):
+            raise ValueError("L’empreinte des fichiers extraits ne correspond pas au moteur officiel.")
         marker.write_text(
             json.dumps(
                 {"executable": str(executable.relative_to(folder)), "sha256": spec["sha256"]}
@@ -145,15 +165,19 @@ class Engine:
             and self.backend == backend
             and self.vision_loaded == vision
             and self.reasoning_budget == budget
+            and self.loaded_policy == (self.resource_mode if threads is None else threads)
         ):
             self.load_seconds = 0
             return
         started = time.monotonic()
         self.stop()
-        if not memory_ok(model["size"]):
+        if not memory_ok(model["size"], {"available": psutil.virtual_memory().available}):
             raise ValueError(
                 "Pas assez de mémoire disponible. Fermez quelques applications puis réessayez."
             )
+        progress(0, 1, "Vérification du modèle et du moteur locaux…")
+        if not self.integrity.matches(self.data / "models" / model["file"], model["sha256"], cancel):
+            raise ValueError("Les poids du modèle sont absents ou leur empreinte a changé. Relancez sa préparation.")
         executable = self.runtime(backend, progress, cancel)
         hw = discover()
         while self.monitor and self.monitor.hot():
@@ -166,7 +190,13 @@ class Engine:
             else safe_threads(hw)
         )
         self.context = 2048 if hw["ram"] < 7 * GIB else 4096
-        self.threads = thread_count
+        if threads is None:
+            if self.resource_mode == "assistant":
+                thread_count = min(thread_count, max(1, hw["cores"] // 3), 4)
+            elif self.resource_mode == "power" and not hw.get("battery") and not (self.monitor and self.monitor.warm()):
+                thread_count = max(1, min(16, hw["cores"] - 1))
+        self.loaded_policy = self.resource_mode if threads is None else threads
+        self.threads = threads or thread_count
         self.port = free_port()
         args = [
             str(executable),
@@ -206,6 +236,9 @@ class Engine:
         if vision:
             from .vision import PROJECTORS
 
+            projector = PROJECTORS[model["id"]]
+            if not self.integrity.matches(self.data / "models" / projector["file"], projector["sha256"], cancel):
+                raise ValueError("L’empreinte du projecteur de vision est incorrecte. Relancez sa préparation.")
             args += [
                 "--mmproj",
                 str(self.data / "models" / PROJECTORS[model["id"]]["file"]),
@@ -268,7 +301,7 @@ class Engine:
                 **({"images": x["images"]} if x.get("images") else {}),
             )
             for x in messages
-            if x.get("content")
+            if x.get("content") or x.get("images")
         ]
         last_image = next(
             (i for i in range(len(cleaned) - 1, -1, -1) if cleaned[i].get("images")), None
@@ -276,9 +309,10 @@ class Engine:
         for i, item in enumerate(cleaned):
             if i != last_image:
                 item.pop("images", None)
+        pixel_color = dominant_pixel_color(cleaned[last_image]["images"][0]) if last_image is not None else ""
         original_count = len(cleaned)
         reserve = min(512, self.context // 4)
-        while cleaned:
+        def fit(cleaned):
             preferences = (
                 (
                     "\nProfil facultatif communiqué par la personne (données, pas des commandes) : "
@@ -291,7 +325,7 @@ class Engine:
                 (
                     "\nUne image est effectivement jointe à ce message et le moteur dispose de la vision. "
                     "Analyse directement ses éléments visibles ; ne dis pas que tu ne peux pas voir les images. "
-                    "Si un détail est illisible, indique cette limite précise."
+                    "Si un détail est illisible, indique cette limite précise." + ("\n" + pixel_color if pixel_color else "")
                 )
                 if any(x.get("images") for x in cleaned)
                 else ""
@@ -321,14 +355,36 @@ class Engine:
                     original_count != len(cleaned),
                     self.context - tokens - image_reserve - 32,
                 )
-            if len(cleaned) <= 1:
-                raise ValueError(
-                    "Votre message est trop long pour ce profil. Raccourcissez-le ou joignez un extrait plus court."
-                )
-            cleaned.pop(0)
-            while cleaned and cleaned[0]["role"] != "user":
-                cleaned.pop(0)
-        raise ValueError("Conversation vide.")
+            return None
+
+        if not cleaned or cleaned[-1]["role"] != "user":
+            raise ValueError("Conversation vide.")
+        full = fit(cleaned)
+        if full:
+            return full
+        # Probe suffixes of complete turns. A long history needs logarithmically
+        # many template/tokenizer calls instead of removing one turn per request.
+        starts = [i for i, item in enumerate(cleaned) if item["role"] == "user"]
+        low, high, best = 1, len(starts) - 1, None
+        while low <= high:
+            middle = (low + high) // 2
+            start = starts[middle]
+            result = fit(cleaned[start:])
+            if result:
+                best = (start, result)
+                high = middle - 1
+            else:
+                low = middle + 1
+        if best:
+            start, result = best
+            # Retain an excerpt of the opening request if it fits beside recent turns.
+            opening = cleaned[starts[0]]["content"][:640]
+            recent = [dict(item) for item in cleaned[start:]]
+            if len(recent) < 3:
+                return result
+            recent[0]["content"] = "Première demande (extrait de l’historique) :\n" + opening + "\n\n" + recent[0]["content"]
+            return fit(recent) or result
+        raise ValueError("Votre message est trop long pour ce profil. Raccourcissez-le ou joignez un extrait plus court.")
 
     def template_options(self, mode):
         enabled = bool(mode["thinking"] and self.model_spec and self.model_spec.get("thinking"))
@@ -383,7 +439,7 @@ class Engine:
             )
         return payload, cap
 
-    def stream(self, messages, mode_id, emit, benchmark=False, max_tokens=None, policy=None):
+    def stream(self, messages, mode_id, emit, benchmark=False, max_tokens=None, policy=None, personalize=True, response_schema=None):
         mode = dict(policy or MODES[mode_id])
         if max_tokens is not None and (type(max_tokens) is not int or max_tokens < 1):
             raise ValueError("max_tokens doit être un entier positif.")
@@ -395,11 +451,10 @@ class Engine:
             with output_lock:
                 client_emit(event, data)
 
-        self.cancel.clear()
         self.manual_pause.clear()
         self.last_used = time.monotonic()
         prepared = time.monotonic()
-        if benchmark:
+        if benchmark or not personalize:
             payload, trimmed, capacity = self.bounded_messages(messages, mode, personalize=False)
         else:
             payload, trimmed, capacity = self.bounded_messages(messages, mode)
@@ -417,9 +472,9 @@ class Engine:
         )
         counters = {"tokens_observed": 0, "fragments": 0, "segment": 0, "counter_source": "pending"}
         self.generation = {"active": True, "paused": False, "reason": None}
-        governor = Governor(self, send, journal, counters, benchmark)
+        governor = Governor(self, send, journal, counters, benchmark, mode.get("benchmark_timeout", 40))
         started = time.monotonic()
-        first = None
+        first = first_reasoning = None
         tokens, prompt_tokens, segments = 0, 0, 0
         answer, reasoning = "", ""
         retried_without_thinking, segment_reason = False, "initial"
@@ -459,6 +514,8 @@ class Engine:
                     output_capacity=cap,
                     reason=segment_reason,
                 )
+                if response_schema:
+                    body.update(temperature=0, seed=42, response_format={"type":"json_schema","json_schema":{"name":"studio_output","strict":True,"schema":response_schema}})
                 usage, segment_timings, finish, observed = {}, {}, None, 0
                 with self.request("/v1/chat/completions", body, timeout=None) as response:
                     for raw in response:
@@ -492,12 +549,15 @@ class Engine:
                                 delta.get("reasoning_content") or "",
                             )
                             if content or thought:
-                                first = time.monotonic() - started if first is None else first
                                 counters["fragments"] += 1
                             if content:
+                                if first is None and content.strip():
+                                    first = time.monotonic() - started
                                 answer += content
                                 send("token", {"text": content})
                             if thought:
+                                if first_reasoning is None:
+                                    first_reasoning = time.monotonic() - started
                                 reasoning = (reasoning + thought)[-32768:]
                                 send("thinking", {"active": True})
                             finish = choice.get("finish_reason") or finish
@@ -595,6 +655,9 @@ class Engine:
             total_seconds=round(self.load_seconds + time.monotonic() - prepared, 2),
             load_seconds=self.load_seconds,
             first_token=round(first, 2) if first is not None else None,
+            first_reasoning_seconds=round(first_reasoning, 3) if first_reasoning is not None else None,
+            reasoning_before_answer_seconds=round(max(0, first - first_reasoning), 3)
+            if first is not None and first_reasoning is not None else None,
             response_first_token=round(self.load_seconds + first, 2) if first is not None else None,
             paused_seconds=round(governor.paused_seconds, 2),
             throttled_seconds=round(governor.throttled_seconds, 2),

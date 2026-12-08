@@ -1,5 +1,9 @@
 # Feuille de route
 
+## Validation de la version 0.6
+
+Le travail sur le terminal, les autorisations, les profils d’effort et le calibrage complet est accessible dans la préversion Windows 0.6.0. Les prochains essais portent sur les GPU intégrés, la batterie et d’autres pilotes. Le rendu d’image a été mesuré sur un GPU AMD dédié. La validation sur d’autres GPU, l’exécution native de chaînes de compilation supplémentaires et les NPU demandent des essais distincts. [Mesures et couverture](VALIDATION-0.6.md)
+
 ## Avant une première release communautaire large
 
 - Valider les installations, mises à jour et désinstallations sur Windows 10 et 11, avec des comptes standards et plusieurs pilotes GPU.
@@ -15,15 +19,11 @@
 - Portage Linux puis Apple Silicon (Metal/MLX), avec adaptateurs et tests dédiés.
 - NPU : détecter les matériels réellement exploitables, disposer de modèles convertis/licenciés, intégrer ONNX Runtime GenAI ou un backend approprié. Aucune équivalence automatique GGUF/NPU.
 - Export/import normalisé de benchmarks ; revue des données avant envoi volontaire, consentement distinct et révocable. Base communautaire sans compte obligatoire pour l’usage local et sans télémétrie implicite.
-- Environnement de développement local et outils système à permissions explicites.
+- Élargir les chaînes de compilation isolées de Studio et mesurer sur des projets de plus grande taille les faux refus du vérificateur.
 
-Les éléments futurs ne sont pas présentés comme des fonctions livrées. Le dépôt reste local tant que sa publication n’a pas été demandée explicitement.
+Le guide de Studio décrit les actions disponibles et leurs permissions dans la préversion. [Fonctionnement des espaces de travail](WORKSPACES.md)
 
-## NOMA Developer — conception future uniquement
-
-Un espace de travail choisi par l’utilisateur, explorateur, éditeur, compréhension de projet, propositions de modifications avec diff, terminal isolé, tests, Git et prévisualisation sont envisagés. Aucun de ces outils n’est activé dans la 0.3.0. Leur mise en œuvre devra imposer un périmètre de fichiers, des permissions explicites, des approbations pour les actions sensibles, l’isolation des processus et une restauration des modifications.
-
-## Étapes restantes de la refonte 0.3
+## Chantiers complémentaires
 
 - Fournisseur LibreHardwareMonitorLib persistant isolé ; éventuel PawnIO officiel signé avec consentement séparé, sans élévation de toute l’application.
 - Hôte WebView2 et identité native de fenêtre, validation de changements physiques de DPI entre écrans.

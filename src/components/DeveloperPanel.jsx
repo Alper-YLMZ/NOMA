@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { api } from "../lib/api.js";
 import { Copy, Eye, EyeSlash, ArrowsClockwise } from "@phosphor-icons/react";
 
 export function DeveloperPanel({ status, act }) {
   const [port, setPort] = useState(status.developer?.port || 8787);
+  const [scope, setScope] = useState(status.developer?.scope || "loopback");
   const [reveal, setReveal] = useState(false);
+  const [key, setKey] = useState("");
   const [copied, setCopied] = useState(false);
   const developer = status.developer;
   if (!developer)
@@ -29,10 +32,24 @@ export function DeveloperPanel({ status, act }) {
         />
         <strong>
           {developer.enabled
-            ? "API active sur le réseau local"
+            ? developer.scope === "lan"
+              ? "API active sur le réseau local"
+              : "API active sur cet ordinateur"
             : "API désactivée"}
         </strong>
       </div>
+      <label className="field-label" htmlFor="api-scope">
+        Accès autorisé
+      </label>
+      <select
+        id="api-scope"
+        disabled={developer.enabled}
+        value={scope}
+        onChange={(e) => setScope(e.target.value)}
+      >
+        <option value="loopback">Cet ordinateur</option>
+        <option value="lan">Réseau local</option>
+      </select>
       <label className="field-label" htmlFor="api-port">
         Port d’écoute
       </label>
@@ -47,18 +64,17 @@ export function DeveloperPanel({ status, act }) {
         onChange={(event) => setPort(Number(event.target.value))}
       />
       <p className="safety-note">
-        L’activation ouvre une écoute sur les interfaces réseau de cet
-        ordinateur. Utilisez un réseau de confiance et gardez la clé privée. La
-        V1 utilise HTTP, sans chiffrement TLS. Aucune règle de pare-feu n’est
-        ajoutée automatiquement.
+        {scope === "lan"
+          ? "Les autres appareils du réseau pourront utiliser NOMA avec votre clé. Utilisez un réseau de confiance. Les requêtes HTTP circulent en clair."
+          : "Seuls les programmes de cet ordinateur peuvent joindre cette adresse. La clé reste nécessaire pour chaque requête."}
       </p>
       <button
         className={developer.enabled ? "secondary" : "primary"}
         onClick={() =>
-          act(() => configure({ enabled: !developer.enabled, port }))
+          act(() => configure({ enabled: !developer.enabled, port, scope }))
         }
       >
-        {developer.enabled ? "Désactiver l’API" : "Activer sur le réseau local"}
+        {developer.enabled ? "Désactiver l’API" : "Activer l’API"}
       </button>
       {developer.error && <p className="error">{developer.error}</p>}
       <div className="settings-section api-details">
@@ -84,12 +100,19 @@ export function DeveloperPanel({ status, act }) {
           className="api-input"
           type={reveal ? "text" : "password"}
           readOnly
-          value={developer.key}
+          value={reveal ? key : "••••••••••••"}
         />
         <button
           className="icon-button"
           aria-label={reveal ? "Masquer la clé" : "Afficher la clé"}
-          onClick={() => setReveal(!reveal)}
+          onClick={() =>
+            act(async () => {
+              setKey(
+                reveal ? "" : (await api("developer", { reveal: true })).key,
+              );
+              setReveal(!reveal);
+            })
+          }
         >
           {reveal ? <EyeSlash size={20} /> : <Eye size={20} />}
         </button>
@@ -98,7 +121,9 @@ export function DeveloperPanel({ status, act }) {
           aria-label="Copier la clé API"
           onClick={() =>
             act(async () => {
-              await navigator.clipboard.writeText(developer.key);
+              await navigator.clipboard.writeText(
+                (await api("developer", { reveal: true })).key,
+              );
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             })
@@ -110,7 +135,13 @@ export function DeveloperPanel({ status, act }) {
       {copied && <small className="copy-feedback">Clé copiée.</small>}
       <button
         className="text-button"
-        onClick={() => act(() => configure({ rotate: true }))}
+        onClick={() =>
+          act(async () => {
+            await configure({ rotate: true });
+            setKey("");
+            setReveal(false);
+          })
+        }
       >
         <ArrowsClockwise size={16} />
         Renouveler la clé et révoquer l’ancienne

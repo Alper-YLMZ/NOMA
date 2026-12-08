@@ -50,12 +50,14 @@ class Handler(BaseHTTPRequestHandler):
         return secrets.compare_digest(cookies.get("noma_session", ""), self.server.session)
 
     def headers_common(self):
+        worker = urlparse(self.path).path.startswith(("/assets/studioWorker-", "/assets/studioBuildWorker-"))
+        script_policy = "'self' 'wasm-unsafe-eval'" if worker else "'self'"
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            f"default-src 'self'; script-src {script_policy}; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         )
 
     def reply(self, body, code=200):
@@ -75,7 +77,21 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authenticated():
                 return self.reply({"error": "Session locale invalide. Rechargez la page."}, 403)
             if route == "/api/status":
+                if parse_qs(urlparse(self.path).query).get("brief") == ["1"]:
+                    return self.reply(self.server.service.status(brief=True))
                 return self.reply(self.server.service.status())
+            if route == "/api/image-generator":
+                return self.reply(self.server.service.images.status())
+            if route == "/api/image-result":
+                query = parse_qs(urlparse(self.path).query)
+                try:
+                    value = self.server.service.images.image(query.get("id", [""])[0])
+                except (ValueError, OSError):
+                    return self.reply({"error":"Image locale introuvable."}, 404)
+                return self.reply(value)
+            if route == "/api/calibration-plan":
+                from .calibration import preview
+                return self.reply(preview(self.server.service))
             if route == "/api/studio":
                 studio = self.server.service.studio
                 return self.reply({"projects": studio.list(), "extensions": studio.extensions()})
@@ -94,14 +110,7 @@ class Handler(BaseHTTPRequestHandler):
             if route.startswith("/api/benchmark-record/"):
                 key = route.rsplit("/", 1)[-1]
                 service = self.server.service
-                row = next(
-                    (
-                        row
-                        for row in service.store.benchmarks(service.hardware["fingerprint"], 500)
-                        if row["id"] == key
-                    ),
-                    None,
-                )
+                row = service.store.benchmark(key,service.hardware["fingerprint"])
                 if row is None:
                     return self.reply({"error": "Essai introuvable."}, 404)
                 return self.reply(
@@ -207,21 +216,75 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(service.studio.thread(data["id"], data.get("thread_id")))
                 if action == "propose":
                     return self.reply(service.studio_proposal(data))
+                if action == "review":
+                    return self.reply(service.studio_review(data))
+                if action == "task-checkpoint":
+                    return self.reply(service.studio.task_checkpoint(data["id"], data.get("revision"), data.get("checkpoint")))
+                if action == "permissions":
+                    with service.python_terminal.lock:
+                        state = service.studio.permissions(data["id"], data.get("revision"), data.get("level"))
+                        service.python_terminal.stop(data["id"])
+                    return self.reply(state)
+                if action == "terminal":
+                    key = data["id"]
+                    revision = data.get("revision")
+                    state = service.studio.state(key)
+                    result = service.studio.terminal(key, revision, data.get("command"), data.get("proposal_id"))
+                    try:
+                        review = service.verify_command(state, data.get("command"), result)
+                        if review:
+                            service.studio.command_review(key,result["id"],review)
+                            if review["verdict"] != "accept":
+                                raise ValueError("Commande suspendue par le vérificateur : " + review["reason"])
+                    except Exception:
+                        service.studio.terminal_result(key, result["id"], "Erreur")
+                        raise
+                    with service.python_terminal.lock:
+                        current = service.studio.state(key)
+                        if current["revision"] != revision or (data.get("proposal_id") and
+                               (current.get("proposal") or {}).get("id") != data["proposal_id"]):
+                            service.studio.terminal_result(key,result["id"],"Arrêté")
+                            raise ValueError("Le projet ou la proposition a changé pendant la vérification.")
+                        if "python_argv" in result:
+                            token = result["id"]
+                            try:
+                                service.python_terminal.start(key, token, result["files"], result["python_argv"],
+                                    lambda outcome, output: service.studio.terminal_result(key, token, outcome, output))
+                            except Exception:
+                                service.studio.terminal_result(key,token,"Erreur")
+                                raise
+                            result = {"id":token, "native_guest":True}
+                    return self.reply(result)
+                if action == "terminal-poll":
+                    return self.reply(service.python_terminal.poll(data["id"],data.get("operation")))
+                if action == "terminal-stop":
+                    service.python_terminal.stop(data["id"],data["operation"])
+                    return self.reply({"ok":True})
+                if action == "terminal-result":
+                    service.studio.terminal_result(data["id"], data.get("operation"), data.get("outcome"), data.get("output", ""), from_client=True)
+                    return self.reply({"ok": True})
+                if action == "install-package":
+                    from .studio_packages import wheel_sources
+                    if data.get("confirmed") is not True:
+                        raise ValueError("Confirmez l’import de cette dépendance dans le projet.")
+                    changes, digest = wheel_sources(data.get("wheel"))
+                    state = service.studio.save(data["id"],data.get("revision"),"import",changes)
+                    return self.reply({**state,"package_sha256":digest})
                 if action == "install-extension":
                     return self.reply({"extensions": service.studio.install_extension(data.get("manifest"))})
                 if action == "remove-extension":
                     return self.reply({"extensions": service.studio.remove_extension(data.get("extension"))})
-                if action in ("apply", "dismiss", "edit", "import", "restore", "undo"):
+                if action in ("apply", "dismiss", "edit", "import", "restore", "undo", "delete"):
                     return self.reply(service.studio.save(
                         data["id"], data.get("revision"), action, data.get("changes"), data.get("proposal_id"),
                         paths=data.get("paths"), checkpoint=data.get("checkpoint"),
                     ))
-                if action == "export":
-                    archive = service.studio.archive(data["id"])
+                if action in ("export", "git-bundle"):
+                    archive = service.studio.git_bundle(data["id"]) if action == "git-bundle" else service.studio.archive(data["id"])
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Type", "application/octet-stream" if action == "git-bundle" else "application/zip")
                     self.send_header("Content-Length", str(len(archive)))
-                    self.send_header("Content-Disposition", 'attachment; filename="noma-studio.zip"')
+                    self.send_header("Content-Disposition", 'attachment; filename="noma-studio.bundle"' if action == "git-bundle" else 'attachment; filename="noma-studio.zip"')
                     self.headers_common()
                     self.end_headers()
                     self.wfile.write(archive)
@@ -271,8 +334,10 @@ class Handler(BaseHTTPRequestHandler):
                     service.engine.user_profile = profile
                 return self.reply({"ok": True})
             if route == "/api/setup":
-                service.install(lighter=bool(data.get("lighter")))
+                service.install(lighter=bool(data.get("lighter")), depth=data.get("depth", "quick"))
                 return self.reply({"ok": True})
+            if route == "/api/image-generator":
+                return self.reply(service.images.start(data))
             if route == "/api/vision":
                 if data.get("remove") is True:
                     service.remove_vision()
@@ -289,11 +354,20 @@ class Handler(BaseHTTPRequestHandler):
                 service.usage = data["usage"]
                 service.store.set("usage", service.usage)
                 return self.reply({"ok": True})
+            if route == "/api/resource-mode":
+                mode = data.get("mode")
+                if mode not in ("assistant","balanced","power"):
+                    raise ValueError("Politique de ressources invalide.")
+                service.store.set("resource_mode",mode)
+                service.engine.resource_mode = mode
+                return self.reply({"ok": True})
             if route == "/api/developer":
+                if data.get("reveal") is True:
+                    return self.reply({"key": service.developer.key})
                 if data.get("rotate"):
                     service.developer.rotate()
                 elif data.get("enabled"):
-                    service.developer.enable(data.get("port", 8787))
+                    service.developer.enable(data.get("port", 8787), data.get("scope"))
                 else:
                     service.developer.disable()
                 return self.reply({"ok": True})

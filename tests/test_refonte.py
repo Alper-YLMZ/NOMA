@@ -171,6 +171,13 @@ class RefonteTests(unittest.TestCase):
         records[1]["quality"]["categories"]["code"]["passed"] = 0
         self.assertIsNone(measured_choice(models, records, "code", "a"))
 
+    def test_category_routing_keeps_the_engine_that_earned_the_score(self):
+        models = [{"id": "a"}, {"id": "b"}]
+        def observation(model, backend, passed):
+            return {"model_id": model, "backend": backend, "depth": "extended", "quality": {"categories": {"mechanics": {"passed": passed, "total": 3}}}}
+        rows = [observation("a", "cpu", 0), observation("a", "vulkan", 3), observation("b", "cpu", 2)]
+        self.assertEqual(measured_choice(models, rows, "mechanics", include_backend=True), (models[0], "vulkan"))
+
     def test_summary_does_not_poll_large_time_series(self):
         value = summary(
             dict(

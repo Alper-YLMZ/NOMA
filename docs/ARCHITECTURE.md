@@ -1,10 +1,18 @@
-# Architecture de NOMA 0.2
+# Architecture de NOMA
+
+## Composants de la version 0.6
+
+Le service Python orchestre le catalogue, les processus llama.cpp, la régulation des ressources et le stockage SQLite. React présente les conversations, les profils et le banc de mesure. Chaque projet Studio possède des révisions, un niveau de permission, une proposition en attente et un point de reprise. Les modifications restent dans sa copie de travail. Le travail de validation s’effectue dans deux environnements invités distincts. [Guide Studio](WORKSPACES.md)
+
+Le précontrôle d’intégrité vérifie les poids, les projecteurs et les bibliothèques exécutables des moteurs à partir des empreintes officielles épinglées. Les contrôles réussis sont réutilisés pour des fichiers inchangés pendant la session. Le script `scripts/pin_runtime_files.py` régénère le manifeste des binaires à partir des archives complètes validées.
 
 ## Frontière locale
 
 Le client React est construit avec Vite puis servi par Python sur `127.0.0.1`, avec un port libre. Il ne communique qu’avec l’API de la même origine. Le moteur llama.cpp écoute sur un autre port loopback, protégé par une clé aléatoire que le client ne reçoit jamais. Une session HTTP locale, un en-tête spécifique, le contrôle d’Origin et le contrôle de Host protègent l’API contre les requêtes provenant d’un autre site et le rebinding DNS. Il n’y a pas de CORS permissif.
 
 Les réponses Markdown sont nettoyées avec DOMPurify. Les images distantes sont retirées : un texte généré ne doit pas provoquer de requête de suivi. Une politique CSP interdit le chargement de scripts et de ressources distants. La V1 suppose néanmoins un compte Windows de confiance : elle ne protège pas contre un autre programme malveillant déjà exécuté sous ce compte.
+
+Le moteur d’images facultatif utilise son propre processus stable-diffusion.cpp et la même admission de ressources que les autres travaux exclusifs. Il libère le moteur de texte, vérifie les empreintes des trois poids et des bibliothèques, réencode le PNG pour retirer les métadonnées et rend la main au service. Le compilateur esbuild fonctionne dans un Worker local avec des entrées en mémoire et des imports relatifs au projet.
 
 ## Modules
 
@@ -24,7 +32,7 @@ Les réponses Markdown sont nettoyées avec DOMPurify. Les images distantes sont
 
 ## Choisir sans tout télécharger
 
-Les règles évaluent d’abord la mémoire totale et disponible, la VRAM connue, l’alimentation et l’usage. Elles choisissent une référence du catalogue, puis exécutent une petite mesure réelle. Un modèle de secours n’est téléchargé que si le précédent échoue ou passe sous le seuil de confort. Les GPU puissants peuvent justifier un petit modèle de rédaction supplémentaire pour éviter de mobiliser le modèle de raisonnement lors des échanges courants.
+En parcours complet, `calibration.py` énumère les couples modèle/moteur admissibles, compare les résultats de deux protocoles et produit quatre recommandations. Les observations sont persistées séparément du profil. Le parcours rapide garde la stratégie suivante. Les règles évaluent d’abord la mémoire totale et disponible, la VRAM connue, l’alimentation et l’usage. Elles choisissent une référence du catalogue, puis exécutent une petite mesure réelle. Un modèle de secours n’est téléchargé que si le précédent échoue ou passe sous le seuil de confort. Les GPU puissants peuvent justifier un petit modèle de rédaction supplémentaire pour éviter de mobiliser le modèle de raisonnement lors des échanges courants.
 
 Le routage ne prétend pas résoudre sémantiquement toute question. Il utilise le niveau demandé, la longueur du message et des indices explicites (code, calcul, synthèse). Le modèle principal est conservé pour les questions exigeantes. Un seul modèle reste chargé, pour limiter la consommation mémoire. Changer de profil peut donc inclure un temps de chargement.
 
@@ -57,6 +65,6 @@ Les tâches de préparation n’annoncent leur fin qu’après arrêt du moteur 
 
 `SettingsWorkspace` sépare les catégories et monte le moniteur uniquement à son ouverture. `ResourceMonitorView` ne sonde plus quand le document est caché et annule son suivi lors du démontage. Le statut général est relu toutes les cinq secondes au repos, deux pendant une génération et quinze quand la fenêtre est cachée. Le rendu Markdown est mémorisé et les fragments longs sont rafraîchis moins souvent.
 
-`telemetry.py` conserve une série bornée, sépare les sondages de pilotes de l’échantillonnage CPU/RAM et expose `/api/resources`. `sensor_worker.py` gère l’enfant AMD persistant ; `thermal.py` partage l’état de régulation entre chargements et réponses. `benchmark_cases.py` définit les petits contrôles objectifs, `benchmark_policy.py` résume et classe les mesures, `calculator.py` évalue un AST arithmétique restreint en rationnels. Aucune exécution de code produit par le modèle n’est ajoutée.
+`telemetry.py` conserve une série bornée, sépare les sondages de pilotes de l’échantillonnage CPU/RAM et expose `/api/resources`. `sensor_worker.py` gère l’enfant AMD persistant ; `thermal.py` partage l’état de régulation entre chargements et réponses. `benchmark_cases.py` définit les petits contrôles objectifs, `benchmark_policy.py` résume et classe les mesures, `calculator.py` évalue un AST arithmétique restreint en rationnels. Le terminal Studio possède ses propres environnements d’exécution isolés.
 
 L’API de préférences valide avant écriture et fusionne les réglages partiels. L’édition/régénération crée une discussion dérivée, sans supprimer l’historique précédent. La cartographie Graphify est un outil local de développement, exclu de la distribution.

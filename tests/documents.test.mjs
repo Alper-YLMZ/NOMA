@@ -39,6 +39,22 @@ test("Word contains native headings, numbering, a table and a hyperlink", async 
   assert.match(relationships, /Target="https:\/\/example\.com\/mesures"/);
 });
 
+test("Word equations retain editable fractions, exponents and the adjacent prose", async () => {
+  const model = documentModel(
+    "Mécanique",
+    "Énergie : $E = \\frac{m v^2}{2}$. Puis $O(\\log n)$.\n\n`$v^2$` reste du code.",
+  );
+  const text = model.blocks[0].runs.map((r) => r.text).join("");
+  assert.match(text, /v²/);
+  assert.match(text, /log n/);
+  const file = await makeWord(model);
+  const xml = strFromU8(
+    unzipSync(new Uint8Array(await file.arrayBuffer()))["word/document.xml"],
+  );
+  for (const tag of ["oMath", "f", "sSup"])
+    assert.ok(xml.includes("<m:" + tag + ">"), tag);
+  assert.ok(xml.includes("$v^2$"));
+});
 test("PDF is a real multi-page file with a searchable text layer", async () => {
   const text = `${source}\n\n${"Paragraphe de contrôle pour vérifier la pagination. Une ligne avec accents et symboles.\n\n".repeat(90)}`;
   const file = await makePdf(documentModel("Rapport", text));

@@ -1,6 +1,14 @@
 # Protocole et résultats préliminaires
 
-## Protocole 0.3.2
+## Protocoles 0.6.0
+
+Le calibrage complet évalue chaque modèle admissible sur les moteurs candidats dans le budget disque annoncé. Le protocole `noma-quick-v4` comporte trois questions notées et une sonde de débit. Le protocole `noma-extended-v4` comporte 25 questions notées et une sonde. Il couvre notamment mécanique, électricité, traduction contextualisée, rédaction sous contraintes, recherche dans un texte et raisonnement à plusieurs étapes. Un point de formatage ou une erreur d’unité peut changer la note stricte. La colonne numérique secondaire isole la valeur de certaines réponses courtes et ne valide pas leur unité.
+
+Le délai du premier token visible exclut la réflexion cachée. Chaque essai terminé est enregistré. À la reprise, NOMA vérifie le poids du modèle, le moteur, le protocole, le contexte, les threads, l’alimentation et la signature matérielle. Une mesure de plus de sept jours doit être refaite. Le profil antérieur reste utilisable pendant un calibrage interrompu. La qualité par domaine, le délai de réponse, la durée totale et la marge de mémoire mesurée contribuent au classement. Les niveaux rapides utilisent d’abord les mesures en réponse directe.
+
+Les instruments et résultats disponibles sur la machine de validation sont décrits dans le [bilan 0.6](VALIDATION-0.6.md).
+
+## Protocole historique 0.3.2
 
 L’essai rapide `noma-objective-v2` conserve ses quatre demandes et sa limite de 48 tokens. L’essai approfondi `noma-objective-v3` comporte 16 contrôles notés, dont six en mécanique, et une sonde de débit non notée. Les nouveaux exercices demandent notamment de convertir des unités, d’appliquer un rendement ou de combiner plusieurs relations. Le code Python est vérifié par analyse de sa syntaxe, sans exécution.
 
@@ -24,7 +32,7 @@ Le chargement est séparé du temps avant le premier token après préparation d
 
 Les ressources sont échantillonnées toutes les 500 ms : RAM résidente, mémoire système minimale disponible, charge CPU du processus et estimation de la charge CPU externe. Les compteurs WDDM donnent la mémoire GPU dédiée du processus lorsqu’ils sont accessibles. Les températures et la puissance GPU viennent de sondes plus lentes. L’énergie GPU est une intégration approximative d’un capteur de périphérique ; elle comprend les autres usages de ce GPU, ne soustrait pas l’inactivité et ne mesure ni le CPU ni le PC entier. Sur plusieurs GPU, la sonde de puissance la plus élevée n’équivaut pas à leur somme. Les valeurs indisponibles restent nulles.
 
-## Résultats publics
+## État des résultats avant la version 0.6
 
 Les mesures du PC de validation restent locales : leur export contient des caractéristiques matérielles et n'est pas inclus dans le dépôt. Aucun résultat chiffré de qualité, de vitesse ou de consommation n'est revendiqué publiquement à ce stade. Il manque des répétitions, une mesure CPU/plateforme, des comparaisons à configuration identique avec les autres logiciels, plusieurs machines et une évaluation indépendante de la pertinence. Les règles d'admission de matériel portable ont été vérifiées par tests automatisés, mais pas encore sur tous les portables concernés.
 
@@ -39,6 +47,10 @@ python scripts/validate_adaptive.py --url http://127.0.0.1:PORT/
 Ce script refuse une installation personnelle hors de `validation/`. Il vérifie attribution/réinitialisation, routage de mécanique, pause/reprise, limites thermiques et export. Il nécessite les modèles 9B et Ministral 3B préparés et une instance au repos. Il n’injecte pas de pression mémoire réelle ni de charge thermique artificielle.
 
 Pour une étude comparative publiable : questions nouvelles et plus nombreuses, corrections indépendantes, quantification et limites explicites, exécutions à froid et à chaud, plusieurs répétitions et tous les résultats, y compris les échecs. Comparez les fronts qualité/latence/énergie plutôt qu’un seul débit maximal.
+
+### Rappel en contexte long
+
+Dans les essais comparatifs, **Contexte** mesure la restitution d’un renseignement au début, au milieu et à la fin de trois registres synthétiques. Le tokenizer du moteur construit des textes occupant environ 25 %, 50 % et 75 % de sa fenêtre. Les résultats indiquent le nombre réel de tokens de texte, hors gabarit. Ce protocole séparé conserve la comparabilité des suites rapide et approfondie.
 
 ## Partage communautaire
 

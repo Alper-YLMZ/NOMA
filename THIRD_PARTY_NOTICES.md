@@ -1,5 +1,9 @@
 # Composants et modèles tiers
 
+## Studio runtimes
+
+Studio bundles QuickJS via quickjs-emscripten-core and the jitl WASM build (0.32.0, MIT), Wasmtime Python 51.0.0 (Apache-2.0 WITH LLVM-exception), and a CPython 3.15.2 WASI guest (Python Software Foundation License and included component notices). The Windows host uses a separate CPython 3.13.17 runtime. Pinned vendor archives and SHA-256 values are defined in `scripts/build_transparent.py`. The portable distribution includes dependency notices and upstream license files.
+
 NOMA est sous licence MIT. Cette licence ne remplace pas celles des composants et modèles qu’elle utilise.
 
 | Composant | Licence | Source |
@@ -15,6 +19,10 @@ NOMA est sous licence MIT. Cette licence ne remplace pas celles des composants e
 | Marked | MIT | https://github.com/markedjs/marked |
 | KaTeX | MIT | https://github.com/KaTeX/KaTeX |
 | DOMPurify | Apache-2.0 ou MPL-2.0 | https://github.com/cure53/DOMPurify |
+| esbuild-wasm | MIT | https://github.com/evanw/esbuild |
+| sax | BlueOak-1.0.0 | https://github.com/isaacs/sax-js |
+| stable-diffusion.cpp (moteur Images facultatif) | MIT | https://github.com/leejet/stable-diffusion.cpp |
+| FLUX.2 klein 4B, décodeur FLUX.2, Qwen3 4B (poids Images facultatifs) | Apache-2.0 | Révisions et empreintes dans `backend/image_catalogue.json` |
 | docx | MIT | https://github.com/dolanmiu/docx |
 | pdfmake | MIT | https://github.com/bpampuch/pdfmake |
 | PDF.js | Apache-2.0 | https://github.com/mozilla/pdf.js |

@@ -9,11 +9,14 @@ import uuid
 
 import psutil
 from .gpu_memory import GPUProcessMemory
-from .benchmark_cases import EXTENDED_CASES, category, score
+from .benchmark_cases import EXTENDED_CASES, category, numeric_result, score
+from .context_benchmark import retrieval_cases
 from .engine import MODES
+from .hardware import discover, safe_threads
 
-SUITE = "noma-objective-v2"
-EXTENDED_SUITE = "noma-objective-v3"
+SUITE = "noma-quick-v4"
+EXTENDED_SUITE = "noma-extended-v4"
+EXTENDED_CASE_TIMEOUT = 150
 CASES = (
     (
         "prose",
@@ -63,6 +66,8 @@ class Measurements:
             gpu_memory_peak_bytes=None,
             gpu_process_memory_peak_bytes=None,
             gpu_energy_j=None,
+            gpu_device_peak_percent=None,
+            gpu_energy_coverage_s=0.0,
             gpu_power_peak_w=None,
             cpu_peak_c=None,
             gpu_peak_c=None,
@@ -79,17 +84,21 @@ class Measurements:
             try:
                 state = self.monitor.state if self.monitor else {}
                 now = time.monotonic()
+                fresh = state.get("sampled_at") and 0 <= time.time() - state["sampled_at"] <= 15
                 if len(self.history) < 1600:
                     self.history.append(
                         {
                             "at": time.time(),
                             **{
                                 key: state.get(key)
+                                if fresh or key in ("memory_percent", "cpu_percent")
+                                else None
                                 for key in (
                                     "cpu_c",
                                     "gpu_c",
                                     "gpu_hotspot_c",
                                     "gpu_power_w",
+                                    "gpu_percent",
                                     "memory_percent",
                                     "cpu_percent",
                                 )
@@ -113,13 +122,13 @@ class Measurements:
                 )
                 self.values["external_cpu_peak_percent"] = max(
                     self.values["external_cpu_peak_percent"],
-                    max(0, state.get("cpu_percent", 0) - cpu),
+                    max(0, (state.get("cpu_percent") or 0) - cpu),
                 )
-                fresh = state.get("sampled_at") and time.time() - state["sampled_at"] <= 15
                 if fresh:
                     for target, source in [
                         ("gpu_memory_peak_bytes", "gpu_memory_bytes"),
                         ("gpu_power_peak_w", "gpu_power_w"),
+                        ("gpu_device_peak_percent", "gpu_percent"),
                         ("cpu_peak_c", "cpu_c"),
                         ("gpu_peak_c", "gpu_c"),
                     ]:
@@ -128,6 +137,7 @@ class Measurements:
                             self.values[target] = max(self.values[target] or 0, value)
                     power = state.get("gpu_power_w")
                     if power is not None:
+                        self.values["gpu_energy_coverage_s"] += now - self.last
                         self.values["gpu_energy_j"] = (self.values["gpu_energy_j"] or 0) + power * (
                             now - self.last
                         )
@@ -157,21 +167,38 @@ class Measurements:
 
 
 def suite_for(depth):
-    return EXTENDED_SUITE if depth == "extended" else SUITE
+    return {"extended": EXTENDED_SUITE, "window": "noma-window-v1", "quick": SUITE}[depth]
 
 
-def run(engine, model, backend, progress, cancel, depth="quick"):
+def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
     extended = depth == "extended"
     mode = "reflect" if extended else "comfort"
     output_limit = 384 if extended else 48
     uses_thinking = extended and bool(model.get("thinking"))
-    policy = {**MODES[mode], "thinking": uses_thinking, "budget": 256 if uses_thinking else 0}
-    engine.start(model, backend, progress, cancel, budget=0)
+    policy = {
+        **MODES[mode],
+        "thinking": uses_thinking,
+        "budget": 256 if uses_thinking else 0,
+        "benchmark_timeout": EXTENDED_CASE_TIMEOUT if extended else 40,
+    }
+    threads = safe_threads(discover())
+    if engine.monitor and engine.monitor.warm():
+        threads = max(1, threads // 2)
+    engine.start(model, backend, progress, cancel, threads=threads, budget=policy["budget"])
     loading = engine.load_seconds
     samples = Measurements(engine.process, engine.monitor)
     results = []
+    started = time.monotonic()
     try:
-        for key, prompt, expected in (*CASES, *(EXTENDED_CASES if extended else ())):
+        exercises = (*CASES, *(EXTENDED_CASES if extended else ()))
+        probes = (
+            retrieval_cases(engine, cancel)
+            if depth == "window"
+            else ((k, p, a, None) for k, p, a in exercises)
+        )
+        for number, (key, prompt, expected, prompt_tokens) in enumerate(probes, start=1):
+            if on_case:
+                on_case(number, 3 if depth == "window" else len(exercises), key)
             if cancel.is_set():
                 from .downloads import Cancelled
 
@@ -186,22 +213,39 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
                 max_tokens=48 if key == "prose" else output_limit,
                 policy=None if key == "prose" else policy,
             )
-            if stats["interrupted"] or not stats["tokens"]:
+            if cancel.is_set():
+                from .downloads import Cancelled
+
+                raise Cancelled("Mesure interrompue.")
+            if stats.get("finish_cause") in ("critical_memory", "governor_error"):
+                from .downloads import Cancelled
+
+                raise Cancelled(
+                    stats.get("notice") or "Mesures suspendues pour protéger la machine."
+                )
+            if stats["interrupted"]:
                 raise RuntimeError(stats.get("notice") or "L’essai n’a produit aucun texte.")
             answer = "".join(chunks)
             results.append(
                 {
                     "case": key,
-                    "category": category(key),
+                    "category": "context" if depth == "window" else category(key),
+                    **({"raw_prompt_tokens": prompt_tokens} if prompt_tokens is not None else {}),
                     "prompt": prompt,
                     "expected": expected,
                     "answer": answer,
                     "correct": score(answer, expected, correct),
+                    "numeric_result": numeric_result(answer, expected, correct),
                     "stats": stats,
                 }
             )
     finally:
         resources = samples.finish()
+    if not any(row["answer"].strip() for row in results):
+        raise RuntimeError("Aucune réponse visible sur l’ensemble des exercices.")
+    visible = [
+        row["stats"]["first_token"] for row in results if row["stats"]["first_token"] is not None
+    ]
     scored = [row for row in results if row["correct"] is not None]
     categories = {}
     for row in scored:
@@ -223,9 +267,11 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
             "threads": getattr(engine, "threads", None),
             "max_output_tokens": output_limit,
             "prose_output_tokens": 48,
+            "case_timeout_seconds": policy["benchmark_timeout"],
+            "prose_timeout_seconds": 40,
             "temperature": 0,
             "seed": 42,
-            "application_version": "0.5.0",
+            "application_version": "0.6.0",
             "thinking": uses_thinking,
             "reasoning_budget": policy["budget"],
             "personalized": False,
@@ -237,12 +283,15 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
         "tokens": sum(row["stats"]["tokens"] for row in results),
         "seconds": sum(row["stats"]["seconds"] for row in results),
         "tokens_per_second": results[0]["stats"]["tokens_per_second"],
-        "first_token": statistics.mean(row["stats"]["first_token"] or 0 for row in results),
+        "first_token": statistics.mean(visible) if visible else None,
+        "elapsed_seconds": round(loading + time.monotonic() - started, 3),
         "quality": {
             "passed": sum(row["correct"] for row in scored),
             "total": len(scored),
             "categories": categories,
-            "scope": "Petites vérifications objectives avec consigne exacte ; pas une mesure générale d’intelligence. Le contexte long est un test de rappel court, limité à la fenêtre réellement disponible.",
+            "scope": "Rappel d’un code à trois positions. Longueur du texte mesurée par le tokenizer du modèle, hors gabarit de dialogue."
+            if depth == "window"
+            else "Petites vérifications objectives avec consigne exacte ; pas une mesure générale d’intelligence. Le contexte long est un test de rappel court, limité à la fenêtre réellement disponible.",
         },
     }
 
@@ -250,7 +299,34 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
 def export(hardware, records):
     # Explicit whitelist: no machine fingerprint, user profile, file path, chat or API key.
     safe = [
-        {key: value for key, value in row.items() if key not in ("fingerprint", "hardware")}
+        {
+            key: row[key]
+            for key in (
+                "id",
+                "at",
+                "suite",
+                "depth",
+                "model_id",
+                "model_name",
+                "model_sha256",
+                "backend",
+                "mode",
+                "protocol",
+                "load_seconds",
+                "resources",
+                "cases",
+                "tokens",
+                "seconds",
+                "tokens_per_second",
+                "first_token",
+                "quality",
+                "elapsed_seconds",
+                "runtime",
+                "purpose",
+                "on_battery",
+            )
+            if key in row
+        }
         for row in records
     ]
     return {
@@ -260,7 +336,10 @@ def export(hardware, records):
         "hardware": {
             "cpu": hardware["cpu"],
             "ram_bytes": hardware["ram"],
-            "gpu": hardware.get("gpu", []),
+            "gpu": [
+                {k: g[k] for k in ("name", "vram", "shared_bytes", "dedicated_bytes") if k in g}
+                for g in hardware.get("gpu", [])
+            ],
             "os": hardware["os"],
             "arch": hardware["arch"],
         },

@@ -11,6 +11,7 @@ import time
 import uuid
 import zipfile
 
+from .studio_context import working_context
 from .studio_extensions import BUILTINS, parse_manifest
 
 MAX_FILE = 48_000
@@ -60,9 +61,17 @@ def file_path(value):
     return value
 
 
+CREDENTIAL = re.compile(
+    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/=]{16,}"
+    r"|\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}|hf_[A-Za-z0-9]{30,}|sk-(?:proj-|svcacct-)[A-Za-z0-9_-]{32,})\b"
+)
+
+
 def file_text(value):
     if not isinstance(value, str) or "\0" in value or len(value.encode("utf-8")) > MAX_FILE:
         raise ValueError("Chaque fichier doit être un texte UTF-8 de 48 ko maximum.")
+    if CREDENTIAL.search(value):
+        raise ValueError("Une source contient une clé privée ou un jeton reconnaissable. Retirez-le de la copie avant utilisation.")
     return value.replace("\r\n", "\n")
 
 
@@ -148,6 +157,20 @@ class Studio:
             db.execute(
                 "CREATE INDEX IF NOT EXISTS studio_threads_recent ON studio_threads(workspace, updated DESC)"
             )
+            columns = {row[1] for row in db.execute("PRAGMA table_info(workspaces)")}
+            if "task_checkpoint" not in columns:
+                db.execute("ALTER TABLE workspaces ADD COLUMN task_checkpoint TEXT")
+            if "access" not in columns:
+                db.execute("ALTER TABLE workspaces ADD COLUMN access TEXT NOT NULL DEFAULT 'manual'")
+            db.execute("CREATE TABLE IF NOT EXISTS studio_operations(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, command TEXT NOT NULL, outcome TEXT NOT NULL, at REAL NOT NULL)")
+            operation_columns = {row[1] for row in db.execute("PRAGMA table_info(studio_operations)")}
+            if "review" not in operation_columns:
+                db.execute("ALTER TABLE studio_operations ADD COLUMN review TEXT")
+            if "native_guest" not in operation_columns:
+                db.execute("ALTER TABLE studio_operations ADD COLUMN native_guest INTEGER NOT NULL DEFAULT 0")
+            if "output" not in operation_columns:
+                db.execute("ALTER TABLE studio_operations ADD COLUMN output TEXT NOT NULL DEFAULT ''")
+            db.execute("CREATE INDEX IF NOT EXISTS studio_operations_recent ON studio_operations(workspace,at DESC)")
 
     @contextmanager
     def db(self):
@@ -177,7 +200,7 @@ class Studio:
             if db.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] >= 24:
                 raise ValueError("La limite de 24 projets est atteinte.")
             db.execute(
-                "INSERT INTO workspaces VALUES (?, ?, 0, '{}', NULL, NULL, ?)",
+                "INSERT INTO workspaces(id,title,revision,files,previous,proposal,updated) VALUES (?, ?, 0, '{}', NULL, NULL, ?)",
                 (key, title.strip(), time.time()),
             )
         return self.state(key)
@@ -192,6 +215,7 @@ class Studio:
     def state(self, key):
         with self.db() as db:
             row = self.row(db, key)
+            operations = [dict(item) for item in db.execute("SELECT id,command,outcome,at,output,review FROM studio_operations WHERE workspace=? ORDER BY at DESC LIMIT 50", (key,))]
             threads = [
                 dict(entry)
                 for entry in db.execute(
@@ -216,7 +240,100 @@ class Studio:
             "proposal": proposal,
             "history": history,
             "threads": threads,
+            "access": row["access"],
+            "operations": operations,
+            "checkpoint": json.loads(row["task_checkpoint"] or "null"),
         }
+
+    def task_checkpoint(self, key, revision, checkpoint):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, key)
+            self.require_revision(row, revision)
+            if checkpoint is not None:
+                if row["access"] not in ("workspace", "extended") or not isinstance(checkpoint, dict):
+                    raise ValueError("Le projet doit autoriser les tâches de développement.")
+                task, context = checkpoint.get("task"), checkpoint.get("context")
+                files, attempt = checkpoint.get("files"), checkpoint.get("attempt")
+                if not all(isinstance(s, str) and 0 < len(s) <= 2500 for s in (task, context)):
+                    raise ValueError("Description de tâche invalide.")
+                if not isinstance(files, list) or len(files) > 8 or any(
+                    not isinstance(p, str) or p not in json.loads(row["files"]) for p in files):
+                    raise ValueError("Sélection de fichiers invalide.")
+                if type(attempt) is not int or not 1 <= attempt <= 3:
+                    raise ValueError("Tentative invalide.")
+                thread = checkpoint.get("thread_id")
+                if thread:
+                    self.thread_row(db, key, thread)
+                proposal = checkpoint.get("proposal_id")
+                if proposal and proposal != json.loads(row["proposal"] or "{}").get("id"):
+                    raise ValueError("La proposition a changé.")
+                checkpoint = dict(task=task, context=context, files=files, attempt=attempt,
+                                  thread_id=thread, proposal_id=proposal)
+            db.execute("UPDATE workspaces SET task_checkpoint=? WHERE id=?",
+                       (json.dumps(checkpoint) if checkpoint else None, key))
+        return {"checkpoint": checkpoint}
+
+    def permissions(self, key, revision, level):
+        if level not in ("read", "manual", "workspace", "extended"):
+            raise ValueError("Niveau d’autorisation inconnu.")
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self.require_revision(self.row(db, key), revision)
+            db.execute("UPDATE workspaces SET access=?, revision=revision+1, proposal=NULL, task_checkpoint=NULL WHERE id=?", (level, key))
+        return self.state(key)
+
+    def terminal(self, key, revision, text, proposal_id=None):
+        from .studio_tools import command
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, key)
+            self.require_revision(row, revision)
+            files = json.loads(row["files"])
+            if proposal_id:
+                proposal = json.loads(row["proposal"] or "{}")
+                if proposal.get("id") != proposal_id or text not in ("test","test-python") or row["access"] not in ("workspace", "extended"):
+                    raise ValueError("Le test de proposition exige un projet autorisé et une révision actuelle.")
+                if row["access"] == "extended" and proposal.get("review", {}).get("verdict") != "accept":
+                    raise ValueError("Le vérificateur doit approuver la proposition avant ses tests.")
+                if any(change["path"].endswith((".test.js",".test.mjs",".spec.js",".spec.mjs")) or change["path"].rsplit("/",1)[-1].startswith("test") for change in proposal["changes"]):
+                    raise ValueError("La modification des tests eux-mêmes demande une revue manuelle.")
+                files, _ = change_preview(files, proposal["changes"])
+            if text == "git log":
+                result = {"lines": [f"r{item['revision']}  {item['label']}" for item in db.execute(
+                    "SELECT revision,label FROM studio_history WHERE workspace=? ORDER BY revision DESC", (key,))]}
+            elif text == "git diff":
+                previous = json.loads(row["previous"] or "{}")
+                lines = []
+                for path in sorted(previous.keys() | files.keys()):
+                    lines.extend(difflib.unified_diff(previous.get(path,"").splitlines(), files.get(path,"").splitlines(),
+                                 "a/" + path if path in previous else "/dev/null", "b/" + path if path in files else "/dev/null", lineterm=""))
+                result = {"lines": lines}
+            else:
+                result = command(files, text, row["access"])
+            token = uuid.uuid4().hex
+            outcome = "Autorisé · résultat en attente" if "entries" in result or "python_argv" in result else "Terminé"
+            db.execute("INSERT INTO studio_operations(id,workspace,command,outcome,at,output,native_guest) VALUES(?,?,?,?,?,?,?)",
+                       (token, key, text, outcome, time.time(), "\n".join(result.get("lines", []))[-4000:], int("python_argv" in result)))
+            db.execute("DELETE FROM studio_operations WHERE workspace=? AND id NOT IN (SELECT id FROM studio_operations WHERE workspace=? ORDER BY at DESC LIMIT 100)", (key,key))
+        return {**result, "id": token}
+
+    def command_review(self, key, token, review):
+        note = review["name"] + " · " + review["verdict"] + " · " + review["reason"]
+        with self.db() as db:
+            db.execute("UPDATE studio_operations SET review=? WHERE workspace=? AND id=?", (note,key,token))
+
+    def terminal_result(self, key, token, outcome, output="", *, from_client=False):
+        if not isinstance(output, str):
+            raise ValueError("Sortie de commande invalide.")
+        if outcome not in ("Terminé", "Erreur", "Arrêté"):
+            raise ValueError("Résultat inconnu.")
+        with self.db() as db:
+            if from_client:
+                op = db.execute("SELECT native_guest FROM studio_operations WHERE workspace=? AND id=?", (key, token)).fetchone()
+                if op is None or op["native_guest"]:
+                    raise ValueError("Le résultat de cette opération est fourni par le moteur local.")
+            db.execute("UPDATE studio_operations SET outcome=?,output=? WHERE workspace=? AND id=? AND outcome=?", (outcome,output[-4000:],key,token,"Autorisé · résultat en attente"))
 
     @staticmethod
     def thread_row(db, workspace, key):
@@ -283,12 +400,14 @@ class Studio:
             raise ValueError("Le projet a changé. Rechargez-le avant de continuer.")
 
     def stage(self, key, revision, summary, changes, selected, *, kind="edit", expected=None,
-              task=None, thread=None):
+              task=None, thread=None, author=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = self.row(db, key)
             self.require_revision(row, revision)
             files = json.loads(row["files"])
+            if row["access"] == "read" and kind != "plan":
+                raise ValueError("Le projet est en lecture seule.")
             current = json.loads(row["proposal"] or "{}")
             if current.get("id") != expected:
                 raise ValueError("La proposition a changé pendant la génération.")
@@ -298,12 +417,30 @@ class Studio:
                     "Le modèle a proposé de modifier un fichier absent du contexte choisi."
                 )
             proposal = {"id": uuid.uuid4().hex, "summary": summary, "changes": preview, "kind": kind}
+            if author:
+                proposal["author"] = author
+                proposal["selected"] = list(selected)
             if task:
+                proposal["task"] = task
                 proposal["thread_id"] = self.record_turn(db, key, thread, task, proposal)
             db.execute(
                 "UPDATE workspaces SET proposal = ?, updated = ? WHERE id = ?",
                 (json.dumps(proposal), time.time(), key),
             )
+        return self.state(key)
+
+    def record_review(self, key, revision, proposal_id, review):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, key)
+            self.require_revision(row, revision)
+            proposal = json.loads(row["proposal"] or "{}")
+            if proposal.get("id") != proposal_id or proposal.get("kind") != "edit":
+                raise ValueError("La proposition à vérifier a changé.")
+            if not review["model"] or review["model"] == proposal.get("author"):
+                raise ValueError("Choisissez un vérificateur indépendant.")
+            proposal["review"] = review
+            db.execute("UPDATE workspaces SET proposal=? WHERE id=?", (json.dumps(proposal), key))
         return self.state(key)
 
     def save(self, key, revision, action, changes=None, proposal_id=None, *, paths=None, checkpoint=None):
@@ -312,6 +449,10 @@ class Studio:
             row = self.row(db, key)
             self.require_revision(row, revision)
             proposal = json.loads(row["proposal"] or "{}")
+            if row["access"] == "read" and action != "dismiss":
+                raise ValueError("Le projet est en lecture seule.")
+            if action == "apply" and row["access"] == "extended" and proposal.get("review", {}).get("verdict") != "accept":
+                raise ValueError("Une vérification indépendante favorable est requise pour appliquer ces fichiers.")
             if action in ("apply", "dismiss") and (not proposal_id or proposal.get("id") != proposal_id):
                 raise ValueError("Cette proposition n’est plus disponible.")
             if action == "dismiss":
@@ -342,6 +483,12 @@ class Studio:
                 raise ValueError("Aucune modification à annuler.")
             if json.loads(payload) == before:
                 raise ValueError("Les fichiers correspondent déjà à cette révision.")
+        elif action == "delete":
+            path = file_path(paths[0]) if isinstance(paths, list) and len(paths) == 1 else None
+            if path not in before:
+                raise ValueError("Choisissez un fichier existant.")
+            payload = json.dumps({name: content for name, content in before.items() if name != path})
+            label = "Suppression de " + path
         else:
             label = "Édition manuelle"
             if action == "apply":
@@ -375,11 +522,21 @@ class Studio:
             (key, key),
         )
         db.execute(
-            "UPDATE workspaces SET files = ?, previous = ?, proposal = ?,"
+            "UPDATE workspaces SET files = ?, previous = ?, proposal = ?, task_checkpoint=NULL,"
             " revision = revision + 1, updated = ? WHERE id = ?",
             (payload, None if action == "undo" else row["files"],
              json.dumps(remaining) if remaining else None, now, key),
         )
+
+    def git_bundle(self, key):
+        from .studio_git import bundle
+        with self.db() as db:
+            db.execute("BEGIN")
+            row = self.row(db, key)
+            revisions = [(json.loads(entry["files"]),entry["revision"],entry["created"])
+                         for entry in db.execute("SELECT files,revision,created FROM studio_history WHERE workspace=? ORDER BY revision",(key,))]
+            revisions.append((json.loads(row["files"]),row["revision"],row["updated"]))
+        return bundle(revisions)
 
     def archive(self, key):
         files = self.state(key)["files"]
@@ -401,9 +558,9 @@ def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, c
         or any(not isinstance(path, str) or path not in state["files"] for path in selected)
     ):
         raise ValueError("Choisissez jusqu’à 8 fichiers du projet.")
-    context = {path: state["files"][path] for path in selected}
-    if sum(map(len, context.values())) > 6800:
-        raise ValueError("Le contexte est trop long. Sélectionnez moins de fichiers.")
+    for path in selected:
+        file_text(state["files"][path])
+    context = working_context(state["files"], selected, task)
     request = {"task": task.strip(), "files": context}
     if recipe:
         request["recipe"] = recipe["instructions"]
@@ -428,7 +585,8 @@ def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, c
     return (
         framing + "Réponds uniquement par un objet JSON : "
         '{"summary":"Explication brève","changes":[{"path":"chemin relatif","content":"fichier complet"}]}. '
-        "Produis des fichiers complets et courts. N’utilise pas d’ellipse, pas de diff, pas de Markdown. "
+        "Pour un fichier fourni comme extrait, propose plutôt {\"path\":\"chemin\",\"ancien\":\"fragment exact unique\",\"nouveau\":\"remplacement\"}. "
+        "Pour les autres fichiers, fournis le contenu complet sans ellipse ni Markdown. "
         "Tu peux ajouter des fichiers ou modifier ceux fournis. Ne prétends pas avoir exécuté le code.\n"
         + json.dumps(request, ensure_ascii=False)
     )

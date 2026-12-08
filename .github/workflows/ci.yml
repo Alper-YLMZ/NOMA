@@ -1,5 +1,14 @@
 name: Checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the reviewed Windows preview
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -53,7 +62,7 @@ jobs:
   windows-release:
     name: Publish Windows preview
     needs: [test, dependency-audit]
-    if: github.repository == 'Alper-YLMZ/NOMA' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'Alper-YLMZ/NOMA' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release NOMA v')))
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -73,6 +82,7 @@ jobs:
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
           $tag = "v$version"
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and (git log -1 --format=%s) -cne "Release NOMA $tag") { exit 0 }
           $notes = "docs/releases/$tag.md"
           if (!(Test-Path -LiteralPath $notes -PathType Leaf)) { exit 0 }
 
@@ -113,6 +123,12 @@ jobs:
           RELEASE_NOTES: ${{ steps.release.outputs.notes }}
         run: |
           $release = "release/$env:RELEASE_TAG"
+          python scripts/package_source.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $source = "NOMA-Source-$version.zip"
+          $digest = (Get-FileHash -LiteralPath "release/$source" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content -LiteralPath "$release/SHA256SUMS.txt" -Value "$digest  $source" -Encoding ascii
           $options = @(
             '--repo', $env:GITHUB_REPOSITORY,
             '--target', $env:GITHUB_SHA,
@@ -120,5 +136,5 @@ jobs:
             '--title', "NOMA $($env:RELEASE_TAG) · Windows preview",
             '--notes-file', $env:RELEASE_NOTES
           )
-          gh release create $env:RELEASE_TAG @options "$release/NOMA-Setup.exe" "$release/NOMA-V1-Windows-x64.zip" "$release/SHA256SUMS.txt"
+          gh release create $env:RELEASE_TAG @options "$release/NOMA-Setup.exe" "$release/NOMA-V1-Windows-x64.zip" "release/$source" "$release/SHA256SUMS.txt"
           exit $LASTEXITCODE
