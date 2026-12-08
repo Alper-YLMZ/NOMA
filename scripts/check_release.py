@@ -28,6 +28,8 @@ def main():
         "Local assistant configuration in public sources: " + name
         for name in sorted(selected)
         if local_config.intersection(part.lower() for part in name.split("/"))
+        or name.lower().endswith("/.graphifyignore")
+        or name.lower() == ".graphifyignore"
     )
     secret = re.compile(
         r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|hf_[A-Za-z0-9]{30,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"

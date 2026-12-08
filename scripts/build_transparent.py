@@ -10,6 +10,8 @@ import urllib.request
 import zipfile
 import argparse
 
+from package_source import source_files
+
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = {
     "python-3.13.17.zip": dict(
@@ -54,7 +56,8 @@ def extract(content, target):
 
 
 def main(destination=None):
-    destination = Path(destination).resolve() if destination else ROOT / "release/v0.4.1"
+    version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
+    destination = Path(destination).resolve() if destination else ROOT / "release" / f"v{version}"
     app = destination / "NOMA"
     if app.exists():
         raise SystemExit(
@@ -89,7 +92,12 @@ def main(destination=None):
         "CHANGELOG.md",
     ):
         shutil.copy2(ROOT / name, app / name)
-    shutil.copytree(ROOT / "docs", app / "docs", ignore=shutil.ignore_patterns("GRAPHIFY.md", "images"))
+    for path in source_files():
+        relative = path.relative_to(ROOT)
+        if relative.parts[0] == "docs":
+            target = app / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
     # Benchmark exports describe a private machine and are never bundled.
     shutil.copytree(ROOT / "public/assets", app / "public/assets", ignore=shutil.ignore_patterns("noma-mark-*.png"))
     from license_bundle import license_files
@@ -158,6 +166,11 @@ def main(destination=None):
         )
     }
     (destination / "checksums.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")
+    (destination / "SHA256SUMS.txt").write_text(
+        "".join(f"{hashes[file.name]['sha256']}  {file.name}\n"
+                for file in (destination / "NOMA-Setup.exe", portable)),
+        encoding="ascii",
+    )
     print(json.dumps(hashes, indent=2), flush=True)
 
 
