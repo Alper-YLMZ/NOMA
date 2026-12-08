@@ -104,6 +104,7 @@ jobs:
           python scripts/build_windows.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./scripts/check_windows_release.ps1 -SetupPath "release/$env:RELEASE_TAG/NOMA-Setup.exe"
+          ./scripts/check_windows_release.ps1 -SetupPath "release/$env:RELEASE_TAG/NOMA-Setup.exe" -PurgeData
       - name: Publish verified artifacts
         if: steps.release.outputs.tag != ''
         env:

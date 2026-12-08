@@ -16,6 +16,8 @@ Créez un projet ou importez des fichiers UTF-8 ou un dossier. Le Studio conserv
 
 Cochez les fichiers que le modèle peut lire et décrivez la tâche. **Analyser** produit un plan consultable dans Revue. Vous pouvez joindre ce plan à une demande de modification. **Modifier** propose des changements et affiche un diff par fichier. Appliquez seulement les fichiers choisis. Les changements restants restent en revue jusqu’à la prochaine opération sur les fichiers. L’Historique conserve jusqu’à 12 révisions par projet, et une restauration préserve la version qu’elle remplace. L’export ZIP contient la copie de travail active.
 
+Le Studio dispose de ses propres discussions, regroupées par projet. Rouvrez une discussion pour retrouver ses demandes et résultats ou poursuivre la tâche. La requête suivante voit un résumé borné des deux derniers échanges et les fichiers cochés à cet instant. L’historique du chat principal reste distinct.
+
 Les fichiers et les propositions sont stockés dans une base locale distincte. Un chemin est une clé du projet dans la base. Il ne donne aucun accès au disque en dehors du studio. Le modèle ne reçoit que les fichiers cochés. Python et JSON ont un contrôle de syntaxe. Le Studio ne dispose pas de terminal, de réseau, d’installation de paquets ni d’exécution du code proposé. Le ZIP contient du code texte et son exécution reste une action distincte.
 
 ### Extensions Studio

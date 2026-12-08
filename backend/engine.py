@@ -422,6 +422,7 @@ class Engine:
         first = None
         tokens, prompt_tokens, segments = 0, 0, 0
         answer, reasoning = "", ""
+        retried_without_thinking, segment_reason = False, "initial"
         continuation_guard = ContinuationGuard()
         finish, timings = None, {}
         try:
@@ -456,7 +457,7 @@ class Engine:
                     "segment_start",
                     segment=segments,
                     output_capacity=cap,
-                    reason="initial" if segments == 1 else "context_rollover",
+                    reason=segment_reason,
                 )
                 usage, segment_timings, finish, observed = {}, {}, None, 0
                 with self.request("/v1/chat/completions", body, timeout=None) as response:
@@ -520,6 +521,17 @@ class Engine:
                     finish=finish,
                     timings=segment_timings,
                 )
+                if (
+                    not answer.strip() and mode["thinking"] and not retried_without_thinking
+                    and not governor.reason and not benchmark and max_tokens is None
+                    and finish in ("stop", "length")
+                ):
+                    retried_without_thinking = True
+                    segment_reason = "empty_reasoning_retry"
+                    mode["thinking"] = False
+                    payload, _, capacity = self.bounded_messages(messages, mode)
+                    send("notice", {"message": "Le modèle n’a produit que du raisonnement interne. NOMA relance une réponse directe."})
+                    continue
                 incomplete_code = finish == "stop" and open_code_fence(answer)
                 if segments > 1 and continuation_guard.repeated(answer[segment_offset:]):
                     raise RuntimeError(
@@ -547,6 +559,7 @@ class Engine:
                 if answer:
                     mode["thinking"] = False
                 payload, capacity = self._continuation(original, answer, reasoning, mode)
+                segment_reason = "context_rollover"
         except Exception as exc:
             if not governor.reason:
                 journal.record("error", error_kind=type(exc).__name__)

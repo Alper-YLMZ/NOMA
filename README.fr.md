@@ -4,9 +4,11 @@
 
 NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et choisit le niveau d’effort pour chaque question. Vous pouvez conserver les recommandations ou attribuer un modèle compatible à chaque niveau de réflexion.
 
-**[Télécharger NOMA pour Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1)** · [Compilation](docs/BUILD.md) · [Historique des versions](CHANGELOG.md) · [English](README.md)
+**[Télécharger NOMA pour Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.5.0)** · [Compilation](docs/BUILD.md) · [Historique des versions](CHANGELOG.md) · [English](README.md)
 
-**Préversion 0.4.1 · Windows 10/11 x64 · MIT.**
+**Préversion 0.5.0 · Windows 10/11 x64 · MIT.**
+
+![NOMA 0.5.0 en thème Iris, avec une réponse de mécanique et une formule mise en page](docs/images/noma-chat-0.5.0.jpg)
 
 ## En pratique
 
@@ -19,7 +21,7 @@ NOMA prépare des modèles adaptés à votre PC, mesure leur fonctionnement et c
 
 ## Installation et premier lancement
 
-Téléchargez `NOMA-Setup.exe` et `SHA256SUMS.txt` depuis la [page de la préversion Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte du setup.
+Téléchargez `NOMA-Setup.exe` et `SHA256SUMS.txt` depuis la [page de la préversion Windows](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.5.0). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte du setup.
 
 Le lanceur et le setup ne sont pas encore signés Authenticode ; une signature de distribution reste prévue. Ne désactivez pas votre antivirus pour installer NOMA. Le runtime Python officiel et les téléchargements de modèles/moteurs sont vérifiés séparément.
 
@@ -29,6 +31,8 @@ Le lanceur et le setup ne sont pas encore signés Authenticode ; une signature d
 4. Discutez en local. Dans **Réglages → Personnaliser les modèles par niveau**, essayez une alternative si le compromis vitesse/pertinence ne vous convient pas.
 
 Après une mise à jour depuis 0.1, relancez le calibrage proposé pour bénéficier des nouvelles recommandations ; le profil précédent reste utilisable en attendant.
+
+Lors d’une mise à jour, le setup propose le dossier de l’installation NOMA enregistrée la plus récente. Windows propose deux options à la désinstallation. Conserver les données permet de retrouver discussions, projets, réglages et modèles lors d’une réinstallation. La suppression de ces données demande une confirmation distincte.
 
 Une connexion est nécessaire aux téléchargements initiaux. Après préparation, la génération fonctionne sans Internet. La recherche Web envoie la question au moteur de recherche lorsqu’elle est activée ; le modèle de génération reste local. Pas de compte ni de télémétrie automatique.
 

@@ -63,7 +63,7 @@
   gap: 6px;
   min-width: 0;
   color: var(--foreground);
-  font-size: 13px;
+  font-size: var(--workspace-text, 14px);
   font-weight: 600;
 }
 .workbench-field > span {
@@ -79,7 +79,7 @@
   border-radius: 9px;
   background: var(--surface);
   color: var(--foreground);
-  font-size: 14px;
+  font-size: var(--workspace-text, 14px);
   font-weight: 400;
 }
 .workbench-field textarea {
@@ -455,6 +455,106 @@
   margin-top: 10px;
   color: var(--foreground);
 }
+.studio-shell {
+  display: grid;
+  grid-template-columns: minmax(195px, 235px) minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.studio-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 14px;
+  padding: 18px 14px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+}
+.studio-rail-brand,
+.studio-threads button,
+.studio-return,
+.studio-new-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--workspace-text, 14px);
+}
+.studio-rail-brand .brand-mark {
+  width: 25px;
+  height: 22px;
+  flex: none;
+}
+.studio-new-task {
+  justify-content: flex-start;
+  padding: 8px 10px;
+}
+.studio-threads {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.studio-threads h2 {
+  font-size: var(--workspace-text, 14px);
+  margin: 0 0 8px;
+}
+.studio-threads p {
+  color: var(--muted);
+  font-size: var(--workspace-text, 14px);
+}
+.studio-threads button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px 7px;
+  border-radius: 8px;
+}
+.studio-threads button[aria-current] {
+  color: var(--selection-fg);
+  background: var(--selection-bg);
+}
+.studio-threads button svg {
+  flex: none;
+}
+.studio-threads button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-return {
+  justify-content: flex-start;
+  margin-top: auto;
+}
+.studio .settings-header {
+  justify-content: flex-start;
+}
+.studio-discussion {
+  font-size: var(--workspace-text, 14px);
+}
+.studio-conversation h3 {
+  overflow-wrap: anywhere;
+}
+.studio-turn {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.studio-turn-task {
+  padding: 11px 15px;
+  margin: 0;
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  border-radius: 11px 11px 0 0;
+}
+.studio-turn-answer {
+  padding: 12px 15px;
+}
+.studio-turn-paths {
+  color: var(--muted);
+}
 .web-sources {
   border-left: 2px solid var(--line);
   padding: 3px 12px;
@@ -479,6 +579,33 @@
   .studio-file-layout,
   .studio-diff-layout {
     grid-template-columns: 1fr;
+  }
+  .studio-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .studio-rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand return" "threads new";
+    gap: 4px 10px;
+    padding: 9px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .studio-rail-brand {
+    grid-area: brand;
+  }
+  .studio-new-task {
+    grid-area: new;
+    align-self: start;
+  }
+  .studio-return {
+    grid-area: return;
+  }
+  .studio-threads {
+    grid-area: threads;
+    max-height: 88px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

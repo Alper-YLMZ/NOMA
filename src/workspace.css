@@ -11,7 +11,8 @@
   --radius-control: 8px;
   --radius-panel: 14px;
   --sidebar-bg: #efeee8;
-  --response-size: 15px;
+  --response-size: 16px;
+  --workspace-text: 14px;
   --control-height: 36px;
   --muted: #656b65;
 }
@@ -26,9 +27,11 @@
 }
 :root[data-text-size="small"] {
   --response-size: 14px;
+  --workspace-text: 13px;
 }
 :root[data-text-size="large"] {
-  --response-size: 18px;
+  --response-size: 19px;
+  --workspace-text: 16px;
 }
 :root[data-density="compact"] {
   --control-height: 30px;
@@ -186,7 +189,7 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 .app-shell .topbar h1 {
-  font-size: 14px;
+  font-size: var(--workspace-text);
   font-weight: 500;
 }
 .app-shell .local-label {
@@ -205,7 +208,7 @@ textarea {
 }
 .app-shell .main-body > .notice {
   margin: 8px 24px 0;
-  font-size: 12px;
+  font-size: var(--workspace-text);
   max-height: 64px;
   flex-shrink: 0;
   overflow: auto;

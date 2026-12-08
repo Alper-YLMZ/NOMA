@@ -616,35 +616,37 @@ export function App() {
   }
   return (
     <div className="app-shell">
-      {sidebar && (
+      {sidebar && panel !== "studio" && (
         <button
           className="sidebar-scrim"
           aria-label="Fermer le menu"
           onClick={() => setSidebar(false)}
         />
       )}
-      <Sidebar
-        status={status}
-        chatId={chatId}
-        busy={busy}
-        visible={sidebar}
-        newChat={newChat}
-        openChat={openChat}
-        setPanel={(page) => {
-          if (page === "documents") setDocumentSeed(null);
-          setSidebar(false);
-          setPanel(page);
-        }}
-        onEdit={(chat) => {
-          setEditingChat(chat);
-          setPanel("edit-chat");
-        }}
-        onFolder={(folder) => {
-          setEditingFolder(folder);
-          setPanel("folder");
-        }}
-        onOrganize={organize}
-      />
+      {panel !== "studio" && (
+        <Sidebar
+          status={status}
+          chatId={chatId}
+          busy={busy}
+          visible={sidebar}
+          newChat={newChat}
+          openChat={openChat}
+          setPanel={(page) => {
+            if (page === "documents") setDocumentSeed(null);
+            setSidebar(false);
+            setPanel(page);
+          }}
+          onEdit={(chat) => {
+            setEditingChat(chat);
+            setPanel("edit-chat");
+          }}
+          onFolder={(folder) => {
+            setEditingFolder(folder);
+            setPanel("folder");
+          }}
+          onOrganize={organize}
+        />
+      )}
       {panel === "settings" ? (
         <SettingsWorkspace
           status={status}

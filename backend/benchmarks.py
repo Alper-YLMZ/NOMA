@@ -225,7 +225,7 @@ def run(engine, model, backend, progress, cancel, depth="quick"):
             "prose_output_tokens": 48,
             "temperature": 0,
             "seed": 42,
-            "application_version": "0.4.1",
+            "application_version": "0.5.0",
             "thinking": uses_thinking,
             "reasoning_budget": policy["budget"],
             "personalized": False,

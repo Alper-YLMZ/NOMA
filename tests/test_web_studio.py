@@ -96,6 +96,30 @@ class WebTests(unittest.TestCase):
 
 
 class StudioTests(unittest.TestCase):
+    def test_discussions_are_project_scoped_and_survive_discard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "studio.sqlite3"
+            studio = Studio(path)
+            project = studio.create("Premier projet")
+            other = studio.create("Autre projet")
+            key = project["id"]
+            first = studio.stage(key, 0, "Examine le cas nul.", [], [], kind="plan", task="Prépare un plan.")
+            thread_id = first["proposal"]["thread_id"]
+            later = studio.stage(
+                key, 0, "Prévois un test.", [], [], kind="plan", expected=first["proposal"]["id"],
+                task="Et pour vérifier le changement ?", thread=thread_id,
+            )
+            studio.save(key, 0, "dismiss", proposal_id=later["proposal"]["id"])
+            reloaded = Studio(path)
+            discussion = reloaded.thread(key, thread_id)
+            self.assertEqual(len(discussion["turns"]), 2)
+            self.assertEqual(reloaded.state(key)["threads"][0]["id"], thread_id)
+            self.assertFalse(reloaded.state(other["id"])["threads"])
+            with self.assertRaisesRegex(ValueError, "introuvable"):
+                reloaded.thread(other["id"], thread_id)
+            prompt = make_prompt(reloaded.state(key), "Résume le plan", [], kind="plan", conversation=discussion)
+            self.assertIn("Prévois un test.", prompt)
+
     def test_partial_apply_keeps_remaining_changes_and_history_survives_reload(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "studio.sqlite3"

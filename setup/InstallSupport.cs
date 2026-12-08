@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -12,8 +13,10 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.4.1";
+    internal const string Version = "0.5.0";
     internal const string ManifestName = "install-manifest.json";
+    const uint ShellItemUpdated = 0x00002000;
+    const uint ShellUnicodePath = 0x0005;
     internal static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
     internal sealed class Manifest {
         public Manifest() { }
@@ -52,6 +55,32 @@ internal static class InstallSupport {
         return path;
     }
 
+    internal static void RemoveData(string root) {
+        string folder = Path.Combine(Root(root), "data");
+        CheckLinks(folder);
+        if (!Directory.Exists(folder)) return;
+
+        var directories = new List<string> { folder };
+        var files = new List<string>();
+        for (int i = 0; i < directories.Count; i++) {
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directories[i])) {
+                CheckLinks(entry);
+                if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0)
+                    directories.Add(entry);
+                else
+                    files.Add(entry);
+            }
+        }
+        foreach (string file in files) {
+            CheckLinks(file);
+            File.Delete(file);
+        }
+        for (int i = directories.Count - 1; i >= 0; i--) {
+            CheckLinks(directories[i]);
+            Directory.Delete(directories[i], false);
+        }
+    }
+
     internal static string Id(string root) {
         using (var sha = SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(root.ToUpperInvariant())))
@@ -60,6 +89,36 @@ internal static class InstallSupport {
 
     internal static string RegistryPath(string root) {
         return @"Software\Microsoft\Windows\CurrentVersion\Uninstall\NOMA_" + Id(root);
+    }
+
+    internal static string ExistingInstall() {
+        string preferred = null;
+        DateTime newest = DateTime.MinValue;
+        using (var uninstall = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall")) {
+            if (uninstall == null) return null;
+            foreach (string key in uninstall.GetSubKeyNames()) {
+                if (!key.StartsWith("NOMA_", StringComparison.OrdinalIgnoreCase)) continue;
+                try {
+                    using (var entry = uninstall.OpenSubKey(key)) {
+                        string root = Root((string)entry.GetValue("InstallLocation"));
+                        if (!RegistryPath(root).EndsWith("\\" + key, StringComparison.OrdinalIgnoreCase)) continue;
+                        string manifestPath = OwnedPath(root, ManifestName);
+                        var manifest = Json.Deserialize<Manifest>(File.ReadAllText(manifestPath));
+                        if (manifest == null || manifest.Product != "NOMA"
+                            || !String.Equals(root, manifest.Root, StringComparison.OrdinalIgnoreCase)
+                            || !File.Exists(OwnedPath(root, "NOMA.exe"))) continue;
+                        DateTime updated = File.GetLastWriteTimeUtc(manifestPath);
+                        if (updated > newest) {
+                            preferred = root;
+                            newest = updated;
+                        }
+                    }
+                } catch (Exception) {
+                    // A stale registration is never an update destination.
+                }
+            }
+        }
+        return preferred;
     }
 
     internal static string Quote(string value) {
@@ -127,6 +186,9 @@ internal static class InstallSupport {
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), name);
     }
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern void SHChangeNotify(uint eventId, uint flags, string item, IntPtr unused);
+
     internal static void Shortcut(string path, string executable, string root) {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         Type type = Type.GetTypeFromProgID("WScript.Shell");
@@ -137,15 +199,22 @@ internal static class InstallSupport {
         linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { root });
         linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(root, "NOMA.exe") + ",0" });
         linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+        if (!String.Equals(ShortcutTarget(path), executable, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Le raccourci NOMA ne pointe pas vers l’installation choisie.");
+        SHChangeNotify(ShellItemUpdated, ShellUnicodePath, path, IntPtr.Zero);
     }
 
-    internal static void RemoveShortcut(string path, string expectedTarget) {
-        if (!File.Exists(path)) return;
+    internal static string ShortcutTarget(string path) {
+        if (!File.Exists(path)) return null;
         Type type = Type.GetTypeFromProgID("WScript.Shell");
         object shell = Activator.CreateInstance(type);
         object link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
-        string target = (string)link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, null);
-        if (String.Equals(Path.GetFullPath(target), expectedTarget, StringComparison.OrdinalIgnoreCase))
+        return (string)link.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, link, null);
+    }
+
+    internal static void RemoveShortcut(string path, string expectedTarget) {
+        string target = ShortcutTarget(path);
+        if (!String.IsNullOrWhiteSpace(target) && String.Equals(Path.GetFullPath(target), expectedTarget, StringComparison.OrdinalIgnoreCase))
             File.Delete(path);
     }
 

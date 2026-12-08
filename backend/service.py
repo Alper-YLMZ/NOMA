@@ -14,7 +14,7 @@ from .downloads import Cancelled, download
 from .engine import Engine, MODES
 from .hardware import companion_for, discover, fallback_models, memory_ok, recommend, safe_threads
 from .storage import Storage
-from .routing import estimate_effort, task_category, USAGES
+from .routing import automatic_reflection_budget, clarification, estimate_effort, task_category, USAGES
 from .developer_api import DeveloperAPI
 from .vision import PROJECTORS, normalize_image, vision_candidate
 from .telemetry import ResourceMonitor
@@ -117,7 +117,7 @@ class Service:
             companion_for(candidate, self.hardware, self.catalogue["models"]) if candidate else None
         )
         return dict(
-            version="0.4.1",
+            version="0.5.0",
             user_profile=self.engine.user_profile,
             preferences=self.store.get("preferences", {"theme": "natural", "onboarded": False}),
             resources={
@@ -758,7 +758,12 @@ class Service:
             if kind != "edit" or previous.get("kind") != "plan" or previous.get("id") != data["plan_id"]:
                 raise ValueError("Le plan sélectionné n’est plus disponible.")
             plan = previous["summary"][:2200]
-        prompt = make_prompt(state, data.get("task"), selected, kind=kind, recipe=recipe, plan=plan)
+        thread = data.get("thread_id")
+        conversation = self.studio.thread(state["id"], thread) if thread is not None else None
+        prompt = make_prompt(
+            state, data.get("task"), selected, kind=kind, recipe=recipe, plan=plan,
+            conversation=conversation,
+        )
         parts = []
         result = self.chat(
             {"mode": "comfort", "max_tokens": 2200, "messages": [{"role": "user", "content": prompt}]},
@@ -770,10 +775,11 @@ class Service:
         if not answer:
             raise ValueError("Le modèle n’a produit aucun résultat.")
         summary, changes = (answer, []) if kind == "plan" else decode_proposal(answer)
-        return self.studio.stage(
+        result = self.studio.stage(
             state["id"], state["revision"], summary, changes, selected,
-            kind=kind, expected=previous.get("id"),
+            kind=kind, expected=previous.get("id"), task=data["task"].strip(), thread=thread,
         )
+        return {**result, "thread": self.studio.thread(state["id"], result["proposal"]["thread_id"])}
 
     def chat(self, data, emit):
         if data.get("mode") not in (*MODES, "auto"):
@@ -857,38 +863,45 @@ class Service:
             ):
                 from .calculator import calculate_request
 
-                calculation = calculate_request(messages[-1]["content"])
-                if calculation:
+                question = clarification(messages)
+                calculation = None if question else calculate_request(messages[-1]["content"])
+                if question or calculation:
+                    label = "Précision" if question else "Calcul exact"
+                    reason = (
+                        "NOMA demande l’énoncé avant de lancer un modèle."
+                        if question else "Expression arithmétique vérifiée par un outil rationnel local, sans charger de modèle."
+                    )
                     emit(
                         "plan",
                         dict(
                             mode="instant",
-                            label="Calcul exact",
+                            label=label,
                             automatic="automatique",
-                            reason="Expression arithmétique vérifiée par un outil rationnel local, sans charger de modèle.",
+                            reason=reason,
                         ),
                     )
                     emit(
                         "model",
                         dict(
-                            name="Calculateur local",
+                            name="Question de suivi" if question else "Calculateur local",
                             family="Outil déterministe",
-                            reason="Arithmétique rationnelle",
+                            reason=reason,
                         ),
                     )
-                    journal.record("tool", name="rational_calculator", result=calculation)
-                    emit("token", {"text": calculation["markdown"]})
+                    if calculation:
+                        journal.record("tool", name="rational_calculator", result=calculation)
+                    emit("token", {"text": question or calculation["markdown"]})
                     stats = dict(
                         seconds=round(time.time() - record["created"], 3),
                         tokens=0,
                         tokens_per_second=0,
-                        backend="calculator",
+                        backend="clarification" if question else "calculator",
                         finish="stop",
                         interrupted=False,
-                        finish_cause="deterministic_tool",
+                        finish_cause="clarification" if question else "deterministic_tool",
                         token_count_source="no_model_used",
                         token_count_final=True,
-                        notice="Calcul exact effectué localement ; aucun token de modèle généré.",
+                        notice=reason if question else "Calcul exact effectué localement ; aucun token de modèle généré.",
                     )
                     emit("done", stats)
                     return stats
@@ -996,6 +1009,10 @@ class Service:
             )
             hw = discover()
             policy = limits(MODES[mode], self.monitor.state, hw)
+            if data["requested_mode"] == "auto" and mode == "reflect" and model.get("thinking"):
+                speed = self.profile.get("tokens_per_second") if model["id"] == self.profile["model"]["id"] else None
+                policy["budget"] = automatic_reflection_budget(speed)
+                automatic_reason += " Le temps de réflexion est ajusté au débit mesuré."
             emit(
                 "plan",
                 {
@@ -1008,13 +1025,6 @@ class Service:
                     else "manuel",
                 },
             )
-            if policy != MODES[mode]:
-                emit(
-                    "notice",
-                    {
-                        "message": "Batterie ou chaleur : budget de raisonnement et durée limités pour cette réponse."
-                    },
-                )
             stage = "model_loading"
             backend = self.backend_for(model)
             try:

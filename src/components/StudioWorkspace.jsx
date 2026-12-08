@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChatsCircle,
   Code,
   DownloadSimple,
   FileCode,
@@ -17,7 +18,9 @@ import {
   StudioReview,
   StudioHistory,
   StudioExtensions,
+  StudioConversation,
 } from "./StudioPanels.jsx";
+import { BrandMark } from "./BrandMark.jsx";
 
 const request = (action, data) => api("studio", { action, ...data });
 const SOURCE =
@@ -26,6 +29,7 @@ const EXCLUDED =
   /(^|\/)(\.[^/]+|node_modules|vendor|__pycache__|dist|build|target|credentials|secrets|auth|tokens?)([./]|$)/i;
 const TABS = [
   ["files", "Atelier", Code],
+  ["thread", "Discussion", ChatsCircle],
   ["review", "Revue", GitDiff],
   ["history", "Historique", ClockCounterClockwise],
   ["extensions", "Extensions", Plugs],
@@ -40,6 +44,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
   const [original, setOriginal] = useState(null);
   const [selected, setSelected] = useState([]);
   const [task, setTask] = useState("");
+  const [thread, setThread] = useState(null);
   const [tab, setTab] = useState("files");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("edit");
@@ -113,6 +118,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
     await perform("open", async () => {
       const state = id ? await request("open", { id }) : null;
       setProject(state);
+      setThread(null);
       setTask("");
       setBasis("");
       setSelected([]);
@@ -127,6 +133,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       const state = await request("create", { title });
       setProjects((rows) => [{ id: state.id, title: state.title }, ...rows]);
       setProject(state);
+      setThread(null);
       chooseFile("", state);
       setSelected([]);
       setTask("");
@@ -195,14 +202,43 @@ export function StudioWorkspace({ canGenerate, onClose }) {
         files: selected,
         kind,
         extension: recipe || undefined,
+        thread_id: thread?.id,
         plan_id: basis && basis === proposal?.id ? basis : undefined,
       });
       setProject(state);
+      setThread(state.thread);
+      setTask("");
       setBasis("");
       setTab("review");
       setNotice(
         kind === "plan" ? "Analyse prête." : "Proposition prête à relire.",
       );
+    });
+  }
+
+  function newThread() {
+    setThread(null);
+    setBasis("");
+    setRecipe("");
+    setKind("edit");
+    setTask("");
+    setNotice("");
+    setError("");
+    setTab("thread");
+  }
+
+  function openThread(id) {
+    return perform("thread", async () => {
+      const current = await request("thread", {
+        id: project.id,
+        thread_id: id,
+      });
+      setThread(current);
+      setTask("");
+      setBasis("");
+      setRecipe("");
+      setKind("edit");
+      setTab("thread");
     });
   }
   async function updateProject(action, options = {}) {
@@ -235,7 +271,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
   function chooseRecipe(extension) {
     setRecipe(extension.id);
     setKind(extension.mode);
-    setTab("files");
+    setTab("thread");
   }
 
   function updateExtensions(action, data) {
@@ -269,423 +305,514 @@ export function StudioWorkspace({ canGenerate, onClose }) {
   }
 
   return (
-    <main className="workbench studio" aria-label="Studio de développement">
-      <header className="settings-header">
-        <button className="text-button" onClick={onClose}>
-          <ArrowLeft size={18} /> Revenir au chat
+    <div className="studio-shell">
+      <aside className="studio-rail" aria-label="Discussions du Studio">
+        <div className="studio-rail-brand">
+          <BrandMark />
+          <strong>NOMA Studio</strong>
+        </div>
+        <button
+          className="secondary studio-new-task"
+          type="button"
+          disabled={!project || edited || busy}
+          onClick={newThread}
+        >
+          <Plus size={18} /> Nouvelle discussion
         </button>
-        <h1>Studio de développement</h1>
-      </header>
-      <div className="workbench-content">
-        <div className="workbench-heading studio-heading">
-          <div>
-            <h2>{project?.title || "Votre espace de développement"}</h2>
+        <nav
+          className="studio-threads"
+          aria-label="Discussions récentes du Studio"
+        >
+          <h2>Discussions du Studio</h2>
+          {project?.threads.length ? (
+            project.threads.map((item) => (
+              <button
+                type="button"
+                className="text-button"
+                key={item.id}
+                title={item.title}
+                disabled={busy || edited}
+                aria-current={thread?.id === item.id ? "page" : undefined}
+                onClick={() => openThread(item.id)}
+              >
+                <ChatsCircle size={17} /> <span>{item.title}</span>
+              </button>
+            ))
+          ) : (
             <p>
               {project
-                ? "Copie de travail locale"
-                : "Ouvrez un projet ou créez une copie de travail."}
+                ? "Aucune discussion dans ce projet."
+                : "Ouvrez un projet pour commencer."}
             </p>
-          </div>
-          {project && (
-            <button
-              className="secondary"
-              disabled={busy || edited || files.length === 0}
-              onClick={exportZip}
-            >
-              <DownloadSimple size={17} /> Exporter le projet ZIP
-            </button>
           )}
-        </div>
-        <div className="studio-projectbar">
-          <label className="workbench-field">
-            Projet
-            <select
-              value={project?.id || ""}
-              disabled={loading || busy || edited}
-              onChange={(e) => open(e.target.value)}
-            >
-              <option value="">Choisir un projet</option>
-              {projects.map(({ id, title }) => (
-                <option value={id} key={id}>
-                  {title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <form onSubmit={create} className="studio-project-form">
-            <label className="workbench-field">
-              Nouveau projet
-              <input
-                value={title}
-                maxLength={80}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="secondary"
-              disabled={loading || busy || edited || !title.trim()}
-            >
-              <Plus size={16} /> Créer
-            </button>
-          </form>
-        </div>
-        <nav className="studio-tabs" aria-label="Vues du Studio">
-          {TABS.map(([id, label, Icon]) => (
-            <button
-              type="button"
-              className="text-button"
-              key={id}
-              aria-current={tab === id ? "page" : undefined}
-              disabled={(!project && id !== "extensions") || busy}
-              onClick={() => setTab(id)}
-            >
-              <Icon size={17} /> {label}
-              {id === "review" && proposal && (
-                <span className="studio-tab-count">
-                  {proposal.changes.length || "1"}
-                </span>
-              )}
-            </button>
-          ))}
         </nav>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="studio-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {tab === "extensions" && (
-          <StudioExtensions
-            extensions={extensions}
-            busy={loading || busy}
-            canChoose={!!project}
-            onChoose={chooseRecipe}
-            onUpdate={updateExtensions}
-          />
-        )}
-        {project && tab === "review" && (
-          <StudioReview
-            key={proposal?.id || "empty"}
-            proposal={proposal}
-            unavailable={busy || edited}
-            onApply={(paths) => updateProject("apply", { paths })}
-            onDismiss={() => updateProject("dismiss")}
-            onEditPlan={(id) => {
-              setKind("edit");
-              setBasis(id);
-              setRecipe("");
-              setTab("files");
-            }}
-          />
-        )}
-        {project && tab === "history" && (
-          <StudioHistory
-            project={project}
-            unavailable={busy || edited}
-            onRestore={(checkpoint) => updateProject("restore", { checkpoint })}
-            onUndo={() => updateProject("undo")}
-          />
-        )}
-        {project && tab === "files" && (
-          <section className="studio-panel" aria-label="Atelier">
-            <div className="studio-file-layout">
-              <div className="studio-files">
-                <h3>Fichiers</h3>
-                {files.length > 0 && (
-                  <label className="studio-search">
-                    <MagnifyingGlass size={16} aria-hidden="true" />
-                    <input
-                      type="search"
-                      aria-label="Filtrer les fichiers"
-                      placeholder="Filtrer les fichiers"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </label>
-                )}
-                <div className="studio-filelist">
-                  {visibleFiles.length ? (
-                    visibleFiles.map((name) => (
-                      <div className="studio-file" key={name}>
-                        <button
-                          type="button"
-                          className="text-button"
-                          title={name}
-                          disabled={busy || edited}
-                          aria-current={original === name ? "true" : undefined}
-                          onClick={() => chooseFile(name)}
-                        >
-                          <FileCode size={16} />
-                          <span>{name}</span>
-                        </button>
-                        <input
-                          type="checkbox"
-                          aria-label={`Inclure ${name} dans le contexte`}
-                          disabled={
-                            busy ||
-                            (!selected.includes(name) && selected.length >= 8)
-                          }
-                          checked={selected.includes(name)}
-                          onChange={(e) =>
-                            setSelected((before) =>
-                              e.target.checked
-                                ? [...before, name]
-                                : before.filter((item) => item !== name),
-                            )
-                          }
-                        />
-                      </div>
-                    ))
-                  ) : (
-                    <p>
-                      {files.length
-                        ? "Aucun fichier correspondant."
-                        : "Aucun fichier ajouté."}
-                    </p>
-                  )}
-                </div>
-                <div className="workbench-actions">
-                  <button
-                    className="secondary"
-                    disabled={busy || edited}
-                    onClick={() => chooseFile("")}
-                  >
-                    Nouveau fichier
-                  </button>
-                  <button
-                    className="secondary"
-                    disabled={busy || edited}
-                    onClick={() => importInput.current.click()}
-                  >
-                    Importer
-                  </button>
-                  <button
-                    className="secondary"
-                    disabled={busy || edited}
-                    onClick={() => folderInput.current.click()}
-                  >
-                    <FolderOpen size={16} /> Importer un dossier
-                  </button>
-                  <input
-                    ref={importInput}
-                    type="file"
-                    multiple
-                    hidden
-                    onChange={importFiles}
-                  />
-                  <input
-                    ref={folderInput}
-                    type="file"
-                    webkitdirectory=""
-                    hidden
-                    onChange={(e) => importFiles(e, true)}
-                  />
-                </div>
-              </div>
-              <form
-                className="studio-editor"
-                ref={editorForm}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-                    e.preventDefault();
-                    if (edited && !busy && path.trim())
-                      editorForm.current.requestSubmit();
-                  }
-                }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (
-                    !original &&
-                    files.some(
-                      (name) =>
-                        name.toLowerCase() === path.trim().toLowerCase(),
-                    )
-                  ) {
-                    setError(
-                      "Ce fichier existe déjà. Sélectionnez-le dans la liste.",
-                    );
-                    return;
-                  }
-                  perform("edit", () =>
-                    write([{ path: path.trim(), content }], path.trim()),
-                  );
-                }}
-              >
-                <label className="workbench-field">
-                  Chemin relatif
-                  <input
-                    value={path}
-                    maxLength={180}
-                    placeholder="src/exemple.py"
-                    readOnly={!!original}
-                    disabled={busy}
-                    onChange={(e) => setPath(e.target.value)}
-                  />
-                </label>
-                <label className="workbench-field">
-                  Contenu
-                  <textarea
-                    className="code-editor"
-                    rows={10}
-                    value={content}
-                    maxLength={48000}
-                    disabled={busy}
-                    spellCheck={false}
-                    onChange={(e) => setContent(e.target.value)}
-                  />
-                </label>
-                <div className="workbench-actions">
-                  <button
-                    className="secondary"
-                    disabled={busy || !edited}
-                    type="button"
-                    onClick={() => chooseFile(original)}
-                  >
-                    Annuler l’édition
-                  </button>
-                  <button
-                    className="secondary"
-                    disabled={busy || !edited || !path.trim()}
-                  >
-                    Enregistrer le fichier
-                  </button>
-                </div>
-              </form>
+        <button
+          type="button"
+          className="text-button studio-return"
+          onClick={onClose}
+          disabled={busy || edited}
+        >
+          <ArrowLeft size={17} /> Retour au chat NOMA
+        </button>
+      </aside>
+      <main className="workbench studio" aria-label="Studio de développement">
+        <header className="settings-header">
+          <h1>Studio de développement</h1>
+        </header>
+        <div className="workbench-content">
+          <div className="workbench-heading studio-heading">
+            <div>
+              <h2>{project?.title || "Votre espace de développement"}</h2>
+              <p>
+                {project
+                  ? "Copie de travail locale"
+                  : "Ouvrez un projet ou créez une copie de travail."}
+              </p>
             </div>
-            <form className="studio-task" onSubmit={propose}>
-              <div
-                className="studio-task-modes"
-                role="group"
-                aria-label="Type de tâche"
+            {project && (
+              <button
+                className="secondary"
+                disabled={busy || edited || files.length === 0}
+                onClick={exportZip}
               >
-                <button
-                  className="secondary"
-                  type="button"
-                  aria-pressed={kind === "plan"}
-                  onClick={() => {
-                    setKind("plan");
-                    setBasis("");
-                    setRecipe("");
-                  }}
-                  disabled={busy}
-                >
-                  Analyser
-                </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  aria-pressed={kind === "edit"}
-                  onClick={() => {
-                    setKind("edit");
-                    setRecipe("");
-                  }}
-                  disabled={busy}
-                >
-                  Modifier
-                </button>
-              </div>
-              {recipe && (
-                <p className="studio-recipe">
-                  {extensions.find((item) => item.id === recipe)?.name}
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setRecipe("")}
-                    disabled={busy}
-                  >
-                    Retirer
-                  </button>
-                </p>
-              )}
-              {basis && basis === proposal?.id && (
-                <p className="studio-recipe">
-                  Plan d’intervention joint
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setBasis("")}
-                    disabled={busy}
-                  >
-                    Retirer
-                  </button>
-                </p>
-              )}
+                <DownloadSimple size={17} /> Exporter le projet ZIP
+              </button>
+            )}
+          </div>
+          <div className="studio-projectbar">
+            <label className="workbench-field">
+              Projet
+              <select
+                value={project?.id || ""}
+                disabled={loading || busy || edited}
+                onChange={(e) => open(e.target.value)}
+              >
+                <option value="">Choisir un projet</option>
+                {projects.map(({ id, title }) => (
+                  <option value={id} key={id}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <form onSubmit={create} className="studio-project-form">
               <label className="workbench-field">
-                <span>
-                  <Code size={17} />{" "}
-                  {kind === "plan"
-                    ? "Que faut-il analyser ?"
-                    : "Que faut-il modifier ?"}
-                </span>
-                <textarea
-                  rows={3}
-                  value={task}
-                  maxLength={2500}
-                  disabled={busy}
-                  placeholder={
-                    kind === "plan"
-                      ? "Exemple : où ajouter une validation des entrées ?"
-                      : "Exemple : refuse les valeurs négatives dans le fichier sélectionné."
-                  }
-                  onChange={(e) => setTask(e.target.value)}
+                Nouveau projet
+                <input
+                  value={title}
+                  maxLength={80}
+                  onChange={(e) => setTitle(e.target.value)}
                 />
               </label>
-              <p>
-                Contexte : {selected.length}/8 fichiers ·{" "}
-                {contextSize.toLocaleString("fr-FR")}/6 800 caractères.
-                {contextSize > 6800 && " Réduisez la sélection."}
-              </p>
-              <div className="workbench-actions">
-                {pending === "propose" && (
+              <button
+                type="submit"
+                className="secondary"
+                disabled={loading || busy || edited || !title.trim()}
+              >
+                <Plus size={16} /> Créer
+              </button>
+            </form>
+          </div>
+          <nav className="studio-tabs" aria-label="Vues du Studio">
+            {TABS.map(([id, label, Icon]) => (
+              <button
+                type="button"
+                className="text-button"
+                key={id}
+                aria-current={tab === id ? "page" : undefined}
+                disabled={(!project && id !== "extensions") || busy}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={17} /> {label}
+                {id === "review" && proposal && (
+                  <span className="studio-tab-count">
+                    {proposal.changes.length || "1"}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="studio-notice" role="status">
+              {notice}
+            </p>
+          )}
+          {tab === "extensions" && (
+            <StudioExtensions
+              extensions={extensions}
+              busy={loading || busy}
+              canChoose={!!project}
+              onChoose={chooseRecipe}
+              onUpdate={updateExtensions}
+            />
+          )}
+          {project && tab === "review" && (
+            <StudioReview
+              key={proposal?.id || "empty"}
+              proposal={proposal}
+              unavailable={busy || edited}
+              onApply={(paths) => updateProject("apply", { paths })}
+              onDismiss={() => updateProject("dismiss")}
+              onEditPlan={async (id) => {
+                const origin = proposal?.thread_id;
+                if (origin && thread?.id !== origin) {
+                  try {
+                    const source = await request("thread", {
+                      id: project.id,
+                      thread_id: origin,
+                    });
+                    setThread(source);
+                    setTask(source.turns.at(-1)?.task || "");
+                  } catch (e) {
+                    setError(e.message);
+                    return;
+                  }
+                } else {
+                  setTask(thread?.turns.at(-1)?.task || task);
+                }
+                setKind("edit");
+                setBasis(id);
+                setRecipe("");
+                setTab("thread");
+              }}
+            />
+          )}
+          {project && tab === "history" && (
+            <StudioHistory
+              project={project}
+              unavailable={busy || edited}
+              onRestore={(checkpoint) =>
+                updateProject("restore", { checkpoint })
+              }
+              onUndo={() => updateProject("undo")}
+            />
+          )}
+          {project && tab === "files" && (
+            <section className="studio-panel" aria-label="Atelier">
+              <div className="studio-file-layout">
+                <div className="studio-files">
+                  <h3>Fichiers</h3>
+                  {files.length > 0 && (
+                    <label className="studio-search">
+                      <MagnifyingGlass size={16} aria-hidden="true" />
+                      <input
+                        type="search"
+                        aria-label="Filtrer les fichiers"
+                        placeholder="Filtrer les fichiers"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <div className="studio-filelist">
+                    {visibleFiles.length ? (
+                      visibleFiles.map((name) => (
+                        <div className="studio-file" key={name}>
+                          <button
+                            type="button"
+                            className="text-button"
+                            title={name}
+                            disabled={busy || edited}
+                            aria-current={
+                              original === name ? "true" : undefined
+                            }
+                            onClick={() => chooseFile(name)}
+                          >
+                            <FileCode size={16} />
+                            <span>{name}</span>
+                          </button>
+                          <input
+                            type="checkbox"
+                            aria-label={`Inclure ${name} dans le contexte`}
+                            disabled={
+                              busy ||
+                              (!selected.includes(name) && selected.length >= 8)
+                            }
+                            checked={selected.includes(name)}
+                            onChange={(e) =>
+                              setSelected((before) =>
+                                e.target.checked
+                                  ? [...before, name]
+                                  : before.filter((item) => item !== name),
+                              )
+                            }
+                          />
+                        </div>
+                      ))
+                    ) : (
+                      <p>
+                        {files.length
+                          ? "Aucun fichier correspondant."
+                          : "Aucun fichier ajouté."}
+                      </p>
+                    )}
+                  </div>
+                  <div className="workbench-actions">
+                    <button
+                      className="secondary"
+                      disabled={busy || edited}
+                      onClick={() => chooseFile("")}
+                    >
+                      Nouveau fichier
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy || edited}
+                      onClick={() => importInput.current.click()}
+                    >
+                      Importer
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy || edited}
+                      onClick={() => folderInput.current.click()}
+                    >
+                      <FolderOpen size={16} /> Importer un dossier
+                    </button>
+                    <input
+                      ref={importInput}
+                      type="file"
+                      multiple
+                      hidden
+                      onChange={importFiles}
+                    />
+                    <input
+                      ref={folderInput}
+                      type="file"
+                      webkitdirectory=""
+                      hidden
+                      onChange={(e) => importFiles(e, true)}
+                    />
+                  </div>
+                </div>
+                <form
+                  className="studio-editor"
+                  ref={editorForm}
+                  onKeyDown={(e) => {
+                    if (
+                      (e.ctrlKey || e.metaKey) &&
+                      e.key.toLowerCase() === "s"
+                    ) {
+                      e.preventDefault();
+                      if (edited && !busy && path.trim())
+                        editorForm.current.requestSubmit();
+                    }
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (
+                      !original &&
+                      files.some(
+                        (name) =>
+                          name.toLowerCase() === path.trim().toLowerCase(),
+                      )
+                    ) {
+                      setError(
+                        "Ce fichier existe déjà. Sélectionnez-le dans la liste.",
+                      );
+                      return;
+                    }
+                    perform("edit", () =>
+                      write([{ path: path.trim(), content }], path.trim()),
+                    );
+                  }}
+                >
+                  <label className="workbench-field">
+                    Chemin relatif
+                    <input
+                      value={path}
+                      maxLength={180}
+                      placeholder="src/exemple.py"
+                      readOnly={!!original}
+                      disabled={busy}
+                      onChange={(e) => setPath(e.target.value)}
+                    />
+                  </label>
+                  <label className="workbench-field">
+                    Contenu
+                    <textarea
+                      className="code-editor"
+                      rows={10}
+                      value={content}
+                      maxLength={48000}
+                      disabled={busy}
+                      spellCheck={false}
+                      onChange={(e) => setContent(e.target.value)}
+                    />
+                  </label>
+                  <div className="workbench-actions">
+                    <button
+                      className="secondary"
+                      disabled={busy || !edited}
+                      type="button"
+                      onClick={() => chooseFile(original)}
+                    >
+                      Annuler l’édition
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy || !edited || !path.trim()}
+                    >
+                      Enregistrer le fichier
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </section>
+          )}
+          {project && tab === "thread" && (
+            <section
+              className="studio-panel studio-discussion"
+              aria-label="Discussion Studio"
+            >
+              <StudioConversation
+                thread={thread}
+                proposal={proposal}
+                onReview={() => setTab("review")}
+              />
+              <form className="studio-task" onSubmit={propose}>
+                <div
+                  className="studio-task-modes"
+                  role="group"
+                  aria-label="Type de tâche"
+                >
+                  <button
+                    className="secondary"
+                    type="button"
+                    aria-pressed={kind === "plan"}
+                    onClick={() => {
+                      setKind("plan");
+                      setBasis("");
+                      setRecipe("");
+                    }}
+                    disabled={busy}
+                  >
+                    Analyser
+                  </button>
+                  <button
+                    className="secondary"
+                    type="button"
+                    aria-pressed={kind === "edit"}
+                    onClick={() => {
+                      setKind("edit");
+                      setRecipe("");
+                    }}
+                    disabled={busy}
+                  >
+                    Modifier
+                  </button>
+                </div>
+                {recipe && (
+                  <p className="studio-recipe">
+                    {extensions.find((item) => item.id === recipe)?.name}
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => setRecipe("")}
+                      disabled={busy}
+                    >
+                      Retirer
+                    </button>
+                  </p>
+                )}
+                {basis && basis === proposal?.id && (
+                  <p className="studio-recipe">
+                    Plan d’intervention joint
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => setBasis("")}
+                      disabled={busy}
+                    >
+                      Retirer
+                    </button>
+                  </p>
+                )}
+                <label className="workbench-field">
+                  <span>
+                    <Code size={17} />{" "}
+                    {kind === "plan"
+                      ? "Que faut-il analyser ?"
+                      : "Que faut-il modifier ?"}
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={task}
+                    maxLength={2500}
+                    disabled={busy}
+                    placeholder={
+                      kind === "plan"
+                        ? "Exemple : où ajouter une validation des entrées ?"
+                        : "Exemple : refuse les valeurs négatives dans le fichier sélectionné."
+                    }
+                    onChange={(e) => setTask(e.target.value)}
+                  />
+                </label>
+                <p>
+                  {selected.length}/8 fichiers ·{" "}
+                  {contextSize.toLocaleString("fr-FR")}/6 800 caractères.
+                  {contextSize > 6800 && " Réduisez la sélection."}
+                </p>
+                <div className="workbench-actions">
                   <button
                     type="button"
                     className="secondary"
-                    onClick={() =>
-                      api("cancel", {}).catch((e) => setError(e.message))
+                    disabled={busy}
+                    onClick={() => setTab("files")}
+                  >
+                    Choisir les fichiers
+                  </button>
+                  {pending === "propose" && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        api("cancel", {}).catch((e) => setError(e.message))
+                      }
+                    >
+                      Arrêter
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={
+                      !canGenerate ||
+                      busy ||
+                      edited ||
+                      !task.trim() ||
+                      contextSize > 6800
                     }
                   >
-                    Arrêter
+                    <Sparkle size={17} />{" "}
+                    {kind === "plan"
+                      ? "Lancer l’analyse"
+                      : "Proposer des modifications"}
                   </button>
+                </div>
+                {pending === "propose" && (
+                  <p role="status" className="studio-progress">
+                    <span aria-hidden="true" />{" "}
+                    {kind === "plan"
+                      ? "Le modèle analyse la tâche…"
+                      : "Le modèle prépare une proposition…"}
+                  </p>
                 )}
-                <button
-                  className="primary"
-                  disabled={
-                    !canGenerate ||
-                    busy ||
-                    edited ||
-                    !task.trim() ||
-                    contextSize > 6800
-                  }
-                >
-                  <Sparkle size={17} />{" "}
-                  {kind === "plan"
-                    ? "Lancer l’analyse"
-                    : "Proposer des modifications"}
-                </button>
-              </div>
-              {pending === "propose" && (
-                <p role="status" className="studio-progress">
-                  <span aria-hidden="true" />{" "}
-                  {kind === "plan"
-                    ? "Le modèle analyse la tâche…"
-                    : "Le modèle prépare une proposition…"}
-                </p>
-              )}
-              {!canGenerate && (
-                <p>
-                  Terminez le calibrage et attendez la fin de la réponse en
-                  cours pour utiliser le modèle.
-                </p>
-              )}
-            </form>
-          </section>
-        )}
-      </div>
-    </main>
+                {!canGenerate && (
+                  <p>
+                    Terminez le calibrage et attendez la fin de la réponse en
+                    cours pour utiliser le modèle.
+                  </p>
+                )}
+              </form>
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

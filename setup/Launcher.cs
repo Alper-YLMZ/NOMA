@@ -5,8 +5,8 @@ using System.Text;
 using System.Windows.Forms;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.4.1.0")]
-[assembly: AssemblyFileVersion("0.4.1.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 
 // Small, readable launcher for the unmodified official Python runtime.
 // Arguments go directly to CreateProcess, never through cmd or PowerShell.
