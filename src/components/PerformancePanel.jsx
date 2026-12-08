@@ -46,6 +46,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
   const [backend, setBackend] = useState(status.profile?.backend || "cpu");
   const [useCache, setUseCache] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [shown, setShown] = useState(12);
   const [resultsDepth, setResultsDepth] = useState("all");
   const options = status.alternatives || [];
   const records = status.benchmarks || [];
@@ -76,6 +77,22 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
       {section !== "benchmarks" && (
         <>
           <h3>Ressources et températures</h3>
+          <label className="workbench-field">
+            Utilisation de l’ordinateur
+            <select
+              value={status.resource_mode || "balanced"}
+              disabled={disabled}
+              onChange={(event) =>
+                act(() => api("resource-mode", { mode: event.target.value }))
+              }
+            >
+              <option value="assistant">
+                Assistant · réserver des ressources
+              </option>
+              <option value="balanced">Équilibré · usage quotidien</option>
+              <option value="power">Puissance maximale · sur secteur</option>
+            </select>
+          </label>
           <ResourceReadings status={status} />
           <p>
             Les capteurs accessibles sont relus régulièrement. Une température
@@ -198,7 +215,10 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 >
                   <option value="quick">Rapide · 4 demandes</option>
                   <option value="extended">
-                    Approfondi · 17 demandes par modèle
+                    Approfondi · 26 demandes par modèle
+                  </option>
+                  <option value="window">
+                    Contexte · 3 longueurs de texte
                   </option>
                 </select>
               </label>
@@ -265,12 +285,14 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 value={resultsDepth}
                 onChange={(e) => {
                   setResultsDepth(e.target.value);
+                  setShown(12);
                   setSelected(null);
                 }}
               >
                 <option value="all">Tous les essais</option>
                 <option value="quick">Essais rapides</option>
                 <option value="extended">Essais approfondis</option>
+                <option value="window">Fenêtre de contexte</option>
               </select>
             </label>
           )}
@@ -289,7 +311,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 </tr>
               </thead>
               <tbody>
-                {visibleRecords.slice(0, 12).map((row) => (
+                {visibleRecords.slice(0, shown).map((row) => (
                   <tr key={row.id}>
                     <td>
                       <button
@@ -300,8 +322,14 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                       </button>
                       <small>
                         {row.backend.toUpperCase()} ·{" "}
-                        {row.depth === "extended" ? "Approfondi" : "Rapide"} ·{" "}
-                        {new Date(row.at * 1000).toLocaleString("fr-FR")}
+                        {
+                          {
+                            extended: "Approfondi",
+                            window: "Contexte",
+                            quick: "Rapide",
+                          }[row.depth || "quick"]
+                        }{" "}
+                        · {new Date(row.at * 1000).toLocaleString("fr-FR")}
                       </small>
                     </td>
                     <td>{number(row.tokens_per_second)} t/s</td>
@@ -323,6 +351,11 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
               </tbody>
             </table>
           </div>
+          {visibleRecords.length > shown && (
+            <button className="secondary" onClick={() => setShown(shown + 12)}>
+              Afficher les essais suivants ({visibleRecords.length - shown})
+            </button>
+          )}
           {selected && <BenchmarkResult id={selected} />}
           {!visibleRecords.length && (
             <p>Aucun résultat pour ce type d’essai.</p>

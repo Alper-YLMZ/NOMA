@@ -23,6 +23,7 @@ ALLOWED_ENDPOINTS = {
     "docs.python.org",
     "nodejs.org",
     "news.google.com",
+    "api.crossref.org",
 }
 STOP_WORDS = set(
     "avec cette cela dans depuis des donne est et explique faire les une pour quoi quel quels "
@@ -275,6 +276,30 @@ def node_releases(query):
     ]
 
 
+DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:a-z0-9]+", re.I)
+
+
+def crossref(query):
+    match = DOI.search(query)
+    if not match:
+        return []
+    doi = match[0].rstrip(".,;")
+    response = json.loads(read("https://api.crossref.org/works/" + quote(doi, safe=""), "application/json"))
+    item = response.get("message", {})
+    if not isinstance(item, dict) or str(item.get("DOI", "")).casefold() != doi.casefold():
+        return []
+    titles = item.get("title") or []
+    if not titles:
+        return []
+    authors = [str(author.get("family", "")) for author in (item.get("author") or [])[:5]]
+    parts = (item.get("published") or {}).get("date-parts", [[]])[0]
+    published = "-".join(str(value).zfill(2) for value in parts[:3])
+    snippet = " · ".join(filter(None, [", ".join(filter(None, authors)), published,
+                                        str(item.get("publisher") or ""), "DOI " + doi]))
+    return [dict(title=titles[0], url="https://doi.org/" + quote(doi, safe="/"),
+                 snippet=snippet, published=published)]
+
+
 def news(query):
     if not RECENT.search(query):
         return []
@@ -302,6 +327,7 @@ def news(query):
                 "url": item.findtext("link"),
                 "snippet": f"{published.isoformat()} · {item.findtext('source', '')} · {item.findtext('title', '')}",
                 "published": published.isoformat(),
+                "publisher": clean(item.findtext("source", ""), 100),
             }
         )
     return rows
@@ -327,7 +353,7 @@ def ranked(query, batches):
                 continue
             title_hits = len(wanted.intersection(terms(title)))
             excerpt_hits = len(wanted.intersection(terms(title + " " + snippet)))
-            trusted_topic = provider in ("Documentation Python", "Versions Node.js")
+            trusted_topic = provider in ("Documentation Python", "Versions Node.js", "Crossref")
             if recent and provider == "Wikipédia":
                 continue
             if wanted and (
@@ -336,15 +362,16 @@ def ranked(query, batches):
             ):
                 continue
             score = 4 * title_hits + 2 * excerpt_hits - 0.18 * index + (10 if trusted_topic else 0)
-            candidates.append((score, provider, url, title, snippet, row.get("published", "")))
+            candidates.append((score, provider, url, title, snippet, row.get("published", ""), row.get("publisher", "")))
     chosen = []
     seen = set()
     per_site = {}
-    for _, provider, url, title, snippet, published in sorted(candidates, reverse=True):
+    for _, provider, url, title, snippet, published, publisher in sorted(candidates, reverse=True):
         parsed = urlsplit(url)
         host = parsed.hostname.removeprefix("www.")
         key = host, parsed.path.rstrip("/"), parsed.query
-        if key in seen or per_site.get(host, 0) >= 2:
+        site = publisher.casefold() if provider == "Google Actualités" and publisher else host
+        if key in seen or per_site.get(site, 0) >= 2:
             continue
         chosen.append(
             {
@@ -356,7 +383,7 @@ def ranked(query, batches):
             }
         )
         seen.add(key)
-        per_site[host] = per_site.get(host, 0) + 1
+        per_site[site] = per_site.get(site, 0) + 1
         if len(chosen) == 5:
             break
     return chosen
@@ -368,6 +395,9 @@ def search(question, cancel=None, providers=None, budget=5.0):
         query = query.split("?", 1)[0].strip()
     if not query:
         raise ValueError("Il manque la question à rechercher.")
+    # A DOI identifies its own authority. Send only the identifier to the registry.
+    if providers is None and DOI.search(query):
+        providers = (("Crossref", crossref),)
     providers = providers or (
         ("DuckDuckGo", duckduckgo),
         ("Bing", bing),
@@ -438,7 +468,8 @@ def search(question, cancel=None, providers=None, budget=5.0):
 
 def context(result):
     sources = [
-        {"ref": f"[{i}]", "title": item["title"], "excerpt": item["snippet"]}
+        {"ref": f"[{i}]", "title": item["title"], "excerpt": item["snippet"],
+         "date": item.get("published") or None, "source": item.get("provider")}
         for i, item in enumerate(result["sources"], 1)
     ]
     return (

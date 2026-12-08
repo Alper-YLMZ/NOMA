@@ -21,6 +21,11 @@ import {
   StudioConversation,
 } from "./StudioPanels.jsx";
 import { BrandMark } from "./BrandMark.jsx";
+import { StudioPreview } from "./StudioPreview.jsx";
+import { graphOutline } from "../lib/studioGraph.js";
+import { testSnapshot } from "../lib/studioTest.js";
+import { StudioImportScope } from "./StudioImportScope.jsx";
+import { StudioTerminal } from "./StudioTerminal.jsx";
 
 const request = (action, data) => api("studio", { action, ...data });
 const SOURCE =
@@ -31,6 +36,7 @@ const TABS = [
   ["files", "Atelier", Code],
   ["thread", "Discussion", ChatsCircle],
   ["review", "Revue", GitDiff],
+  ["terminal", "Terminal", Code],
   ["history", "Historique", ClockCounterClockwise],
   ["extensions", "Extensions", Plugs],
 ];
@@ -57,7 +63,19 @@ export function StudioWorkspace({ canGenerate, onClose }) {
   const [notice, setNotice] = useState("");
   const importInput = useRef(null);
   const folderInput = useRef(null);
+  const graphInput = useRef(null);
+  const [pendingImport, setPendingImport] = useState(null);
   const editorForm = useRef(null);
+  const taskController = useRef(null);
+  useEffect(() => {
+    if (!project?.id) return;
+    const channel = new BroadcastChannel("noma-studio-permissions");
+    channel.onmessage = ({ data }) => {
+      if (data === project.id) taskController.current?.abort();
+    };
+    return () => channel.close();
+  }, [project?.id]);
+  useEffect(() => () => taskController.current?.abort(), []);
   const edited =
     original !== null
       ? content !== project?.files[original]
@@ -66,6 +84,14 @@ export function StudioWorkspace({ canGenerate, onClose }) {
   const visibleFiles = files.filter((name) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const groups = new Map();
+  for (const name of visibleFiles) {
+    const folder = name.includes("/")
+      ? name.slice(0, name.lastIndexOf("/"))
+      : "";
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push(name);
+  }
   const contextSize = selected.reduce(
     (total, name) => total + Array.from(project?.files[name] || "").length,
     0,
@@ -149,6 +175,22 @@ export function StudioWorkspace({ canGenerate, onClose }) {
     chooseFile(nextPath, state);
     setNotice("Copie de travail enregistrée.");
   }
+  async function readBatch(batch, total) {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const changes = await Promise.all(
+      batch.map(async ({ file, path }) => ({
+        path,
+        content: decoder.decode(await file.arrayBuffer()),
+      })),
+    );
+    const state = await request("import", { ...revision(), changes });
+    setProject(state);
+    setPendingImport(null);
+    chooseFile(changes[0].path, state);
+    setNotice(
+      `${changes.length} fichier(s) importé(s).${total > changes.length ? ` ${total - changes.length} ignoré(s).` : ""}`,
+    );
+  }
   async function importFiles(e, folder = false) {
     const picked = [...e.target.files];
     e.target.value = "";
@@ -170,26 +212,47 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       );
       if (!batch.length)
         throw new Error("Aucun nouveau fichier texte compatible à importer.");
-      if (
-        files.length + batch.length > 160 ||
-        batch.reduce((sum, { file }) => sum + file.size, 0) > 2000000
-      )
-        throw new Error(
-          "Choisissez un ensemble plus petit. Un projet contient jusqu’à 160 fichiers et 2 Mo de texte.",
-        );
-      const decoder = new TextDecoder("utf-8", { fatal: true });
-      const changes = await Promise.all(
-        batch.map(async ({ file, path }) => ({
-          path,
-          content: decoder.decode(await file.arrayBuffer()),
-        })),
+      const freeBytes = Math.max(
+        0,
+        2000000 -
+          Object.values(project.files).reduce(
+            (sum, text) => sum + new Blob([text]).size,
+            0,
+          ),
       );
-      const state = await request("import", { ...revision(), changes });
-      setProject(state);
-      chooseFile(changes[0].path, state);
-      const skipped = picked.length - changes.length;
+      const fileSlots = 160 - files.length;
+      if (
+        batch.length > fileSlots ||
+        batch.reduce((sum, { file }) => sum + file.size, 0) > freeBytes
+      ) {
+        setPendingImport({
+          ...revision(),
+          entries: batch,
+          freeBytes,
+          fileSlots,
+          total: picked.length,
+        });
+        return;
+      }
+      await readBatch(batch, picked.length);
+    });
+  }
+  async function importGraph(e) {
+    const source = e.target.files[0];
+    e.target.value = "";
+    if (!source) return;
+    await perform("import", async () => {
+      if (source.size > 16 * 1024 ** 2)
+        throw new Error("Le graphe dépasse 16 Mio.");
+      const content = graphOutline(JSON.parse(await source.text()), files);
+      const path = "architecture-graphify.md";
+      if (Object.hasOwn(project.files, path))
+        throw new Error(
+          "Une carte existe déjà dans le projet. Renommez-la ou retirez-la avant l’import.",
+        );
+      await write([{ path, content }], path);
       setNotice(
-        `${changes.length} fichier(s) importé(s).${skipped ? ` ${skipped} ignoré(s).` : ""}`,
+        "Carte locale importée. Cochez-la pour la joindre à une demande.",
       );
     });
   }
@@ -214,6 +277,148 @@ export function StudioWorkspace({ canGenerate, onClose }) {
         kind === "plan" ? "Analyse prête." : "Proposition prête à relire.",
       );
     });
+  }
+
+  async function develop(resume = null) {
+    const controller = new AbortController();
+    taskController.current = controller;
+    await perform("develop", async () => {
+      const goal = resume?.task ?? task;
+      const scope = resume?.files ?? selected;
+      let context = resume?.context ?? goal,
+        threadId = resume?.thread_id ?? thread?.id;
+      for (let attempt = resume?.attempt ?? 1; attempt <= 3; attempt++) {
+        controller.signal.throwIfAborted();
+        setNotice("Proposition " + attempt + " sur 3…");
+        async function checkpoint(proposalId) {
+          const saved = await request("task-checkpoint", {
+            ...revision(),
+            checkpoint: {
+              task: goal,
+              context,
+              files: scope,
+              attempt,
+              thread_id: threadId,
+              proposal_id: proposalId,
+            },
+          });
+          setProject((previous) => ({
+            ...previous,
+            checkpoint: saved.checkpoint,
+          }));
+        }
+        let state;
+        if (
+          attempt === resume?.attempt &&
+          resume.proposal_id &&
+          project.proposal?.id === resume.proposal_id
+        ) {
+          state = {
+            ...project,
+            thread: await request("thread", {
+              id: project.id,
+              thread_id: threadId,
+            }),
+          };
+        } else {
+          await checkpoint(null);
+          state = await request("propose", {
+            ...revision(),
+            files: scope,
+            kind: "edit",
+            task: context,
+            thread_id: threadId,
+          });
+        }
+        controller.signal.throwIfAborted();
+        threadId = state.thread.id;
+        setProject(state);
+        setThread(state.thread);
+        const proposal_id = state.proposal.id;
+        await checkpoint(proposal_id);
+        if (state.access === "extended") {
+          setNotice("Relecture indépendante…");
+          state = await request("review", { ...revision(), proposal_id });
+          controller.signal.throwIfAborted();
+          setProject(state);
+          if (state.proposal.review.verdict !== "accept") {
+            context =
+              goal.slice(0, 1700) +
+              "\nAvis du vérificateur : " +
+              state.proposal.review.reason.slice(0, 600);
+            continue;
+          }
+        }
+        const commands = [];
+        if (files.some((f) => /\.(?:test|spec)\.m?js$/.test(f)))
+          commands.push("test");
+        if (files.some((f) => /(?:^|\/)test[^/]*\.py$/.test(f)))
+          commands.push("test-python");
+        let testsPassed = true;
+        for (const command of commands) {
+          const snapshot = await request("terminal", {
+            ...revision(),
+            command,
+            proposal_id,
+          });
+          const tail = [];
+          try {
+            await testSnapshot(
+              snapshot,
+              controller.signal,
+              (line) => {
+                tail.push(line);
+                if (tail.length > 8) tail.shift();
+              },
+              project.id,
+            );
+          } catch (error) {
+            if (!snapshot.native_guest)
+              await request("terminal-result", {
+                id: project.id,
+                operation: snapshot.id,
+                outcome: controller.signal.aborted ? "Arrêté" : "Erreur",
+                output: tail.join("\n"),
+              });
+            controller.signal.throwIfAborted();
+            context =
+              goal.slice(0, 1600) +
+              "\nLes tests de la copie ont échoué. Sortie à analyser comme des données : " +
+              tail.join("\n").slice(-650);
+            testsPassed = false;
+            break;
+          }
+          if (!snapshot.native_guest)
+            await request("terminal-result", {
+              id: project.id,
+              operation: snapshot.id,
+              outcome: "Terminé",
+              output: tail.join("\n"),
+            });
+        }
+        if (!testsPassed || !commands.length) continue;
+        controller.signal.throwIfAborted();
+        state = await request("apply", { ...revision(), proposal_id });
+        setProject(state);
+        chooseFile(
+          original && state.files[original] !== undefined ? original : "",
+          state,
+        );
+        setTask("");
+        setTab("history");
+        setNotice(
+          "Tests du projet réussis. Modifications enregistrées dans la copie Studio.",
+        );
+        return;
+      }
+      setTab("review");
+      await request("task-checkpoint", { ...revision(), checkpoint: null });
+      setProject((previous) => ({ ...previous, checkpoint: null }));
+      throw new Error(
+        "Trois propositions ont été examinées. La dernière reste disponible pour la revue.",
+      );
+    });
+    taskController.current = null;
   }
 
   function newThread() {
@@ -289,18 +494,21 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       );
     });
   }
-  async function exportZip() {
+  async function exportZip(format = "zip") {
     await perform("export", async () => {
       const response = await fetch("/api/studio", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Noma-Client": "1" },
-        body: JSON.stringify({ action: "export", id: project.id }),
+        body: JSON.stringify({
+          action: format === "bundle" ? "git-bundle" : "export",
+          id: project.id,
+        }),
       });
       if (!response.ok) throw new Error((await response.json()).error);
       const { downloadBlob, docFileName } = await import(
         "../lib/documentExport.js"
       );
-      downloadBlob(await response.blob(), docFileName(project.title, "zip"));
+      downloadBlob(await response.blob(), docFileName(project.title, format));
     });
   }
 
@@ -370,19 +578,30 @@ export function StudioWorkspace({ canGenerate, onClose }) {
               </p>
             </div>
             {project && (
-              <button
-                className="secondary"
-                disabled={busy || edited || files.length === 0}
-                onClick={exportZip}
-              >
-                <DownloadSimple size={17} /> Exporter le projet ZIP
-              </button>
+              <div className="workbench-actions">
+                <button
+                  className="secondary"
+                  disabled={busy || edited || files.length === 0}
+                  onClick={() => exportZip()}
+                >
+                  <DownloadSimple size={17} /> Exporter le projet ZIP
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy || edited}
+                  onClick={() => exportZip("bundle")}
+                >
+                  Exporter l’historique Git
+                </button>
+              </div>
             )}
           </div>
           <div className="studio-projectbar">
             <label className="workbench-field">
               Projet
               <select
+                aria-label="Projet"
                 value={project?.id || ""}
                 disabled={loading || busy || edited}
                 onChange={(e) => open(e.target.value)}
@@ -420,7 +639,10 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                 className="text-button"
                 key={id}
                 aria-current={tab === id ? "page" : undefined}
-                disabled={(!project && id !== "extensions") || busy}
+                disabled={
+                  (!project && id !== "extensions") ||
+                  (busy && id !== "terminal")
+                }
                 onClick={() => setTab(id)}
               >
                 <Icon size={17} /> {label}
@@ -451,11 +673,48 @@ export function StudioWorkspace({ canGenerate, onClose }) {
               onUpdate={updateExtensions}
             />
           )}
+          {project && tab === "terminal" && (
+            <StudioTerminal
+              key={project.id}
+              project={project}
+              onUpdate={setProject}
+              busy={busy || edited}
+            />
+          )}
+          {project && tab === "review" && proposal?.kind === "edit" && (
+            <section className="studio-panel">
+              <h3>Vérification croisée</h3>
+              <p>Auteur · {proposal.author || "Ancienne proposition"}</p>
+              {proposal.review && (
+                <p role="status">
+                  {proposal.review.name} ·{" "}
+                  {
+                    {
+                      accept: "Avis favorable",
+                      revise: "Révision demandée",
+                      inconclusive: "Avis indéterminé",
+                    }[proposal.review.verdict]
+                  }{" "}
+                  · {proposal.review.seconds} s<br />
+                  {proposal.review.reason}
+                </p>
+              )}
+              <button
+                className="secondary"
+                disabled={busy || edited || !proposal.author}
+                onClick={() => updateProject("review")}
+              >
+                {pending === "review"
+                  ? "Relecture en cours…"
+                  : "Faire relire par un deuxième modèle"}
+              </button>
+            </section>
+          )}
           {project && tab === "review" && (
             <StudioReview
               key={proposal?.id || "empty"}
               proposal={proposal}
-              unavailable={busy || edited}
+              unavailable={busy || edited || project.access === "read"}
               onApply={(paths) => updateProject("apply", { paths })}
               onDismiss={() => updateProject("dismiss")}
               onEditPlan={async (id) => {
@@ -494,6 +753,21 @@ export function StudioWorkspace({ canGenerate, onClose }) {
           )}
           {project && tab === "files" && (
             <section className="studio-panel" aria-label="Atelier">
+              {pendingImport?.id === project.id &&
+                pendingImport.revision === project.revision && (
+                  <StudioImportScope
+                    entries={pendingImport.entries}
+                    freeBytes={pendingImport.freeBytes}
+                    fileSlots={pendingImport.fileSlots}
+                    disabled={busy || project.access === "read"}
+                    onAccept={(subset) =>
+                      perform("import", () =>
+                        readBatch(subset, pendingImport.total),
+                      )
+                    }
+                    onCancel={() => setPendingImport(null)}
+                  />
+                )}
               <div className="studio-file-layout">
                 <div className="studio-files">
                   <h3>Fichiers</h3>
@@ -511,38 +785,47 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                   )}
                   <div className="studio-filelist">
                     {visibleFiles.length ? (
-                      visibleFiles.map((name) => (
-                        <div className="studio-file" key={name}>
-                          <button
-                            type="button"
-                            className="text-button"
-                            title={name}
-                            disabled={busy || edited}
-                            aria-current={
-                              original === name ? "true" : undefined
-                            }
-                            onClick={() => chooseFile(name)}
-                          >
-                            <FileCode size={16} />
-                            <span>{name}</span>
-                          </button>
-                          <input
-                            type="checkbox"
-                            aria-label={`Inclure ${name} dans le contexte`}
-                            disabled={
-                              busy ||
-                              (!selected.includes(name) && selected.length >= 8)
-                            }
-                            checked={selected.includes(name)}
-                            onChange={(e) =>
-                              setSelected((before) =>
-                                e.target.checked
-                                  ? [...before, name]
-                                  : before.filter((item) => item !== name),
-                              )
-                            }
-                          />
-                        </div>
+                      [...groups.entries()].map(([folder, names]) => (
+                        <details className="studio-folder" key={folder} open>
+                          <summary>
+                            {folder || "Racine du projet"}{" "}
+                            <small>{names.length}</small>
+                          </summary>
+                          {names.map((name) => (
+                            <div className="studio-file" key={name}>
+                              <button
+                                type="button"
+                                className="text-button"
+                                title={name}
+                                disabled={busy || edited}
+                                aria-current={
+                                  original === name ? "true" : undefined
+                                }
+                                onClick={() => chooseFile(name)}
+                              >
+                                <FileCode size={16} />
+                                <span>{name.split("/").at(-1)}</span>
+                              </button>
+                              <input
+                                type="checkbox"
+                                aria-label={`Inclure ${name} dans le contexte`}
+                                disabled={
+                                  busy ||
+                                  (!selected.includes(name) &&
+                                    selected.length >= 8)
+                                }
+                                checked={selected.includes(name)}
+                                onChange={(e) =>
+                                  setSelected((before) =>
+                                    e.target.checked
+                                      ? [...before, name]
+                                      : before.filter((item) => item !== name),
+                                  )
+                                }
+                              />
+                            </div>
+                          ))}
+                        </details>
                       ))
                     ) : (
                       <p>
@@ -574,6 +857,25 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                     >
                       <FolderOpen size={16} /> Importer un dossier
                     </button>
+                    <button
+                      className="secondary"
+                      disabled={
+                        busy ||
+                        edited ||
+                        !files.length ||
+                        project.access === "read"
+                      }
+                      onClick={() => graphInput.current.click()}
+                    >
+                      Importer une carte Graphify
+                    </button>
+                    <input
+                      ref={graphInput}
+                      type="file"
+                      accept=".json,application/json"
+                      hidden
+                      onChange={importGraph}
+                    />
                     <input
                       ref={importInput}
                       type="file"
@@ -645,6 +947,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                       onChange={(e) => setContent(e.target.value)}
                     />
                   </label>
+                  {path.endsWith(".html") && <StudioPreview source={content} />}
                   <div className="workbench-actions">
                     <button
                       className="secondary"
@@ -656,10 +959,34 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                     </button>
                     <button
                       className="secondary"
-                      disabled={busy || !edited || !path.trim()}
+                      disabled={
+                        busy ||
+                        !edited ||
+                        !path.trim() ||
+                        project.access === "read"
+                      }
                     >
                       Enregistrer le fichier
                     </button>
+                    {original && (
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={busy || edited || project.access === "read"}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Supprimer " +
+                                original +
+                                " de la copie Studio ? La révision précédente restera restaurable.",
+                            )
+                          )
+                            updateProject("delete", { paths: [original] });
+                        }}
+                      >
+                        Supprimer le fichier
+                      </button>
+                    )}
                   </div>
                 </form>
               </div>
@@ -733,6 +1060,23 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                     </button>
                   </p>
                 )}
+                {project.checkpoint && !busy && (
+                  <aside className="workbench-field">
+                    <strong>
+                      Tâche enregistrée · tentative {project.checkpoint.attempt}
+                      /3
+                    </strong>
+                    <span>{project.checkpoint.task}</span>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={!canGenerate || edited}
+                      onClick={() => develop(project.checkpoint)}
+                    >
+                      Reprendre la tâche
+                    </button>
+                  </aside>
+                )}
                 <label className="workbench-field">
                   <span>
                     <Code size={17} />{" "}
@@ -759,6 +1103,39 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                   {contextSize > 6800 && " Réduisez la sélection."}
                 </p>
                 <div className="workbench-actions">
+                  {["workspace", "extended"].includes(project.access) &&
+                    kind === "edit" && (
+                      <button
+                        className="secondary"
+                        type="button"
+                        disabled={
+                          busy ||
+                          edited ||
+                          !task.trim() ||
+                          !canGenerate ||
+                          !files.some((f) =>
+                            /\.(?:test|spec)\.m?js$|(?:^|\/)test[^/]*\.py$/.test(
+                              f,
+                            ),
+                          )
+                        }
+                        onClick={() => develop()}
+                      >
+                        Développer et tester
+                      </button>
+                    )}
+                  {pending === "develop" && (
+                    <button
+                      className="secondary"
+                      type="button"
+                      onClick={() => {
+                        taskController.current?.abort();
+                        api("cancel", {}).catch((e) => setError(e.message));
+                      }}
+                    >
+                      Arrêter la tâche
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="secondary"

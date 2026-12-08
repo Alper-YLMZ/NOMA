@@ -40,6 +40,7 @@ import {
 } from "./components/HistoryPanels.jsx";
 import { Preferences } from "./components/Preferences.jsx";
 import { DeveloperPanel } from "./components/DeveloperPanel.jsx";
+import { ImagesWorkspace } from "./components/ImagesWorkspace.jsx";
 import { DocumentsWorkspace } from "./components/DocumentsWorkspace.jsx";
 import { StudioWorkspace } from "./components/StudioWorkspace.jsx";
 import { WebSources } from "./components/WebSources.jsx";
@@ -123,6 +124,8 @@ export function App() {
   const [error, setError] = useState("");
   const [mode, setMode] = useState("auto");
   const [panel, setPanel] = useState(null);
+  const detailedStatus = useRef(false);
+  detailedStatus.current = panel === "settings";
   const [messages, setMessages] = useState([]);
   const [chatId, setChatId] = useState(null);
   const [input, setInput] = useState("");
@@ -178,7 +181,9 @@ export function App() {
 
   async function refresh() {
     try {
-      const state = await api("status");
+      const detailed = detailedStatus.current;
+      const state = await api(detailed ? "status" : "status?brief=1");
+      if (!detailed && detailedStatus.current) return;
       setStatus(state);
       if (firstStatus.current) {
         firstStatus.current = false;
@@ -190,6 +195,9 @@ export function App() {
       setOffline(true);
     }
   }
+  useEffect(() => {
+    if (panel === "settings") refresh();
+  }, [panel]);
   useEffect(() => {
     let disposed = false,
       timer;
@@ -280,9 +288,9 @@ export function App() {
     setChatId(result.id);
     return result.id;
   }
-  async function setup(lighter = false) {
+  async function setup(lighter = false, depth = "quick") {
     await act(async () => {
-      await api("setup", { lighter });
+      await api("setup", { lighter, depth });
       setPanel(status?.profile ? "machine" : "setup-benchmark");
     });
   }
@@ -661,6 +669,12 @@ export function App() {
           page={settingsPage}
           setPage={setSettingsPage}
           error={error}
+        />
+      ) : panel === "images" ? (
+        <ImagesWorkspace
+          ready={ready}
+          busy={busy || job?.active}
+          onClose={() => setPanel(null)}
         />
       ) : panel === "documents" ? (
         <DocumentsWorkspace

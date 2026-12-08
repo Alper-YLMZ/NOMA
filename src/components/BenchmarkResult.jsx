@@ -9,9 +9,13 @@ const LABELS = {
   reading: "Compréhension",
   translation: "Traduction",
   technical: "Analyse technique",
+  physics: "Physique",
+  complex: "Problème à plusieurs étapes",
+  prose: "Rédaction sous contraintes",
   math: "Mathématiques",
   false_premise: "Prémisses incorrectes",
   long_context: "Rappel en contexte",
+  context: "Rappel dans la fenêtre du modèle",
   code: "Python · AST statique",
 };
 const num = (v) =>
@@ -62,7 +66,12 @@ export function BenchmarkResult({ id }) {
         {record.model_name} · {record.backend.toUpperCase()}
       </h3>
       <p>
-        {record.suite} · {record.depth === "extended" ? "Approfondi" : "Rapide"}{" "}
+        {record.suite} ·{" "}
+        {
+          { extended: "Approfondi", window: "Contexte", quick: "Rapide" }[
+            record.depth || "quick"
+          ]
+        }{" "}
         · {record.on_battery ? "Batterie" : "Secteur"}
       </p>
       <div className="benchmark-categories">
@@ -83,6 +92,10 @@ export function BenchmarkResult({ id }) {
       </div>
       <p>{record.quality?.scope}</p>
       <dl className="settings-facts">
+        <div>
+          <dt>Temps total, chargement compris</dt>
+          <dd>{num(record.elapsed_seconds)} s</dd>
+        </div>
         <div>
           <dt>Durée de génération totale</dt>
           <dd>{num(record.seconds)} s</dd>
@@ -175,7 +188,11 @@ export function BenchmarkResult({ id }) {
         {record.cases?.map((row) => (
           <div className="benchmark-case" key={row.case}>
             <strong>
-              {LABELS[row.category] || row.case} ·{" "}
+              {LABELS[row.category] || row.case}
+              {row.raw_prompt_tokens
+                ? " · " + row.raw_prompt_tokens + " tokens de texte"
+                : ""}{" "}
+              ·{" "}
               {row.correct === null
                 ? "Non noté"
                 : row.correct
@@ -184,12 +201,24 @@ export function BenchmarkResult({ id }) {
             </strong>
             {row.prompt && <p>{row.prompt}</p>}
             <pre>{row.answer || "Réponse vide"}</pre>
+            {row.numeric_result === true && !row.correct && (
+              <p>
+                Valeur numérique attendue trouvée. La réponse ne respecte pas le
+                format demandé.
+              </p>
+            )}
             {row.expected != null && (
               <p>
                 Attendu :{" "}
                 {row.expected === "python_square"
                   ? "Une fonction carre(x) qui renvoie x × x"
-                  : row.expected}
+                  : row.expected === "notice_rubric"
+                    ? "Avis de 12 à 35 mots, fermeture et réouverture aux jours indiqués."
+                    : Array.isArray(row.expected)
+                      ? row.expected.join(" ou ")
+                      : typeof row.expected === "object"
+                        ? JSON.stringify(row.expected)
+                        : row.expected}
               </p>
             )}
             <small>

@@ -11,7 +11,7 @@ from .thermal import ThermalController
 
 
 class Governor:
-    def __init__(self, engine, emit, journal, counters, benchmark=False):
+    def __init__(self, engine, emit, journal, counters, benchmark=False, benchmark_timeout=40):
         self.engine, self.emit, self.journal, self.counters = engine, emit, journal, counters
         self.process = psutil.Process(engine.process.pid)
         self.process.cpu_percent()
@@ -25,6 +25,7 @@ class Governor:
         self.throttled_seconds = 0.0
         self.thread = threading.Thread(target=self.watch, daemon=True)
         self.benchmark = benchmark
+        self.benchmark_timeout = benchmark_timeout
         self.started = time.monotonic()
         self.thread.start()
 
@@ -35,7 +36,7 @@ class Governor:
             if self.engine.monitor and hasattr(self.engine.monitor, "thermal")
             else ThermalController()
         )
-        previous, deadline = time.monotonic(), time.monotonic() + 40 if self.benchmark else None
+        previous, deadline = time.monotonic(), time.monotonic() + self.benchmark_timeout if self.benchmark else None
         last_status = None
         try:
             while not self.done.wait(0.1):
@@ -46,7 +47,7 @@ class Governor:
                     low_memory = low_memory + 1 if available < 600 * 1024**2 else 0
                     external = max(
                         0,
-                        state.get("cpu_percent", 0)
+                        (state.get("cpu_percent") or 0)
                         - self.process.cpu_percent() / (psutil.cpu_count() or 1),
                     )
                     pressure = (
@@ -90,6 +91,10 @@ class Governor:
                     duty, reason = 0.25, "Priorité aux autres applications"
                 if state.get("on_battery") and duty > 0.75 and not self.benchmark:
                     duty, reason = 0.75, "Économie sur batterie"
+                if getattr(self.engine, "resource_mode", "balanced") == "assistant" and not self.benchmark:
+                    ceiling = 0.45 if state.get("on_battery") or pressure >= 2 else 0.75
+                    if duty > ceiling:
+                        duty, reason = ceiling, "Réserve de ressources pour les autres applications"
                 manual = self.engine.manual_pause.is_set()
                 if manual:
                     duty, reason = 0, "Pause demandée"

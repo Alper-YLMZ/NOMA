@@ -28,7 +28,7 @@ def license_files(target, vendor_site_packages=None):
         if vendor_site_packages
         else None
     )
-    for name in ("psutil", "Pillow"):
+    for name in ("psutil", "Pillow", "wasmtime") if vendors else ("psutil", "Pillow"):
         distribution = (
             vendors[name.lower()] if vendors is not None else importlib.metadata.distribution(name)
         )

@@ -12,6 +12,7 @@ Clone the [official repository](https://github.com/Alper-YLMZ/NOMA) and run thes
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 npm ci --ignore-scripts
+python scripts/prepare_studio.py
 npm run build
 .\.venv\Scripts\python.exe noma.py --data-dir validation/dev
 ```
@@ -48,8 +49,12 @@ The files are written to `release/v<version>/`, where the version comes from `pa
 
 Use `--destination` with a fresh directory to rebuild the same version. The setup includes the Python runtime and downloads models during calibration. To export the reviewed source allowlist separately, run `python scripts/package_source.py`.
 
+## Windows publisher signature
+
+The local build produces an unsigned installer. The SHA-256 manifest verifies the downloaded bytes. An Authenticode publisher identity requires a maintainer-controlled code-signing certificate and timestamp, followed by another installation test on the signed binary. Private signing material belongs outside the source tree. Windows security protections should stay enabled during testing and installation.
+
 ## Public releases
 
-Maintainers add `docs/releases/v<version>.md` with the release notes for the version declared in `package.json`. On the official repository’s `main` branch, the release job waits for the test matrix and dependency audit, builds the Windows distribution, and tests installation and removal in an isolated folder. It publishes the setup, portable ZIP and hashes as a GitHub prerelease tied to the checked commit. An already published tag is skipped.
+Maintainers add `docs/releases/v<version>.md` with the release notes for the version declared in `package.json`. After review, merge the release with the exact commit subject `Release NOMA v<version>` or run the Checks workflow on the official repository’s `main` branch with the `publish` input enabled. The release job waits for the test matrix and dependency audit, builds the Windows distribution, and tests installation and removal in an isolated folder. It publishes the setup, portable ZIP, reviewed sources and hashes as a GitHub prerelease tied to the checked commit. An already published tag is skipped.
 
 For install or compatibility reports, use the [GitHub issue forms](https://github.com/Alper-YLMZ/NOMA/issues/new/choose).

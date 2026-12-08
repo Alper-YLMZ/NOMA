@@ -22,9 +22,14 @@ class DeveloperAPI:
         service.store.set("developer_key", self.key)
         self.port = service.store.get("developer_port", 8787)
         self.error = None
-        if service.store.get("developer_enabled", False):
+        was_enabled = service.store.get("developer_enabled", False)
+        default_scope = "lan" if was_enabled else "loopback"
+        self.scope = service.store.get("developer_scope", default_scope)
+        if self.scope not in ("loopback", "lan"):
+            self.scope = "loopback"
+        if was_enabled:
             try:
-                self.enable(self.port)
+                self.enable(self.port, self.scope)
             except OSError as exc:
                 self.error = str(exc)
 
@@ -33,27 +38,33 @@ class DeveloperAPI:
         try:
             addresses += [
                 x
-                for x in socket.gethostbyname_ex(socket.gethostname())[2]
+                for x in (socket.gethostbyname_ex(socket.gethostname())[2] if self.scope == "lan" else ())
                 if ipaddress.ip_address(x).is_private and not x.startswith("127.")
             ]
         except OSError:
             pass
         return dict(
             enabled=self.server is not None,
+            scope=self.scope,
             port=self.port,
-            key=self.key,
             urls=[f"http://{address}:{self.port}/v1" for address in dict.fromkeys(addresses)],
             error=self.error,
         )
 
-    def enable(self, port):
+    def enable(self, port, scope=None):
+        scope = self.scope if scope is None else scope
+        if scope not in ("loopback", "lan"):
+            raise ValueError("Portée de l’API inconnue.")
         if not isinstance(port, int) or not 1024 <= port <= 65535:
             raise ValueError("Choisissez un port compris entre 1024 et 65535.")
         self.disable()
-        server = ThreadingHTTPServer(("0.0.0.0", port), DeveloperHandler)
+        address = "127.0.0.1" if scope == "loopback" else "0.0.0.0"
+        server = ThreadingHTTPServer((address, port), DeveloperHandler)
         server.daemon_threads = True
         server.api = self
         self.port = port
+        self.scope = scope
+        self.service.store.set("developer_scope", scope)
         self.server = server
         self.error = None
         self.service.store.set("developer_port", port)
@@ -219,6 +230,7 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                     "max_tokens": data.get("max_tokens"),
                 },
                 emit,
+                personalize=False,
             )
             if streaming:
                 chunk({}, "length" if metrics.get("finish") == "length" else "stop")

@@ -28,6 +28,16 @@ export function ModelDetails({ status, act, busy }) {
     options.find((m) => m.id === id)?.name ||
     status.benchmarks?.find((m) => m.model_id === id)?.model_name ||
     (main.id === id ? main.name : fast.id === id ? fast.name : id);
+  function observation(level, modelId) {
+    const recommended = profile.levels?.[level];
+    if (recommended?.model_id === modelId) return recommended;
+    const rows = (status.benchmarks || []).filter(
+      (row) =>
+        row.model_id === modelId && ["quick", "extended"].includes(row.depth),
+    );
+    const depth = ["instant", "comfort"].includes(level) ? "quick" : "extended";
+    return rows.find((row) => row.depth === depth) || rows[0];
+  }
   return (
     <section className="settings-section model-details">
       <h3>Les modèles de cet ordinateur</h3>
@@ -56,44 +66,35 @@ export function ModelDetails({ status, act, busy }) {
             <small>Vos choix par niveau sont également respectés.</small>
           </dd>
         </div>
-        {LABELS.map(([id, label]) => (
-          <div key={id}>
-            <dt>{label}</dt>
-            <dd>
-              {choices[id]
-                ? name(choices[id])
-                : id === "instant" || id === "comfort"
-                  ? fast.name
-                  : main.name}
-              <small>
-                {choices[id]
-                  ? "Votre choix · essai de fonctionnement terminé"
-                  : "Recommandation du calibrage"}
-                {(() => {
-                  const key =
-                    choices[id] ||
-                    (id === "instant" || id === "comfort" ? fast.id : main.id);
-                  const quality = status.benchmarks?.find(
-                    (row) => row.model_id === key,
-                  )?.quality;
-                  return quality
-                    ? " · Contrôles objectifs : " +
-                        quality.passed +
-                        "/" +
-                        quality.total
-                    : "";
-                })()}
-              </small>
-              <small>
-                {id === "instant" || id === "comfort"
-                  ? "Réponse directe · raisonnement interne désactivé si pris en charge."
-                  : "Raisonnement interne activé si l’architecture le permet, sans plafond artificiel de sortie."}{" "}
-                {id === "deep" &&
-                  "Réfléchi et Approfondi utilisent actuellement la même stratégie sur ce moteur."}
-              </small>
-            </dd>
-          </div>
-        ))}
+        {LABELS.map(([id, label]) => {
+          const key =
+            choices[id] ||
+            profile.levels?.[id]?.model_id ||
+            (["instant", "comfort"].includes(id) ? fast.id : main.id);
+          const measured = observation(id, key);
+          return (
+            <div key={id}>
+              <dt>{label}</dt>
+              <dd>
+                {name(key)}
+                <small>
+                  {choices[id]
+                    ? "Votre choix · essai de fonctionnement terminé"
+                    : "Recommandation du calibrage"}
+                  {measured?.quality &&
+                    ` · ${measured.quality.passed}/${measured.quality.total} contrôles réussis`}
+                </small>
+                <small>
+                  {id === "instant" || id === "comfort"
+                    ? "Réponse directe · raisonnement interne désactivé si pris en charge."
+                    : "Raisonnement interne activé si l’architecture le permet, sans plafond artificiel de sortie."}{" "}
+                  {measured &&
+                    `Essai sur ${measured.backend.toUpperCase()} · ${measured.elapsed_seconds} s pour le protocole ${measured.depth === "quick" ? "direct" : "approfondi"}.`}
+                </small>
+              </dd>
+            </div>
+          );
+        })}
         {profile.vision_model && (
           <div>
             <dt>Photos</dt>
@@ -112,6 +113,7 @@ export function ModelDetails({ status, act, busy }) {
         {LABELS.map(([id, label]) => {
           const value = drafts[id] ?? choices[id] ?? "";
           const selected = options.find((m) => m.id === value);
+          const observed = selected && observation(id, selected.id);
           return (
             <div className="model-choice" key={id}>
               <label htmlFor={`model-${id}`}>{label}</label>
@@ -142,6 +144,9 @@ export function ModelDetails({ status, act, busy }) {
                     ? "Fichier présent"
                     : `${gb(selected.size)} à télécharger`}{" "}
                   · RAM estimée : {gb(selected.memory_estimate)}
+                  {observed
+                    ? ` · ${observed.quality.passed}/${observed.quality.total} contrôles (${observed.depth === "extended" ? "approfondi" : "rapide"}) · ${observed.elapsed_seconds} s au total · premier texte ${observed.first_token?.toFixed(2) ?? "indisponible"} s (${observed.backend})`
+                    : " · Mesure indisponible"}
                 </small>
               )}
               <button

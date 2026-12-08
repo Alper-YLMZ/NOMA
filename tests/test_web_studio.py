@@ -1,4 +1,5 @@
 import io
+import json
 from pathlib import Path
 import tempfile
 import threading
@@ -96,6 +97,18 @@ class WebTests(unittest.TestCase):
 
 
 class StudioTests(unittest.TestCase):
+    def test_native_terminal_owns_its_audit_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            studio = Studio(Path(tmp) / "studio.sqlite3")
+            state = studio.create("Exécution locale")
+            key = state["id"]
+            state = studio.save(key, state["revision"], "edit", [{"path": "demo.py", "content": "print(42)"}])
+            run = studio.terminal(key, state["revision"], "python demo.py")
+            with self.assertRaises(ValueError):
+                studio.terminal_result(key, run["id"], "Terminé", "client", from_client=True)
+            studio.terminal_result(key, run["id"], "Terminé", "42")
+            self.assertEqual(studio.state(key)["operations"][0]["output"], "42")
+
     def test_discussions_are_project_scoped_and_survive_discard(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "studio.sqlite3"
@@ -216,5 +229,9 @@ class StudioTests(unittest.TestCase):
                 file_path(bad)
         with self.assertRaisesRegex(ValueError, "exploitable"):
             decode_proposal('{"summary":""}')
-        with self.assertRaisesRegex(ValueError, "contexte est trop long"):
-            make_prompt({"files": {"a.py": " " * 7000}}, "Lis le fichier", ["a.py"])
+        source = "answer = 42\n" * 700
+        prompt = make_prompt({"files": {"a.py": source}}, "Lis le fichier", ["a.py"])
+        context = json.loads(prompt.split("\n", 1)[1])["files"]["a.py"]
+        self.assertIn(context["extrait"], source)
+        self.assertLessEqual(len(context["extrait"]), 6800)
+        self.assertGreaterEqual(context["première_ligne"], 1)

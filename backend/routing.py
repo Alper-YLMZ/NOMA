@@ -25,20 +25,23 @@ MECHANICS = re.compile(
 )
 GREETING = re.compile(r"(?:bonjour|salut|hello|merci|bonsoir|coucou)[\s!?.]*", re.I)
 UNSPECIFIED_HELP = re.compile(
-    r"(?:aide[ -]moi|(?:peux[- ]tu|tu peux) m['’]aider|j['’]ai besoin d['’]aide)"
-    r"\s+(?:en|avec (?:les?|la))\s+"
+    r"(?:(?:salut|bonjour)[, !]+)?(?:aide[ -]moi|(?:est-ce que )?(?:peux[- ]tu|tu (?:peux|pourrais)) m['’]aider|j['’]ai besoin d['’]aide)"
+    r"\s+(?:en|(?:avec|pour) (?:les?|la|mes?|mon|ma|un exercice de))\s+"
     r"(?P<subject>math(?:s|ématiques?)?|physique|mécanique|mecanique|code|programmation)"
     r"(?:\s+(?:svp|stp|s['’]il (?:te|vous) pla[iî]t))?[\s!?.]*",
     re.I,
 )
-FORMAL_TASK = re.compile(r"\b(?:résous|résoudre|simplifie|factorise|dérive|intègre)\b.*(?:\d|[=∫∑√])", re.I)
+FORMAL_TASK = re.compile(
+    r"\b(?:résous|résoudre|simplifie|factorise|dérive|intègre)\b.*(?:\d|[=∫∑√])", re.I
+)
 
 
 def clarification(messages):
     """Only intercept a generic opening, with no substantive user turn to refer to."""
     match = UNSPECIFIED_HELP.fullmatch(messages[-1]["content"].strip())
     if not match or any(
-        entry["role"] == "user" and not GREETING.fullmatch(entry["content"].strip())
+        entry["role"] == "user"
+        and not GREETING.fullmatch(entry["content"].strip())
         and not UNSPECIFIED_HELP.fullmatch(entry["content"].strip())
         for entry in messages[:-1]
     ):
@@ -77,13 +80,31 @@ def estimate_effort(question):
         return "instant", "Un échange court ne nécessite pas de calcul approfondi."
     if UNSPECIFIED_HELP.fullmatch(text):
         return "comfort", "Cette demande générale ne nécessite pas de raisonnement approfondi."
+    if (
+        len(text) <= 120
+        and re.fullmatch(
+            r"(?:c['’]est quoi|qu['’]est-ce (?:que|qu['’])|que veut dire|définis|définition de|what is|define)\s*[^?!.\n]{1,88}[?!.\s]*",
+            text,
+        )
+        and not re.search(
+            r"\b(?:et|puis|compare|démontre|prouve|calcule|pourquoi|comment|and|prove)\b|[=∫∑]",
+            text,
+        )
+    ):
+        return "instant", "Une définition courte peut recevoir une réponse directe."
     deep = re.search(
         r"(en profondeur|approfondi|architecture|audit|démontre|démontr|preuve|stratégie|optimis|optimiser|théorème|plusieurs contraintes|étape par étape)",
         text,
     )
     if deep or len(text) > 4000:
         return "deep", "La demande comporte une analyse poussée ou plusieurs étapes."
-    if COMPLEX.search(text) or MECHANICS.search(text) or len(text) > 1100 or ARITHMETIC.search(text) or FORMAL_TASK.search(text):
+    if (
+        COMPLEX.search(text)
+        or MECHANICS.search(text)
+        or len(text) > 1100
+        or ARITHMETIC.search(text)
+        or FORMAL_TASK.search(text)
+    ):
         return (
             "reflect",
             "Le calcul, le code ou la comparaison mérite une vérification plus attentive.",
@@ -110,6 +131,9 @@ def task_category(messages):
     understanding or a certainty estimate.
     """
     text = messages[-1]["content"]
+    if len(messages) > 1 and FOLLOWUP.search(text) and len(text) < 280:
+        previous = preceding_task(messages)
+        text = text + "\n" + previous[-2200:]
     if "```" in text or re.search(
         r"(?:^|\n)\s*(?:def |class |import |function |const |SELECT\s)", text, re.I
     ):
@@ -131,3 +155,30 @@ def task_category(messages):
     if re.search(r"\b(logique|déduis|déduction|prémisse)\b", text, re.I):
         return "logic"
     return "prose"
+
+
+FOLLOWUP = re.compile(
+    r"^\s*(?:et si\b|et avec\b|pourquoi (?:ce|cette|tu)|reprends\b|vérifie (?:ce|ton|ta|le résultat)|continue\b|what if\b|why (?:that|this)\b)",
+    re.I,
+)
+
+
+def preceding_task(messages):
+    recent = [item["content"] for item in messages[-13:-1] if item["role"] == "user"]
+    for content in reversed(recent):
+        if not (FOLLOWUP.search(content) and len(content) < 280) and not GREETING.fullmatch(
+            content.strip()
+        ):
+            return content
+    return recent[-1] if recent else ""
+
+
+def conversation_effort(messages):
+    question = messages[-1]["content"]
+    level, reason = estimate_effort(question)
+    if len(messages) > 1 and FOLLOWUP.search(question) and level in ("instant", "comfort"):
+        previous = preceding_task(messages)
+        previous_level, _ = estimate_effort(previous)
+        if previous_level in ("reflect", "deep"):
+            return previous_level, "Cette relance reprend le problème technique du tour précédent."
+    return level, reason

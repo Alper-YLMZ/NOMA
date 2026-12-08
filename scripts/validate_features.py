@@ -1,5 +1,6 @@
 """Explicit real-model integration checks against a running local NOMA instance."""
 
+import argparse
 import base64
 import http.cookiejar
 import io
@@ -11,7 +12,11 @@ import urllib.request
 
 from PIL import Image
 
-URL = "http://127.0.0.1:8765/"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--port", type=int, default=8765)
+parser.add_argument("--output", type=Path, default=Path("validation/features-real.json"))
+args = parser.parse_args()
+URL = f"http://127.0.0.1:{args.port}/"
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 opener.open(URL).close()
 
@@ -55,6 +60,11 @@ def chat(payload):
 def main():
     report = {}
     state = value("status")
+    validation = (Path(__file__).resolve().parents[1] / "validation").resolve()
+    if not Path(state["data_directory"]).resolve().is_relative_to(validation):
+        raise SystemExit("Use an isolated NOMA profile below validation/.")
+    if not args.output.resolve().is_relative_to(validation) or args.output.exists():
+        raise SystemExit("Choose a new report path inside validation/.")
     if state["job"]["active"]:
         raise SystemExit("Preparation is still running; retry when ready.")
     report["resources"] = state["resources"]
@@ -76,6 +86,8 @@ def main():
                 ],
             }
         )
+        if "rouge" not in report["vision"]["answer"].casefold():
+            raise AssertionError(f"Image rouge mal identifiée : {report['vision']['answer']}")
         print(
             "VISION_ANSWER", json.dumps(report["vision"]["answer"], ensure_ascii=True), flush=True
         )
@@ -96,9 +108,8 @@ def main():
     with socket.socket() as test_socket:
         test_socket.bind(("127.0.0.1", 0))
         port = test_socket.getsockname()[1]
-    value("developer", {"enabled": True, "port": port})
-    developer = value("status")["developer"]
-    key = developer["key"]
+    value("developer", {"enabled": True, "port": port, "scope":"loopback"})
+    key = value("developer", {"reveal": True})["key"]
     base = f"http://127.0.0.1:{port}/v1"
 
     def external(path, payload=None, token=key):
@@ -165,7 +176,7 @@ def main():
         }
     )
     print("WEB_OK", flush=True)
-    Path("validation/features-real.json").write_text(
+    args.output.write_text(
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(

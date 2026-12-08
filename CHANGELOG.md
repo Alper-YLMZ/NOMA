@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.6.0 · Calibrage complet et Studio local
+
+- Calibrage rapide et complet, reprise des essais terminés et mesures séparées par modèle, protocole et moteur.
+- Premier texte visible, profils de consommation et réduction du coût de lecture des résultats.
+- Terminal Studio Python/WASI et JavaScript/QuickJS, permissions par projet, relecture indépendante, commandes de test, révisions et export Git.
+- Compilation locale JS/TypeScript, reprise des tâches Studio et pièces mathématiques éditables dans Word.
+- Galerie Images facultative avec diffusion locale et vérification des empreintes des modèles et bibliothèques.
+- Installation par étapes avec progression de la copie, restauration et vérification des raccourcis.
+- Comparaison locale reproductible et limites détaillées dans le [bilan de validation](docs/VALIDATION-0.6.md).
+
 ## 0.5.0 — Discussions Studio, routage et installation
 
 - Historique des discussions du Studio par projet, avec reprise d’une tâche précédente.

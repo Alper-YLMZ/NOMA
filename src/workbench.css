@@ -150,6 +150,24 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 18px;
 }
+.studio-import-scope {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+}
+.studio-import-scope label {
+  display: grid;
+  gap: 0.35rem;
+}
+.studio-import-scope ul {
+  max-height: 12rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
 .studio-file-layout {
   display: grid;
   grid-template-columns: minmax(140px, 28%) minmax(0, 1fr);
@@ -617,4 +635,102 @@
   .studio-task-modes button {
     transition: none;
   }
+}
+.calibration-selector {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.calibration-selector legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+.calibration-selector label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.images-workspace {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: clamp(20px, 4vw, 70px);
+}
+.images-workspace header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+}
+.images-workspace header h1 {
+  margin: 0;
+}
+.images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: clamp(20px, 3vw, 48px);
+  align-items: start;
+}
+.images-grid section {
+  max-width: 42rem;
+}
+.images-grid form {
+  display: grid;
+  gap: 14px;
+}
+.images-grid textarea {
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  font: inherit;
+}
+.images-grid figure {
+  margin: 0;
+}
+.images-grid figure img {
+  width: 100%;
+  max-width: 512px;
+  border-radius: 14px;
+}
+.images-grid figcaption {
+  margin-top: 12px;
+}
+.studio-terminal pre {
+  background: #23212a;
+  color: #f3eff8;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  height: clamp(9rem, 26vh, 20rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.studio-terminal form {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.studio-terminal form label {
+  flex: 1 1 15rem;
+}
+.studio-preview {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 0.6rem;
+}
+.studio-folder > summary {
+  cursor: pointer;
+  padding: 0.45rem;
+  font-size: 0.9em;
+}
+.studio-folder > summary small {
+  opacity: 0.7;
 }

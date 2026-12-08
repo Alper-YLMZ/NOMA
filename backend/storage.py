@@ -32,6 +32,13 @@ class Storage:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS benchmarks (id TEXT PRIMARY KEY, at REAL NOT NULL, payload TEXT NOT NULL)"
             )
+            db.execute("CREATE INDEX IF NOT EXISTS benchmark_device ON benchmarks(json_extract(payload,'$.fingerprint'), at DESC)")
+            db.execute("CREATE TABLE IF NOT EXISTS benchmark_index(id TEXT PRIMARY KEY, device TEXT NOT NULL, at REAL NOT NULL, summary TEXT NOT NULL)")
+            db.execute("CREATE INDEX IF NOT EXISTS benchmark_recent ON benchmark_index(device,at DESC)")
+            db.execute("""INSERT OR IGNORE INTO benchmark_index
+                SELECT id,coalesce(json_extract(payload,'$.fingerprint'),''),at,
+                json_remove(payload,'$.cases','$.resources.samples','$.hardware','$.fingerprint') FROM benchmarks
+                WHERE id NOT IN (SELECT id FROM benchmark_index)""")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS generations (id TEXT PRIMARY KEY, created REAL NOT NULL, payload TEXT NOT NULL)"
             )
@@ -63,16 +70,29 @@ class Storage:
                 "INSERT INTO benchmarks VALUES (?,?,?)",
                 (record["id"], record["at"], json.dumps(record, ensure_ascii=False)),
             )
+            db.execute("""INSERT INTO benchmark_index SELECT id,coalesce(json_extract(payload,'$.fingerprint'),''),at,
+                json_remove(payload,'$.cases','$.resources.samples','$.hardware','$.fingerprint') FROM benchmarks WHERE id=?""",
+                (record["id"],))
 
     def benchmarks(self, fingerprint=None, limit=100):
         with self.connect() as db:
-            rows = db.execute(
-                "SELECT payload FROM benchmarks ORDER BY at DESC LIMIT ?", (min(limit, 500),)
-            ).fetchall()
-        records = [json.loads(row["payload"]) for row in rows]
-        return [
-            row for row in records if fingerprint is None or row.get("fingerprint") == fingerprint
-        ]
+            if fingerprint is None:
+                rows = db.execute("SELECT payload FROM benchmarks ORDER BY at DESC LIMIT ?", (min(limit, 500),))
+            else:
+                rows = db.execute("SELECT payload FROM benchmarks WHERE json_extract(payload,'$.fingerprint')=? ORDER BY at DESC LIMIT ?", (fingerprint, min(limit, 500)))
+            return [json.loads(row[0]) for row in rows]
+
+    def benchmark_summaries(self, fingerprint, limit=100):
+        with self.connect() as db:
+            rows = db.execute("""SELECT summary FROM benchmark_index
+                WHERE device=? ORDER BY at DESC LIMIT ?""",
+                (fingerprint, min(limit, 500)))
+            return [json.loads(row[0]) for row in rows]
+
+    def benchmark(self, key, fingerprint):
+        with self.connect() as db:
+            row = db.execute("SELECT payload FROM benchmarks WHERE id=? AND json_extract(payload,'$.fingerprint')=?", (key,fingerprint)).fetchone()
+            return json.loads(row[0]) if row else None
 
     @contextmanager
     def connect(self):

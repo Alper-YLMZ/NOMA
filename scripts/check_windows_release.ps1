@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)]
     [string] $SetupPath,
+    [string] $PreviousSetupPath,
     [switch] $PurgeData
 )
 
@@ -10,6 +11,16 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw | ConvertFrom-Json).version
 $scratch = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
 $target = Join-Path $scratch ('noma-release-check-' + [Guid]::NewGuid().ToString('N'))
+
+if ($PreviousSetupPath) {
+    $oldSetup = (Resolve-Path -LiteralPath $PreviousSetupPath).Path
+    $old = Start-Process -FilePath $oldSetup -ArgumentList @('--silent', ('"' + $target + '"'), '--no-shortcut') -WindowStyle Hidden -PassThru -Wait
+    if ($old.ExitCode -ne 0) { throw 'Previous test installation failed.' }
+    $data = Join-Path $target 'data'
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    & (Join-Path $target 'runtime/python.exe') -c "from pathlib import Path; import sys; from backend.storage import Storage; from backend.studio import Studio; p=Path(sys.argv[1]); s=Storage(p/'noma.sqlite3'); s.save_chat({'messages':[{'role':'user','content':'Migration fixture'}]}); s.set('usage','documents'); Studio(p/'studio.sqlite3').create('Migration fixture'); (p/'models').mkdir(exist_ok=True); (p/'models'/'fixture.gguf').write_bytes(b'NOMA fixture')" $data
+    if ($LASTEXITCODE -ne 0) { throw 'Could not seed previous data.' }
+}
 
 $process = Start-Process -FilePath $setup -ArgumentList @('--silent', ('"' + $target + '"'), '--no-shortcut') -WindowStyle Hidden -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "Setup failed ($($process.ExitCode))." }
@@ -43,6 +54,13 @@ try {
     & (Join-Path $target 'runtime/python.exe') -c "import psutil, PIL, backend.server"
     if ($LASTEXITCODE -ne 0) { throw 'Packaged Python runtime cannot import the app.' }
 
+    & (Join-Path $target 'runtime/python.exe') (Join-Path $PSScriptRoot 'check_installed_app.py') $app
+    if ($LASTEXITCODE -ne 0) { throw 'Installed first-run or shutdown check failed.' }
+
+    if ($PreviousSetupPath) {
+        & (Join-Path $target 'runtime/python.exe') -c "from pathlib import Path; import sys; from backend.storage import Storage; from backend.studio import Studio; p=Path(sys.argv[1]); s=Storage(p/'noma.sqlite3'); assert s.get('usage')=='documents'; assert s.chat(s.chats()[0]['id'])['messages'][0]['content']=='Migration fixture'; assert Studio(p/'studio.sqlite3').list()[0]['title']=='Migration fixture'; assert (p/'models'/'fixture.gguf').read_bytes()==b'NOMA fixture'" (Join-Path $target 'data')
+        if ($LASTEXITCODE -ne 0) { throw 'Previous data did not survive the upgrade.' }
+    }
     New-Item -ItemType Directory -Path (Split-Path -Parent $sentinel) -Force | Out-Null
     [IO.File]::WriteAllText($sentinel, 'Preserved by the uninstaller.')
     [IO.File]::WriteAllText($otherFile, 'An unrelated file.')

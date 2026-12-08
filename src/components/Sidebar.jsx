@@ -12,6 +12,7 @@ import {
   Sparkle,
   ChatsCircle,
   FileDoc,
+  ImageSquare,
   Code,
 } from "@phosphor-icons/react";
 import { BrandMark } from "./BrandMark.jsx";
@@ -126,6 +127,15 @@ export function Sidebar({
         >
           <FileDoc size={19} />
           <span>Documents</span>
+        </button>
+        <button
+          className="text-button"
+          aria-label="Images"
+          title="Images"
+          onClick={() => setPanel("images")}
+        >
+          <ImageSquare size={19} />
+          <span>Images</span>
         </button>
         <button
           className="text-button"

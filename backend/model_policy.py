@@ -36,6 +36,9 @@ def resolve(profile, overrides, models, level, messages):
     chosen = overrides.get(level)
     if chosen and chosen in models:
         return models[chosen], "Modèle choisi pour ce niveau dans les réglages."
+    measured = profile.get("levels", {}).get(level, {})
+    if measured.get("model_id") in models:
+        return models[measured["model_id"]], "Recommandation mesurée pour ce niveau sur cet ordinateur."
     return route(profile, level, messages)
 
 

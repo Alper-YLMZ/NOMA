@@ -2,7 +2,9 @@
 
 L’API est désactivée par défaut. Dans **Réglages → API locale**, choisissez un port puis activez l’écoute. La clé reste locale et peut être renouvelée ; l’ancienne devient immédiatement invalide. Quitter NOMA désactive l’écoute. Aucun port de pare-feu n’est ouvert automatiquement.
 
-Cette V1 écoute en HTTP sur les interfaces IPv4 locales et refuse les clients dont l’adresse n’est ni privée ni loopback. Réservez-la à un réseau de confiance : HTTP ne chiffre pas la clé ni les messages. Ne la publiez pas sur Internet. Aucun accès aux discussions, fichiers, téléchargements ou réglages n’est exposé par cette API.
+Le réglage **Cet ordinateur** écoute sur `127.0.0.1`. **Réseau local** ouvre volontairement l’écoute aux interfaces IPv4. Dans ce second mode, NOMA écoute en HTTP sur les interfaces IPv4 locales et refuse les clients dont l’adresse n’est ni privée ni loopback. Réservez-la à un réseau de confiance : HTTP ne chiffre pas la clé ni les messages. Ne la publiez pas sur Internet. Aucun accès aux discussions, fichiers, téléchargements ou réglages n’est exposé par cette API.
+
+Le profil personnel de l’interface reste exclu des requêtes LAN. La clé est révélée depuis le panneau API à la demande. Le statut général de l’application ne la contient pas.
 
 ## Routes
 

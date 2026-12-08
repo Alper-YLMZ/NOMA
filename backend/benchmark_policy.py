@@ -34,7 +34,7 @@ def summary(record):
     return result
 
 
-def measured_choice(models, records, category, loaded=None):
+def measured_choice(models, records, category, loaded=None, *, include_backend=False):
     """Use like-for-like category evidence; don't equate untested with failure."""
     latest = {}
     for row in records:  # SQLite returns newest first.
@@ -42,17 +42,22 @@ def measured_choice(models, records, category, loaded=None):
             continue
         scores = row.get("quality", {}).get("categories", {})
         score = scores.get(category)
-        if score and score.get("total") and row["model_id"] not in latest:
-            latest[row["model_id"]] = (row, score)
-    candidates = [m for m in models if m["id"] in latest]
-    if len(candidates) < 2:
+        key = (row["model_id"], row.get("backend"))
+        if score and score.get("total") and key not in latest:
+            latest[key] = (row, score)
+    available = {model["id"]: model for model in models}
+    candidates = [key for key in latest if key[0] in available]
+    if len({key[0] for key in candidates}) < 2:
         return None
 
-    def rank(model):
-        row, score = latest[model["id"]]
+    def rank(key):
+        row, score = latest[key]
         accuracy = score["passed"] / score["total"]
-        switching = 0 if model["id"] == loaded else min(12, max(0, row.get("load_seconds") or 0))
+        switching = 0 if key[0] == loaded else min(12, max(0, row.get("load_seconds") or 0))
         return accuracy, utility(row) - switching
 
     winner = max(candidates, key=rank)
-    return winner if latest[winner["id"]][1]["passed"] > 0 else None
+    if not latest[winner][1]["passed"]:
+        return None
+    model = available[winner[0]]
+    return (model, winner[1]) if include_backend else model

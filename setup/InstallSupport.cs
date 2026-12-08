@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.5.0";
+    internal const string Version = "0.6.0";
     internal const string ManifestName = "install-manifest.json";
     const uint ShellItemUpdated = 0x00002000;
     const uint ShellUnicodePath = 0x0005;
@@ -196,6 +196,7 @@ internal static class InstallSupport {
         object link = type.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
         Type linkType = link.GetType();
         linkType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { executable });
+        linkType.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { "" });
         linkType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { root });
         linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(root, "NOMA.exe") + ",0" });
         linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
@@ -242,7 +243,7 @@ internal static class InstallSupport {
 
     // Stage first, then replace only validated program files. Roll back byte-for-byte
     // if copying or registration fails. data/ never enters the replacement set.
-    internal static void ReplaceFiles(string root, string staged, IEnumerable<string> files, Action register) {
+    internal static void ReplaceFiles(string root, string staged, IEnumerable<string> files, Action register, Action<int,int> copied = null) {
         root=Root(root); staged=Root(staged);
         var owned=new List<string>(files);
         var destinations=new List<string>();
@@ -271,6 +272,7 @@ internal static class InstallSupport {
                 // Record before opening: even a partially written file is restored.
                 changed.Add(owned[i]);
                 File.Copy(OwnedPath(staged,owned[i]),destination,true);
+                if(copied != null) copied(i + 1, owned.Count);
             }
             register();
         } catch(Exception failure) {

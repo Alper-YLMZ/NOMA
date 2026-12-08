@@ -1,0 +1,88 @@
+{
+  "name": "FLUX.2 klein 4B",
+  "license": "Apache-2.0",
+  "revision": "682da3a",
+  "models": [
+    {
+      "file": "flux-2-klein-4b-Q4_0.gguf",
+      "size": 2460378560,
+      "sha256": "d1023499ef3f2f82ff7c50e6778495195c1b6cc34835741778868428111f9ff4",
+      "url": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/3b1f5a9dc3abb32238b053aeb3d823c30afdacbd/flux-2-klein-4b-Q4_0.gguf"
+    },
+    {
+      "file": "Qwen3-4B-Q4_K_M.gguf",
+      "size": 2497281312,
+      "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+      "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf"
+    },
+    {
+      "file": "flux2-vae.safetensors",
+      "size": 336211292,
+      "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "url": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors"
+    }
+  ],
+  "runtimes": {
+    "cpu": {
+      "size": 20504647,
+      "sha256": "b4e99e64f7a6abd06f6d830716b522ce4c0ee6fbe824427e61fa3dca1ab19121",
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1204-682da3a/sd-master-682da3a-bin-win-cpu-x64.zip",
+      "files": {
+        "boringssl.txt": "86f839d5fd287d9b155ef222ba39ccda32e5515b4573a9a1f35b5db03ff7e0a3",
+        "ggml-base.dll": "e31953640da5b9904bd459dda25dfc0f933fb8bdf4cd3bb93513d56428e16f5d",
+        "ggml-cpu-alderlake.dll": "20bb758efb5e10f107c82568a9340635a3493b3525687f4b06e07980950fbad4",
+        "ggml-cpu-cannonlake.dll": "86013e8ad4cc6c54aed67145106d6ad9ad4915aaf133048b32e5c63a17e3ffa9",
+        "ggml-cpu-cascadelake.dll": "7619c7722e3d6e0116c5ed18507b9e85960fc24048975867932eeb133d438f21",
+        "ggml-cpu-haswell.dll": "ece85bfca319f0bc219693d0afaa8dcdcc863a89c9768ae25e845628be38b207",
+        "ggml-cpu-icelake.dll": "5e40ea39a1cd614eb13f380dd4740c06c6eb9c7b6e7ae8ae6d94de4c8724fb0b",
+        "ggml-cpu-sandybridge.dll": "0d80fe04bfd1f50677612ba5b48017723b075e3de1dd041f4efe0b8c2c7246d3",
+        "ggml-cpu-skylakex.dll": "570bf9ac1b0c421e7f8ad238992429ae2f6b3c914e6ac14f1e4149122f6ac777",
+        "ggml-cpu-sse42.dll": "b4cba06ae9392044f275c01f51e0030223a513330670ae18444b86db1d38ecd0",
+        "ggml-cpu-x64.dll": "7644c3205f0d4a1955ca5630602f2122fa046565e4e0afa400869cd23d0d0a71",
+        "ggml.dll": "3613fa7542b2ccd2ede3af6f09467557540e39e017a149e8b05b18c16e11ab16",
+        "ggml.txt": "bcd8ec749126d45cb06737d0690295d73df4b6e7e194205bcf91190368f27285",
+        "libsharpyuv.dll": "f00627c199b2b6c184761ab1d27ae293548fbffdaf58a6d4e5af26deb1d57a58",
+        "libwebm.txt": "17c029a902ad45a199dfe8e3a1c39305ab28d302b0703360c4a27351a4673dcb",
+        "libwebp.dll": "633404dbb6142f7e3934c36987418eb4f3cda059b0d099a3780728fa83fc4aaf",
+        "libwebp.txt": "17c029a902ad45a199dfe8e3a1c39305ab28d302b0703360c4a27351a4673dcb",
+        "libwebpdemux.dll": "aa8c835fa936b79ec1db436dee679b362027137ac6a85a2ddd7ca69ab8e53080",
+        "libwebpmux.dll": "314454966ef98725213fa1176c4c15504cb3edd9546e7e909297968acc1fba3b",
+        "sd-cli.exe": "2d2a2183e591bf994f7953132c0d1ddcd75fd3ee5c1a34422912e1384399c20b",
+        "stable-diffusion.cpp.txt": "4e76049398df734a97db46f3bd4b5cbc460cb5f6bfaf737cdc3d6fbb8ab3de27",
+        "stable-diffusion.dll": "00e57cac6d52a6defb7374947f4840f9ef9c33dc10465da5134a9d6e9c90cf99",
+        "webm.dll": "5468285b0ac9eaaa5bc1527ffe5965aea5692d9c0dfecfd860e7b8a9f7c58842"
+      }
+    },
+    "vulkan": {
+      "size": 32536929,
+      "sha256": "d78ffb51b56a9a37ff9536438c440f00a824ba8a2a509f64e92268b2d9709224",
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1204-682da3a/sd-master-682da3a-bin-win-vulkan-x64.zip",
+      "files": {
+        "boringssl.txt": "86f839d5fd287d9b155ef222ba39ccda32e5515b4573a9a1f35b5db03ff7e0a3",
+        "ggml-base.dll": "23f166aec9dcddf8d7738bc94efa4e8c441efc1eb0a500d1ea5e6ceef0b1f095",
+        "ggml-cpu-alderlake.dll": "e32ef4969fe7e2958d25153862f8353f3dcfac862abcceeffb4b5ba7ff95e908",
+        "ggml-cpu-cannonlake.dll": "0aca10960cc2d421fc6c1c9a226d60bd0fb68e3256f31840aaea15751f049a17",
+        "ggml-cpu-cascadelake.dll": "0be474cb019d12a97881db3d2fdec7c01af1fa62192eb7b78147a01701d4db22",
+        "ggml-cpu-haswell.dll": "d6d198a463e218436316ca700b5496aff96c5591e624f8697ab70f4461c4836e",
+        "ggml-cpu-icelake.dll": "4f28167145955d1626885f05234d5e8bf9aa868c3a383f2c5acf8dcddd47a74c",
+        "ggml-cpu-sandybridge.dll": "ee1d4296bf9f137b793875bbe5919df0c87bf9ae2c06bab5ae48be5b5171fbbb",
+        "ggml-cpu-skylakex.dll": "43dea6a854bf5d430f3ab3d4713ebb19f857dd6f000ae8a46d072edae218131d",
+        "ggml-cpu-sse42.dll": "666ef1f7450238d20d69da061e6693e300b920253cd7ed02b526ec82cb6a407a",
+        "ggml-cpu-x64.dll": "d651d3f8874289c28d8c9a16c6d0fdb2ecfa81b2255e1e7a4fded30436967e52",
+        "ggml-vulkan.dll": "8d814bde3c52a3779daa32487fdef81953e3eb8ad079a1537931aa84ab20c68e",
+        "ggml.dll": "f24d2cd847b55c0dac5178325bb5badea049e0d0cec54b7a25379303b87e3dc1",
+        "ggml.txt": "bcd8ec749126d45cb06737d0690295d73df4b6e7e194205bcf91190368f27285",
+        "libsharpyuv.dll": "e74e3a0f138baeb6eafa43644ee755f703fd8d7200bafc22865983a3b572deaf",
+        "libwebm.txt": "17c029a902ad45a199dfe8e3a1c39305ab28d302b0703360c4a27351a4673dcb",
+        "libwebp.dll": "5cbcf5f65be982c7e100bb8fd2f49b9b015e987f1a083c0776e6716d6753bc53",
+        "libwebp.txt": "17c029a902ad45a199dfe8e3a1c39305ab28d302b0703360c4a27351a4673dcb",
+        "libwebpdemux.dll": "b49220f2f3641759507ce7abacdf07ba8c275f8e0b81a7613a77f649c849043d",
+        "libwebpmux.dll": "9b07237081638cbd544c7afe6fb7b38403500216c7f358c55853df1fd742ee8a",
+        "sd-cli.exe": "873c1a5cfeb37df494851f1719cfcb360ba993a69d0315ab863111fe89102a65",
+        "stable-diffusion.cpp.txt": "4e76049398df734a97db46f3bd4b5cbc460cb5f6bfaf737cdc3d6fbb8ab3de27",
+        "stable-diffusion.dll": "9efe6b8c955e7761f7a3a7ae848aed333ece3aad09bc4766b43f28377b160041",
+        "webm.dll": "338d38760648496a5dcfec9973721e02e5d53d395abf472aa43ad914964a85b6"
+      }
+    }
+  }
+}

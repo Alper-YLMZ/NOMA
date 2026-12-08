@@ -1,5 +1,6 @@
 """Read-only checks on the exact public source allowlist. No uploads or model loading."""
 
+import csv
 import json
 import re
 
@@ -64,6 +65,24 @@ def main():
             for action in re.findall(r"uses:\s*([^\s#]+)", text):
                 if not action.startswith("./") and not re.fullmatch(r"[^@]+@[a-f0-9]{40}", action):
                     issues.append(f"Action not pinned to a full commit in {name}: {action}")
+    benchmark = ROOT / "benchmarks/results/desktop-0.6.0.csv"
+    public_columns = {
+        "model_id", "backend", "suite", "load_seconds", "elapsed_seconds", "first_token",
+        "tokens_per_second", "passed", "scored", "rss_peak_bytes", "available_min_bytes",
+        "gpu_process_memory_peak_bytes", "gpu_power_peak_w", "gpu_energy_j", "cpu_peak_c",
+        "gpu_peak_c", "sample_count",
+    }
+    with benchmark.open(encoding="utf-8", newline="") as stream:
+        table = csv.DictReader(stream)
+        if set(table.fieldnames or ()) != public_columns:
+            issues.append("Benchmark table must contain only approved aggregate columns.")
+        else:
+            for number, row in enumerate(table, 2):
+                if not all(re.fullmatch(r"[a-z0-9._-]{1,60}", row[k]) for k in ("model_id", "suite", "backend")) or any(
+                    value and not re.fullmatch(r"-?\d+(?:\.\d+)?", value)
+                    for key, value in row.items() if key not in ("model_id", "suite", "backend")
+                ):
+                    issues.append(f"Unexpected benchmark value on row {number}.")
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
     for name, pin in re.findall(
         r"^(psutil|Pillow)==([^\s]+)$",

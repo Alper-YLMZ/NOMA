@@ -22,6 +22,7 @@ def discover():
         arch=platform.machine(),
         battery=False,
     )
+    drivers = []
     battery = psutil.sensors_battery()
     result["battery"] = bool(battery and not battery.power_plugged)
     if os.name == "nt":
@@ -48,6 +49,10 @@ def discover():
                     with winreg.OpenKey(root, name) as key:
                         try:
                             desc = winreg.QueryValueEx(key, "DriverDesc")[0]
+                            try:
+                                drivers.append((desc, str(winreg.QueryValueEx(key, "DriverVersion")[0])))
+                            except OSError:
+                                pass
                             try:
                                 vram = winreg.QueryValueEx(key, "HardwareInformation.qwMemorySize")[
                                     0
@@ -81,6 +86,11 @@ def discover():
             sort_keys=True,
         ).encode()
     ).hexdigest()[:16]
+    adapters_for_cache = sorted((gpu["name"], gpu.get("vendor_id", 0), gpu.get("device_id", 0),
+                                 gpu.get("vram", 0), gpu.get("shared_memory_max", 0)) for gpu in result["gpu"])
+    result["calibration_signature"] = hashlib.sha256(json.dumps(
+        [result["fingerprint"], sorted(drivers), adapters_for_cache, platform.version()],
+        sort_keys=True).encode()).hexdigest()[:20]
     return result
 
 

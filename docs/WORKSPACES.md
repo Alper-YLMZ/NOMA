@@ -4,23 +4,52 @@
 
 Le bouton Web active la recherche pour le prochain message. Seule la question est utilisée pour interroger des fournisseurs connus. L’historique, les pièces jointes et le profil ne sont pas inclus dans la recherche. Les résultats retenus affichent leur URL et l’extrait reçu. Une recherche peut échouer ou donner une couverture insuffisante. Les réponses se fondent sur les extraits retenus et l’inférence s’effectue localement.
 
+Une question citant un DOI interroge le registre Crossref avec ce seul identifiant. Le résultat fournit des métadonnées bibliographiques, dont les auteurs et la date lorsqu’ils sont disponibles. La consultation du texte intégral dépend de l’éditeur.
+
 ## Documents
 
 Un brouillon peut être rédigé dans la vue Documents ou repris depuis une réponse du chat. L’export Word crée un DOCX éditable. Le PDF utilise un format A4 et une numérotation des pages. Les titres, listes, tableaux, liens HTTP et blocs de code sont exportés avec leur structure. L’export écrit le texte et ne reprend pas les images ni la mise en page d’un document importé.
 
-La lecture locale d’un PDF ou DOCX est accessible depuis Documents et depuis le trombone dans le chat. Seul un extrait est transmis au modèle local. Le lecteur ne fait pas d’OCR et ne reproduit pas les colonnes complexes ni les annotations. Un PDF verrouillé doit être ouvert au préalable avec un outil autorisé.
+La lecture locale d’un PDF ou DOCX est accessible depuis Documents et depuis le trombone dans le chat. Seul un extrait est transmis au modèle local. Les fractions, racines, puissances et indices usuels sont convertis en équations Word éditables. Dans le PDF, ces expressions sont transcrites en notation linéaire sélectionnable. Les expressions mathématiques non prises en charge conservent leur source. Le lecteur ne fait pas d’OCR et ne reproduit pas les colonnes complexes ni les annotations. Un PDF verrouillé doit être ouvert au préalable avec un outil autorisé.
 
 ## Studio
 
-Créez un projet ou importez des fichiers UTF-8 ou un dossier. Le Studio conserve les chemins relatifs dans sa copie et écarte notamment les caches, les répertoires de dépendances et les fichiers cachés. Le filtre de fichiers porte sur les chemins. Dans l’éditeur, Ctrl+S enregistre le fichier courant.
+Créez un projet ou importez des fichiers UTF-8 ou un dossier. Le Studio conserve les chemins relatifs dans sa copie et écarte notamment les caches, les répertoires de dépendances et les fichiers cachés. Pour un dépôt qui dépasse la capacité de la copie de travail (160 fichiers, 2 Mo de texte), filtrez les chemins à importer. Le choix se fait avant lecture du contenu. Le filtre de fichiers dans l’atelier porte aussi sur les chemins. Dans l’éditeur, Ctrl+S enregistre le fichier courant.
 
-Cochez les fichiers que le modèle peut lire et décrivez la tâche. **Analyser** produit un plan consultable dans Revue. Vous pouvez joindre ce plan à une demande de modification. **Modifier** propose des changements et affiche un diff par fichier. Appliquez seulement les fichiers choisis. Les changements restants restent en revue jusqu’à la prochaine opération sur les fichiers. L’Historique conserve jusqu’à 12 révisions par projet, et une restauration préserve la version qu’elle remplace. L’export ZIP contient la copie de travail active.
+Cochez les fichiers que le modèle peut lire et décrivez la tâche. Si les sources sélectionnées dépassent le budget de contexte, Studio recherche des extraits liés aux termes de la demande. Pour un extrait, le modèle doit proposer un remplacement dont le texte d’origine est unique dans le fichier. Le reste du fichier est conservé dans la révision. **Analyser** produit un plan consultable dans Revue. Vous pouvez joindre ce plan à une demande de modification. **Modifier** propose des changements et affiche un diff par fichier. Appliquez seulement les fichiers choisis. Les changements restants restent en revue jusqu’à la prochaine opération sur les fichiers. L’Historique conserve jusqu’à 12 révisions par projet, et une restauration préserve la version qu’elle remplace. L’export ZIP contient la copie de travail active.
 
 Le Studio dispose de ses propres discussions, regroupées par projet. Rouvrez une discussion pour retrouver ses demandes et résultats ou poursuivre la tâche. La requête suivante voit un résumé borné des deux derniers échanges et les fichiers cochés à cet instant. L’historique du chat principal reste distinct.
 
-Les fichiers et les propositions sont stockés dans une base locale distincte. Un chemin est une clé du projet dans la base. Il ne donne aucun accès au disque en dehors du studio. Le modèle ne reçoit que les fichiers cochés. Python et JSON ont un contrôle de syntaxe. Le Studio ne dispose pas de terminal, de réseau, d’installation de paquets ni d’exécution du code proposé. Le ZIP contient du code texte et son exécution reste une action distincte.
+Les fichiers et les propositions sont stockés dans une base locale distincte. Un chemin est une clé du projet dans la base. Il ne donne aucun accès au disque en dehors du studio. Le modèle reçoit les sources cochées et un aperçu structurel borné du projet. Python et JSON ont un contrôle de syntaxe.
 
-### Extensions Studio
+**Importer une carte Graphify** lit un `graph.json` choisi dans le navigateur. Les chemins doivent correspondre à ceux de la copie Studio. Les symboles et relations entre ces fichiers forment une carte Markdown consultable. Cochez-la pour la transmettre au modèle avec une demande. Le fichier Graphify d’origine reste sur le disque.
+
+### Terminal et autorisations
+
+Dans **Terminal**, utilisez `map` pour voir les symboles et imports, `cat fichier` pour lire une source, `git diff` et `git log` pour examiner les révisions. Le bouton Git exporte l’historique conservé. Pour en faire un dépôt, exécutez `git clone projet.bundle mon-projet` avec Git sur votre machine.
+
+| Permission du projet | Opérations disponibles |
+| --- | --- |
+| Lecture seule | Inspection des fichiers et de la structure. Les écritures et les exécutions sont bloquées. |
+| Manuelle | L’utilisateur lance les commandes et applique les changements depuis la revue. |
+| Espace de travail | Le cycle de développement peut proposer, tester et appliquer un changement dans la copie du projet. |
+| Étendue | Le cycle exige aussi une relecture favorable par un autre modèle préparé avant de tester et d’appliquer la proposition. |
+
+La révision du projet change lors d’une révocation. Les propositions antérieures sont alors invalidées. Pour le développement automatique, ajoutez des tests de référence au projet. En cas d’échec, la boucle transmet la sortie au modèle et tente une correction. La demande, les fichiers choisis, le numéro de tentative et la proposition sont sauvegardés. Après fermeture, rouvrez la discussion et sélectionnez **Reprendre la tâche**. Après trois tentatives, elle rend la main. Le passage des tests couvre uniquement ce qu’ils vérifient.
+
+- **JavaScript** utilise QuickJS dans un Web Worker. `run fichier.js` exécute un module local et `test` lance les fichiers `.test.js`, `.spec.js` et leurs équivalents MJS. Les sorties de console et les assertions sont disponibles.
+- **Compilation**. `build src/main.ts` résout les imports relatifs de la copie de travail et produit un module `.mjs` téléchargeable, avec esbuild et WebAssembly. Le compilateur transforme JS, JSX, TS et TSX. La vérification statique des types TypeScript nécessite un outil distinct.
+- **Python** utilise CPython dans Wasmtime. `python fichier.py` lance un script, `compile fichier.py` vérifie sa compilation et `test-python` découvre les tests unittest. Le projet et la bibliothèque standard sont montés en lecture seule. La durée maximale d’une commande Python est de 45 secondes.
+- **Dépendances** accepte sur confirmation une petite roue Python pure locale `py3-none-any`. Studio contrôle le contenu des sources et les empreintes RECORD. L’origine de la roue reste à vérifier par la personne qui la fournit.
+- **Aperçu HTML** affiche le document statique dans un cadre isolé. Pour les chaînes natives, le réseau ou les applications demandant un terminal système, exportez le projet et utilisez vos outils locaux.
+
+En autorisation étendue, une commande de test, de compilation ou d’exécution passe aussi devant le vérificateur indépendant. Le journal conserve sa décision et la fin de la sortie. Une modification de la révision entre deux étapes invalide l’approbation.
+
+## Images locales
+
+Après le calibrage, l’espace Images propose de préparer FLUX.2 klein 4B sur les machines disposant d’au moins 16 Gio de RAM. Le premier téléchargement facultatif représente environ 5,3 Go. Un rendu demande 9 Gio de RAM disponibles au démarrage. La galerie conserve localement les PNG de 512 × 512 pixels. Le moteur utilise quatre étapes de diffusion. La préparation des poids demande Internet. Le rendu utilise le PC.
+
+## Extensions Studio
 
 L’onglet Extensions contient trois procédures intégrées. Pour ajouter une procédure, collez son manifeste JSON dans le formulaire, relisez ses consignes et sélectionnez-la depuis le projet. L’ajout et la sélection n’envoient aucun fichier au modèle. Seule la demande explicite utilise la procédure et les fichiers cochés. Ce premier format contient six champs obligatoires et se conserve localement.
 
