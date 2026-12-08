@@ -36,4 +36,7 @@ validation/**
 graphify-out/
 .graphify/
 .graphify-local/
-.codex/hooks.json
+.codex/
+.openai/
+.openia/
+.agents/

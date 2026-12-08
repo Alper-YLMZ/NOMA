@@ -15,6 +15,11 @@ NOMA est sous licence MIT. Cette licence ne remplace pas celles des composants e
 | Marked | MIT | https://github.com/markedjs/marked |
 | KaTeX | MIT | https://github.com/KaTeX/KaTeX |
 | DOMPurify | Apache-2.0 ou MPL-2.0 | https://github.com/cure53/DOMPurify |
+| docx | MIT | https://github.com/dolanmiu/docx |
+| pdfmake | MIT | https://github.com/bpampuch/pdfmake |
+| PDF.js | Apache-2.0 | https://github.com/mozilla/pdf.js |
+| fflate | MIT | https://github.com/101arrowz/fflate |
+| Roboto (PDF) | SIL OFL 1.1 | https://github.com/googlefonts/roboto-3-classic |
 
 Les modèles Qwen3.5, SmolLM2/3, Granite et Ministral du catalogue portent une licence Apache-2.0 ; Phi-4-mini-instruct porte une licence MIT. Les fiches de chaque fichier et les révisions exactes sont référencées dans `backend/catalogue.json`. Les conversions GGUF Unsloth ne changent pas la licence du modèle d’origine.
 

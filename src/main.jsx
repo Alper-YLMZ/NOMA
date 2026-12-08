@@ -5,6 +5,7 @@ import "./styles.css";
 import "./workspace.css";
 import "./themes.css";
 import "./polish.css";
+import "./workbench.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

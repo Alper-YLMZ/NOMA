@@ -8,7 +8,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORIES = (
     ".github",
-    ".openai",
     "backend",
     "benchmarks",
     "docs",
@@ -47,6 +46,10 @@ FILES = (
 
 PRIVATE_PARTS = {
     "__pycache__",
+    ".agents",
+    ".codex",
+    ".openai",
+    ".openia",
     ".git",
     ".venv",
     "node_modules",
@@ -111,7 +114,7 @@ def source_files(root=ROOT):
 
 
 def main():
-    destination = ROOT / "release" / "NOMA-Source-0.3.2.zip"
+    destination = ROOT / "release" / "NOMA-Source-0.4.1.zip"
     if destination.exists():
         raise SystemExit("Cette archive existe déjà ; utilisez une nouvelle version.")
     destination.parent.mkdir(exist_ok=True)

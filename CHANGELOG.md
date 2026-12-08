@@ -1,5 +1,19 @@
 # Historique des versions
 
+## 0.4.1 — Analyse et révisions dans le Studio
+
+- Analyse locale avec un plan réutilisable pour une demande de modification.
+- Revue colorée par fichier et application partielle des propositions.
+- Historique restaurable, filtre du projet, import de dossiers et raccourci d’enregistrement.
+- Extensions déclaratives versionnées, trois procédures intégrées et import de manifestes local.
+- Vues du Studio avec transitions brèves et respect de la préférence de réduction des animations.
+
+## 0.4.0 — Web, Documents et Studio
+
+- Recherche Web parallèle avec délais bornés, tri par sujet et sources consultables. Documentation Python, index des versions Node.js et flux d’actualité disponibles selon la question.
+- Brouillon Markdown enregistré sur l’appareil, export Word éditable et PDF paginé, lecture locale d’extraits PDF et DOCX. La lecture exige du texte sélectionnable dans les PDF.
+- Studio de développement local avec fichiers sélectionnés, propositions relues avant application, vérification statique Python et JSON, annulation et export ZIP.
+
 ## 0.3.2 — ergonomie et essais de mécanique
 
 - Ruban redessiné sur un contour commun, exports Windows et logo de l’application issus du SVG de référence.
