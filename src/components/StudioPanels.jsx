@@ -8,6 +8,32 @@ import {
 } from "@phosphor-icons/react";
 import { Markdown } from "./Markdown.jsx";
 
+export function StudioConversation({ thread, proposal, onReview }) {
+  return (
+    <div className="studio-conversation">
+      <h3>{thread?.title || "Nouvelle discussion"}</h3>
+      {thread?.turns.map((turn) => (
+        <article key={turn.proposal_id} className="studio-turn">
+          <p className="studio-turn-task">{turn.task}</p>
+          <div className="studio-turn-answer">
+            <strong>{turn.kind === "plan" ? "Analyse" : "Proposition"}</strong>
+            <Markdown text={turn.summary} />
+            {turn.paths.length > 0 && (
+              <p className="studio-turn-paths">{turn.paths.join(" · ")}</p>
+            )}
+            {turn === thread.turns.at(-1) &&
+              proposal?.thread_id === thread.id && (
+                <button type="button" className="secondary" onClick={onReview}>
+                  <GitDiff size={17} /> Ouvrir la revue
+                </button>
+              )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export function StudioReview({
   proposal,
   unavailable,

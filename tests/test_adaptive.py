@@ -7,7 +7,7 @@ from backend.backends import candidates
 from backend.engine import MODES
 from backend.hardware import GIB, recommend
 from backend.model_policy import alternatives, resolve, limits
-from backend.routing import estimate_effort, route
+from backend.routing import automatic_reflection_budget, clarification, estimate_effort, route
 from backend.storage import Storage
 
 MODELS = json.loads(
@@ -31,9 +31,25 @@ class AdaptiveTests(unittest.TestCase):
         for prompt in [
             "Quelle force pour 2 kg à 3 m/s² ?",
             "Énergie d’un ressort de raideur 200 N/m ?",
-            "Aide-moi en mécanique.",
+            "Aide-moi en mécanique : dimensionne ce levier.",
         ]:
             self.assertIn(estimate_effort(prompt)[0], ["reflect", "deep"])
+
+    def test_generic_math_help_after_greeting_asks_for_the_exercise(self):
+        greeting = [{"role": "user", "content": "Salut"}, {"role": "assistant", "content": "Bonjour !"}]
+        request = {"role": "user", "content": "aide moi en math"}
+        self.assertIn("énoncé", clarification([*greeting, request]))
+        self.assertIsNone(clarification([{"role": "user", "content": "Comment résoudre 3x=9 ?"}, request]))
+        self.assertIsNone(clarification([{"role": "user", "content": "Aide-moi en maths : résous x² = 9."}]))
+        self.assertEqual(estimate_effort(request["content"])[0], "comfort")
+        self.assertEqual(estimate_effort("Résous 2x = 10.")[0], "reflect")
+
+    def test_auto_reflection_budget_uses_speed_without_changing_manual_modes(self):
+        self.assertEqual(automatic_reflection_budget(20), 240)
+        self.assertEqual(automatic_reflection_budget(3), 96)
+        self.assertEqual(automatic_reflection_budget(None), 192)
+        self.assertEqual(automatic_reflection_budget(float("nan")), 192)
+        self.assertEqual(MODES["deep"]["budget"], -1)
 
     def test_short_arithmetic_prefers_reasoning_without_overriding_explicit_instant(self):
         profile = dict(model=MODELS["9b"], fast_model=MODELS["ministral-3b"])

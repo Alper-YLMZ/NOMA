@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.5.0 — Discussions Studio, routage et installation
+
+- Historique des discussions du Studio par projet, avec reprise d’une tâche précédente.
+- Les demandes d’aide sans énoncé déclenchent une question de précision en mode Automatique. Pour un exercice en mode Réfléchi automatique, le budget de réflexion interne tient compte du débit de la machine.
+- Si un modèle termine son raisonnement sans afficher de réponse, NOMA tente une réponse directe une fois.
+- Texte de l’interface agrandi et installateur repensé pour les écrans à forte mise à l’échelle.
+- Le désinstalleur conserve les données par défaut. La suppression des données est proposée avec confirmation.
+- Le setup retrouve la dernière installation enregistrée et vérifie que les raccourcis pointent vers le lanceur installé.
+
 ## 0.4.1 — Analyse et révisions dans le Studio
 
 - Analyse locale avec un plan réutilisable pour une demande de modification.

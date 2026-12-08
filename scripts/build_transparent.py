@@ -123,6 +123,7 @@ def main(destination=None):
         common
         + [
             "/out:" + str(app / "Uninstall.exe"),
+            "/reference:System.Drawing.dll",
             "/reference:System.Web.Extensions.dll",
             str(ROOT / "setup/Uninstaller.cs"),
             str(ROOT / "setup/InstallSupport.cs"),

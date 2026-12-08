@@ -203,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(service.studio.create(data.get("title")))
                 if action == "open":
                     return self.reply(service.studio.state(data["id"]))
+                if action == "thread":
+                    return self.reply(service.studio.thread(data["id"], data.get("thread_id")))
                 if action == "propose":
                     return self.reply(service.studio_proposal(data))
                 if action == "install-extension":

@@ -23,6 +23,30 @@ MECHANICS = re.compile(
     r"freinage|acc[ée]l[ée]ration)\b|\d\s*(?:N[·⋅.]m|km/h|rad/s\b)",
     re.I,
 )
+GREETING = re.compile(r"(?:bonjour|salut|hello|merci|bonsoir|coucou)[\s!?.]*", re.I)
+UNSPECIFIED_HELP = re.compile(
+    r"(?:aide[ -]moi|(?:peux[- ]tu|tu peux) m['’]aider|j['’]ai besoin d['’]aide)"
+    r"\s+(?:en|avec (?:les?|la))\s+"
+    r"(?P<subject>math(?:s|ématiques?)?|physique|mécanique|mecanique|code|programmation)"
+    r"(?:\s+(?:svp|stp|s['’]il (?:te|vous) pla[iî]t))?[\s!?.]*",
+    re.I,
+)
+FORMAL_TASK = re.compile(r"\b(?:résous|résoudre|simplifie|factorise|dérive|intègre)\b.*(?:\d|[=∫∑√])", re.I)
+
+
+def clarification(messages):
+    """Only intercept a generic opening, with no substantive user turn to refer to."""
+    match = UNSPECIFIED_HELP.fullmatch(messages[-1]["content"].strip())
+    if not match or any(
+        entry["role"] == "user" and not GREETING.fullmatch(entry["content"].strip())
+        and not UNSPECIFIED_HELP.fullmatch(entry["content"].strip())
+        for entry in messages[:-1]
+    ):
+        return None
+    subject = match["subject"].lower()
+    if subject in ("code", "programmation"):
+        return "Bien sûr. Qu’essaies-tu de faire ? Colle ton code ou le message d’erreur si tu en as un."
+    return "Bien sûr. Envoie-moi l’énoncé ou dis-moi quel chapitre te pose problème. On peut le faire ensemble, étape par étape."
 
 
 def route(profile, mode, messages):
@@ -33,6 +57,8 @@ def route(profile, mode, messages):
         return primary, "Un seul modèle validé pour cet ordinateur."
     if mode == "instant":
         return fast, "Le mode Instantané privilégie le modèle léger."
+    if mode == "comfort" and UNSPECIFIED_HELP.fullmatch(question.strip()):
+        return fast, "La demande est générale ; le profil léger suffit."
     if (
         mode in ("reflect", "deep")
         or COMPLEX.search(question)
@@ -47,15 +73,17 @@ def route(profile, mode, messages):
 def estimate_effort(question):
     """A bounded, explainable estimate; never an assertion of model certainty."""
     text = question.lower().strip()
-    if re.fullmatch(r"(bonjour|salut|hello|merci|bonsoir|coucou)[\s!?.]*", text):
+    if GREETING.fullmatch(text):
         return "instant", "Un échange court ne nécessite pas de calcul approfondi."
+    if UNSPECIFIED_HELP.fullmatch(text):
+        return "comfort", "Cette demande générale ne nécessite pas de raisonnement approfondi."
     deep = re.search(
         r"(en profondeur|approfondi|architecture|audit|démontre|démontr|preuve|stratégie|optimis|optimiser|théorème|plusieurs contraintes|étape par étape)",
         text,
     )
     if deep or len(text) > 4000:
         return "deep", "La demande comporte une analyse poussée ou plusieurs étapes."
-    if COMPLEX.search(text) or MECHANICS.search(text) or len(text) > 1100 or ARITHMETIC.search(text):
+    if COMPLEX.search(text) or MECHANICS.search(text) or len(text) > 1100 or ARITHMETIC.search(text) or FORMAL_TASK.search(text):
         return (
             "reflect",
             "Le calcul, le code ou la comparaison mérite une vérification plus attentive.",
@@ -65,6 +93,13 @@ def estimate_effort(question):
     ):
         return "instant", "La demande est courte et ciblée."
     return "comfort", "Un échange courant convient au profil équilibré."
+
+
+def automatic_reflection_budget(tokens_per_second):
+    """Reserve time for the visible answer in Automatic's intermediate mode."""
+    if not isinstance(tokens_per_second, (int, float)) or not 1 <= tokens_per_second <= 1000:
+        return 192
+    return max(96, min(768, round(tokens_per_second * 12)))
 
 
 def task_category(messages):

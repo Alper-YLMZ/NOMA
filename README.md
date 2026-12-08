@@ -4,7 +4,7 @@
 <h1 align="center">NOMA</h1>
 <p align="center"><strong>A local AI assistant that adapts to your Windows PC.</strong></p>
 <p align="center">
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.5.0"><strong>Download for Windows</strong></a> ·
   <a href="./README.fr.md">Français</a> ·
   <a href="./docs/BUILD.md">Build from source</a> ·
   <a href="./CHANGELOG.md">Changelog</a>
@@ -17,12 +17,12 @@
 NOMA measures compatible models on your computer, then adjusts which model and response mode it uses for each task. On the same laptop, a quick rewrite can use a lighter model while a mechanics question can use a more capable one. You can try alternatives for each mode and return to the calibrated recommendations at any time.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Alper-YLMZ/NOMA/main/docs/images/models.webp" alt="NOMA settings showing model recommendations and alternatives by response mode">
+  <img src="./docs/images/noma-chat-0.5.0.jpg" width="960" alt="NOMA 0.5.0 in the Iris theme, answering a mechanics question with a rendered equation and the selected response mode">
 </p>
 
 ## Get started
 
-1. Download `NOMA-Setup.exe` and `SHA256SUMS.txt` from the [Windows preview](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.4.1).
+1. Download `NOMA-Setup.exe` and `SHA256SUMS.txt` from the [Windows preview](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.5.0).
 2. Verify the setup hash, install and run the first-launch calibration. Internet access is needed for the initial engine and model downloads.
 3. Use **Automatic** in chat. Check **Settings → Calibration and benchmarks** to see how compatible models performed on your computer.
 
