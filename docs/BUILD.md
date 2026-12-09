@@ -19,6 +19,15 @@ npm run build
 
 The test instance opens its local interface in a browser window. First-run calibration downloads the inference runtime and selected models. The automated test suite runs without model weights.
 
+## Try the Windows portable edition
+
+1. Download `NOMA-V1-Windows-x64.zip` and `SHA256SUMS.txt` from the same [GitHub release](https://github.com/Alper-YLMZ/NOMA/releases). In PowerShell, run `Get-FileHash .\NOMA-V1-Windows-x64.zip -Algorithm SHA256` in the download folder. Compare the hash with the ZIP’s line in `SHA256SUMS.txt`; do not proceed if they differ.
+2. Extract the entire ZIP. In the extracted `NOMA` folder, open `NOMA.exe`. Keep the other extracted files next to it rather than copying the executable by itself.
+3. Choose Quick calibration (**Rapide · préparer la discussion**). The first calibration needs internet access to download the runtime and selected models.
+4. When calibration finishes, start a conversation in **Automatic** (**Automatique**) and send a short question to get your first local reply.
+
+By default, the portable launcher stores its data in the `data` folder next to `NOMA.exe`.
+
 ## Run the checks
 
 ```powershell
