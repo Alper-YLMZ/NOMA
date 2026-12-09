@@ -66,3 +66,14 @@ export function documentPreviewBody(title, text) {
   }
   return text;
 }
+
+export function cleanDocumentSuggestion(title, original, answer) {
+  const text = draftFromAnswer(answer).text;
+  if (
+    !title.trim() ||
+    !original ||
+    documentPreviewBody(title, original) !== original
+  )
+    return text;
+  return documentPreviewBody(title, text);
+}

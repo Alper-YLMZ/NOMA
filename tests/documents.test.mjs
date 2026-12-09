@@ -7,6 +7,7 @@ import {
   documentStyle,
   draftFromAnswer,
   replaceDocumentPassage,
+  cleanDocumentSuggestion,
 } from "../src/lib/documentDraft.js";
 
 const source = [
@@ -45,6 +46,25 @@ test("a rewrite only replaces the selected range and protects the draft limit", 
       size: 11,
       align: "left",
     },
+  );
+});
+
+test("a model-generated heading cannot duplicate the document title inside a rewrite", () => {
+  assert.equal(
+    cleanDocumentSuggestion(
+      "Rapport",
+      "Phrase initiale",
+      "# Rapport\n\nPhrase révisée",
+    ),
+    "Phrase révisée",
+  );
+  assert.equal(
+    cleanDocumentSuggestion(
+      "Rapport",
+      "# Rapport\n\nTexte",
+      "# Rapport\n\nTexte révisé",
+    ),
+    "# Rapport\n\nTexte révisé",
   );
 });
 
