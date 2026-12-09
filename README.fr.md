@@ -17,6 +17,8 @@ NOMA fait tourner des modèles d’IA sur votre ordinateur. Au premier lancement
 2. Installez NOMA, choisissez votre thème et lancez le calibrage. Le parcours **rapide** prépare une sélection réduite. Le parcours **complet** annonce le téléchargement estimé et teste chaque modèle et moteur admissible sur votre PC.
 3. Posez une question en mode **Automatique**. Dans les réglages, consultez les performances mesurées, essayez une alternative par niveau de réflexion ou rétablissez les recommandations.
 
+Vous utilisez le ZIP plutôt que l’installateur ? Consultez les [étapes pour la version portable sous Windows](docs/BUILD.md#try-the-windows-portable-edition) (en anglais).
+
 ## Les espaces de travail
 
 | Espace | Utilisation |
