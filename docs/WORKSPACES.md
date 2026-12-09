@@ -8,7 +8,11 @@ Une question citant un DOI interroge le registre Crossref avec ce seul identifia
 
 ## Documents
 
-Un brouillon peut être rédigé dans la vue Documents ou repris depuis une réponse du chat. L’export Word crée un DOCX éditable. Le PDF utilise un format A4 et une numérotation des pages. Les titres, listes, tableaux, liens HTTP et blocs de code sont exportés avec leur structure. L’export écrit le texte et ne reprend pas les images ni la mise en page d’un document importé.
+Ouvrez **Rédaction** pour créer un brouillon ou retravailler une réponse du chat. La barre d’outils permet de choisir une police, une taille et un alignement pour le document, et d’appliquer des styles au passage sélectionné. L’aperçu à côté du brouillon montre la mise en forme.
+
+Sélectionnez un passage, puis choisissez **Proposer une réécriture**. Une consigne facultative guide le modèle local. Comparez les deux versions et appliquez la proposition si elle vous convient. Vous pouvez aussi partir d’un brouillon vide en donnant une consigne. Pour conserver le résultat et la mise en forme sur cet appareil, utilisez **Enregistrer le brouillon**.
+
+L’export Word crée un DOCX éditable. Le PDF utilise un format A4 et une numérotation des pages. Les titres, listes, tableaux, liens HTTP et blocs de code sont exportés avec leur structure. Les polices standard du PDF peuvent utiliser Roboto pour les caractères hors du jeu de base. L’export écrit le texte et conserve la mise en forme du brouillon. La lecture d’un fichier importé extrait son texte.
 
 La lecture locale d’un PDF ou DOCX est accessible depuis Documents et depuis le trombone dans le chat. Seul un extrait est transmis au modèle local. Les fractions, racines, puissances et indices usuels sont convertis en équations Word éditables. Dans le PDF, ces expressions sont transcrites en notation linéaire sélectionnable. Les expressions mathématiques non prises en charge conservent leur source. Le lecteur ne fait pas d’OCR et ne reproduit pas les colonnes complexes ni les annotations. Un PDF verrouillé doit être ouvert au préalable avec un outil autorisé.
 
@@ -21,6 +25,14 @@ Cochez les fichiers que le modèle peut lire et décrivez la tâche. Si les sour
 Le Studio dispose de ses propres discussions, regroupées par projet. Rouvrez une discussion pour retrouver ses demandes et résultats ou poursuivre la tâche. La requête suivante voit un résumé borné des deux derniers échanges et les fichiers cochés à cet instant. L’historique du chat principal reste distinct.
 
 Les fichiers et les propositions sont stockés dans une base locale distincte. Un chemin est une clé du projet dans la base. Il ne donne aucun accès au disque en dehors du studio. Le modèle reçoit les sources cochées et un aperçu structurel borné du projet. Python et JSON ont un contrôle de syntaxe.
+
+### Créer et lancer un jeu 2D
+
+Créez un projet vide, puis ouvrez **Discussion → Créer des fichiers** pour partir d’une idée. Cette action ajoute des fichiers et protège les noms existants. Pour améliorer ensuite un fichier, sélectionnez-le dans **Atelier**, puis choisissez **Modifier**.
+
+Pour un Snake ou un autre jeu sur grille, choisissez **Créer un jeu 2D**, relisez la proposition et appliquez le fichier `.game.js`. Ouvrez **Jeu 2D → Jouer**. Le clavier et les boutons de l’interface transmettent uniquement cinq commandes. Le jeu tourne dans QuickJS isolé. Le navigateur dessine les cellules reçues. L’accès étendu conserve la relecture indépendante, et la lecture seule bloque le lancement.
+
+Un fichier `.game.js` définit `globalThis.studioGame = (keys) => ({ cells, score, message })`. Chaque cellule est un triplet `[x, y, couleur]`. Les coordonnées vont de 0 à 23 et la couleur de 0 à 5. Le moteur appelle la fonction à intervalle régulier avec un tableau de touches parmi `up`, `down`, `left`, `right` et `start`. Conservez l’état entre les appels. L’aperçu HTML de l’Atelier reste statique. Les jeux qui dépendent du DOM ou d’une bibliothèque externe peuvent être exportés vers un autre environnement.
 
 **Importer une carte Graphify** lit un `graph.json` choisi dans le navigateur. Les chemins doivent correspondre à ceux de la copie Studio. Les symboles et relations entre ces fichiers forment une carte Markdown consultable. Cochez-la pour la transmettre au modèle avec une demande. Le fichier Graphify d’origine reste sur le disque.
 

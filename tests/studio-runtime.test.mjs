@@ -27,8 +27,43 @@ test("Graphify import keeps matched paths and structural fields only", () => {
 import assert from "node:assert/strict";
 import { newQuickJSWASMModuleFromVariant } from "quickjs-emscripten-core";
 import variant from "@jitl/quickjs-wasmfile-release-sync";
-import { executeProject } from "../src/lib/studioRuntime.js";
+import { executeProject, openGame } from "../src/lib/studioRuntime.js";
 const module = await newQuickJSWASMModuleFromVariant(variant);
+test("A game accepts bounded input, retains state and receives no browser APIs", () => {
+  const game = openGame(
+    module,
+    `
+    assert([typeof fetch, typeof document, typeof process, typeof WebSocket].every(v => v === "undefined"));
+    let x = 0;
+    globalThis.studioGame = keys => {
+      assert(keys.every(k => k === "right" || k === "start"));
+      if (keys.includes("start")) x = 0;
+      if (keys.includes("right")) x++;
+      return { cells: [[x, 0, 1]], score: x, message: "Ready" };
+    };
+  `,
+  );
+  try {
+    assert.equal(game.frame(["right", "right", "unknown"]).score, 1);
+    assert.deepEqual(game.frame(["right"]).cells, [[2, 0, 1]]);
+    assert.equal(game.frame(["start"]).score, 0);
+  } finally {
+    game.close();
+  }
+});
+test("Games reject invalid output and interrupt a runaway frame", () => {
+  for (const [source, expected] of [
+    ["() => ({ cells: [[24, 0, 1]] })", /grille invalide/],
+    ["() => { for (;;) {} }", /interrupted/],
+  ]) {
+    const game = openGame(module, "globalThis.studioGame = " + source);
+    try {
+      assert.throws(() => game.frame([]), expected);
+    } finally {
+      game.close();
+    }
+  }
+});
 test("Studio executes project modules and streams output", () => {
   const files = {
     "src/math.js": "export const square = n => n*n",

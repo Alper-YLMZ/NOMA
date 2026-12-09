@@ -7,6 +7,10 @@ export function executeProject(
   write,
   deadline = Date.now() + 10000,
 ) {
+  startProject(module, files, entry, write, deadline).close();
+}
+
+function startProject(module, files, entry, write, deadline) {
   const runtime = module.newRuntime();
   runtime.setMemoryLimit(24 * 1024 * 1024);
   runtime.setMaxStackSize(256 * 1024);
@@ -42,7 +46,12 @@ export function executeProject(
     }
     return result.value;
   }
-  let moduleResult;
+  const close = () => {
+    context.dispose();
+    runtime.dispose();
+  };
+  let moduleResult,
+    ready = false;
   try {
     evaluate(
       `globalThis.console = Object.freeze({log: (...v) => __print(v.map(String).join(" ").slice(0,1500)), error: (...v) => __print(v.map(String).join(" ").slice(0,1500))});
@@ -68,9 +77,78 @@ export function executeProject(
       throw new Error(String(error?.message ?? error).slice(0, 1000));
     }
     if (!state.notAPromise) state.value.dispose();
+    ready = true;
+    return {
+      close,
+      evaluate(source, budget) {
+        deadline = Date.now() + budget;
+        const value = evaluate(source, "studio-frame", "global");
+        try {
+          return context.getString(value).slice(0, 16000);
+        } finally {
+          value.dispose();
+        }
+      },
+    };
   } finally {
     moduleResult?.dispose();
-    context.dispose();
-    runtime.dispose();
+    if (!ready) close();
+  }
+}
+
+const KEY_NAMES = new Set(["up", "down", "left", "right", "start"]);
+
+export function openGame(module, source) {
+  const guest = startProject(
+    module,
+    { "game.js": source },
+    "game.js",
+    () => {},
+    Date.now() + 1500,
+  );
+  try {
+    if (guest.evaluate("typeof globalThis.studioGame", 60) !== "function")
+      throw new Error("Le jeu doit définir globalThis.studioGame.");
+    return {
+      close: guest.close,
+      frame(keys) {
+        const input = [...new Set(keys)].filter((key) => KEY_NAMES.has(key));
+        const scene = JSON.parse(
+          guest.evaluate(
+            `JSON.stringify(globalThis.studioGame(${JSON.stringify(input)}))`,
+            60,
+          ),
+        );
+        if (
+          !scene ||
+          !Array.isArray(scene.cells) ||
+          scene.cells.length > 576 ||
+          !scene.cells.every(
+            (cell) =>
+              Array.isArray(cell) &&
+              cell.length === 3 &&
+              cell.every(Number.isInteger) &&
+              cell[0] >= 0 &&
+              cell[0] < 24 &&
+              cell[1] >= 0 &&
+              cell[1] < 24 &&
+              cell[2] >= 0 &&
+              cell[2] < 6,
+          )
+        )
+          throw new Error("Le jeu a renvoyé une grille invalide.");
+        return {
+          cells: scene.cells,
+          score: Number.isSafeInteger(scene.score) ? scene.score : 0,
+          message:
+            typeof scene.message === "string"
+              ? scene.message.slice(0, 120)
+              : "",
+        };
+      },
+    };
+  } catch (error) {
+    guest.close();
+    throw error;
   }
 }

@@ -2,10 +2,16 @@ import unittest
 
 from backend.routing import clarification, estimate_effort, conversation_effort, task_category
 from backend.studio import file_text
-from backend.studio_context import expand_edits, working_context
+from backend.studio_context import expand_edits, proposal_schema, working_context
 
 
 class ExcerptTests(unittest.TestCase):
+    def test_game_schema_pins_one_new_filename(self):
+        changes = proposal_schema({}, game_path="snake-2.game.js")["properties"]["changes"]
+        self.assertEqual(changes["minItems"], 1)
+        self.assertEqual(changes["maxItems"], 1)
+        self.assertEqual(changes["items"]["properties"]["path"]["enum"], ["snake-2.game.js"])
+
     def test_definitions_and_chained_followups(self):
         self.assertEqual(estimate_effort("C’est quoi une architecture logicielle ?")[0], "instant")
         self.assertTrue(

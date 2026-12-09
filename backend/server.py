@@ -204,7 +204,20 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Donnez un titre au brouillon.")
                 if not isinstance(body, str) or not body.strip() or len(body) > 100_000:
                     raise ValueError("Le brouillon doit contenir au plus 100 000 caractères.")
-                service.store.set("document_draft", {"title": title.strip(), "text": body})
+                style = data.get("style", {})
+                if not isinstance(style, dict):
+                    raise ValueError("Mise en forme invalide.")
+                font = style.get("font", "default")
+                size = style.get("size", 11)
+                align = style.get("align", "left")
+                if (font not in ("default", "sans", "serif", "mono")
+                        or type(size) is not int or not 9 <= size <= 24
+                        or align not in ("left", "center", "right", "justify")):
+                    raise ValueError("Mise en forme invalide.")
+                service.store.set("document_draft", {
+                    "title": title.strip(), "text": body,
+                    "style": {"font": font, "size": size, "align": align},
+                })
                 return self.reply({"ok": True})
             if route == "/api/studio":
                 action = data.get("action")

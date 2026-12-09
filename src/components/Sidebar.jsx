@@ -22,6 +22,7 @@ export function Sidebar({
   chatId,
   busy,
   visible,
+  panel,
   newChat,
   openChat,
   setPanel,
@@ -121,16 +122,18 @@ export function Sidebar({
       <nav className="workspace-links" aria-label="Espaces NOMA">
         <button
           className="text-button"
-          aria-label="Documents"
-          title="Documents"
+          aria-label="Rédaction de documents"
+          aria-current={panel === "documents" ? "page" : undefined}
+          title="Rédaction de documents"
           onClick={() => setPanel("documents")}
         >
           <FileDoc size={19} />
-          <span>Documents</span>
+          <span>Rédaction</span>
         </button>
         <button
           className="text-button"
           aria-label="Images"
+          aria-current={panel === "images" ? "page" : undefined}
           title="Images"
           onClick={() => setPanel("images")}
         >

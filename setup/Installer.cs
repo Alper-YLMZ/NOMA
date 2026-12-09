@@ -10,8 +10,8 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Collections.Generic;
 
-[assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyFileVersion("0.7.0.0")]
 
 // Standard .NET Framework installer. No native bootstrap extraction, elevation,
 // service registration, driver install, shell command construction or firewall edits.
