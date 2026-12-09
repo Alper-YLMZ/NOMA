@@ -15,7 +15,7 @@
   "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@phosphor-icons/react": "^2.1.10",
-    "@vitejs/plugin-react": "5.0.4",
+    "@vitejs/plugin-react": "6.3.1",
     "docx": "9.16.2",
     "dompurify": "^3.5.1",
     "esbuild-wasm": "0.28.2",
