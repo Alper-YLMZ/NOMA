@@ -1,12 +1,15 @@
 .workspace-links {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
   margin-top: 7px;
 }
 .workspace-links .text-button {
+  flex-direction: column;
   justify-content: center;
-  min-height: 34px;
+  gap: 5px;
+  min-width: 0;
+  min-height: 54px;
   padding: 5px;
   border: 1px solid var(--quiet-line);
   border-radius: 8px;
@@ -14,7 +17,8 @@
   font-size: 11px;
   white-space: nowrap;
 }
-.workspace-links .text-button:hover {
+.workspace-links .text-button:hover,
+.workspace-links .text-button[aria-current="page"] {
   background: var(--quiet-hover);
 }
 .sidebar.collapsed .workspace-links {
@@ -22,6 +26,9 @@
 }
 .sidebar.collapsed .workspace-links span {
   display: none;
+}
+.sidebar.collapsed .workspace-links .text-button {
+  min-height: 34px;
 }
 .workbench {
   display: flex;
@@ -118,6 +125,59 @@
 }
 .document-preview table {
   max-width: 100%;
+}
+.document-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 14px 0 2px;
+}
+.document-toolbar .workbench-field select {
+  min-width: 78px;
+  min-height: 38px;
+  padding: 6px 9px;
+}
+.document-columns textarea {
+  min-height: 300px;
+}
+.document-preview.document-page {
+  min-height: 320px;
+  padding: clamp(18px, 3vw, 36px);
+}
+.document-page .markdown {
+  font: inherit;
+}
+.document-assistant {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.document-assistant h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+.document-assistant > p {
+  color: var(--muted);
+  margin: 0;
+}
+.document-suggestion section {
+  min-width: 0;
+  max-height: 300px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.document-suggestion h4 {
+  margin: 0 0 8px;
 }
 .imported-document {
   margin-bottom: 20px;

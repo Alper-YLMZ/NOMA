@@ -1,3 +1,51 @@
+export const documentFonts = {
+  default: {
+    label: "NOMA",
+    word: "Century Gothic",
+    pdf: "Roboto",
+    css: '"Century Gothic", Arial, sans-serif',
+  },
+  sans: {
+    label: "Arial",
+    word: "Arial",
+    pdf: "Helvetica",
+    css: "Arial, sans-serif",
+  },
+  serif: {
+    label: "Times New Roman",
+    word: "Times New Roman",
+    pdf: "Times",
+    css: '"Times New Roman", serif',
+  },
+  mono: {
+    label: "Courier New",
+    word: "Courier New",
+    pdf: "Courier",
+    css: '"Courier New", monospace',
+  },
+};
+
+export function documentStyle(style) {
+  const font = Object.hasOwn(documentFonts, style?.font)
+    ? style.font
+    : "default";
+  const size =
+    Number.isInteger(style?.size) && style.size >= 9 && style.size <= 24
+      ? style.size
+      : 11;
+  const align = ["left", "center", "right", "justify"].includes(style?.align)
+    ? style.align
+    : "left";
+  return { font, size, align };
+}
+
+export function replaceDocumentPassage(source, start, end, replacement) {
+  const result = source.slice(0, start) + replacement + source.slice(end);
+  if (result.length > 100000)
+    throw new Error("Le document dépasserait la limite de 100 000 caractères.");
+  return result;
+}
+
 export function draftFromAnswer(content) {
   const raw = content.trim();
   const outer = raw.match(

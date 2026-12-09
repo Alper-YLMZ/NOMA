@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.7.0 · Atelier de rédaction et création dans Studio
+
+- Trois raccourcis alignés vers Rédaction, Images et Studio.
+- Mise en forme du document avec police, taille et alignement conservés dans le brouillon et les exports.
+- Proposition de rédaction ou de réécriture locale dans l’éditeur, avec comparaison avant application au passage choisi.
+- Création de fichiers depuis un projet Studio vide et lecteur 2D isolé pour les jeux sur grille.
+
 ## 0.6.0 · Calibrage complet et Studio local
 
 - Calibrage rapide et complet, reprise des essais terminés et mesures séparées par modèle, protocole et moteur.

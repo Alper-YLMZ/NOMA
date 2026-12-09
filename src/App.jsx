@@ -637,6 +637,7 @@ export function App() {
           chatId={chatId}
           busy={busy}
           visible={sidebar}
+          panel={panel}
           newChat={newChat}
           openChat={openChat}
           setPanel={(page) => {
@@ -680,14 +681,7 @@ export function App() {
         <DocumentsWorkspace
           seed={documentSeed}
           onClose={() => setPanel(null)}
-          onDraftWithNoma={(title) => {
-            if (active.current) return;
-            newChat();
-            setWebEnabled(false);
-            setInput(
-              `Rédige un document structuré et prêt à relire en Markdown${title ? ` intitulé « ${title} »` : ""}. Donne directement le document, sans l’entourer d’un bloc de code.\n\nSujet : \nPublic : \nObjectif : `,
-            );
-          }}
+          canGenerate={ready && !busy && !job?.active}
           onAnalyze={(file) => {
             if (active.current) return;
             newChat();

@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.6.0";
+    internal const string Version = "0.7.0";
     internal const string ManifestName = "install-manifest.json";
     const uint ShellItemUpdated = 0x00002000;
     const uint ShellUnicodePath = 0x0005;

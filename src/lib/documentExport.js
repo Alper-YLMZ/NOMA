@@ -1,6 +1,7 @@
 import { Marked } from "marked";
 import { mathExtensions } from "./math.js";
 import { documentFormula, wordFormula } from "./documentMath.js";
+import { documentFonts, documentStyle } from "./documentDraft.js";
 
 const lexer = new Marked({ gfm: true, extensions: mathExtensions });
 
@@ -105,7 +106,7 @@ function blocks(tokens, depth = 0) {
   });
 }
 
-export function documentModel(title, text) {
+export function documentModel(title, text, style) {
   title = title.trim();
   text = text.trim();
   if (!title || !text || text.length > 100_000) {
@@ -123,7 +124,7 @@ export function documentModel(title, text) {
   ) {
     result.shift();
   }
-  return { title, blocks: result };
+  return { title, blocks: result, style: documentStyle(style) };
 }
 
 export function docFileName(title, extension) {
@@ -140,6 +141,8 @@ export function docFileName(title, extension) {
 }
 
 export async function makeWord(model) {
+  const style = documentStyle(model.style);
+  const font = documentFonts[style.font].word;
   const word = await import("docx");
   const {
     Document,
@@ -175,7 +178,7 @@ export async function makeWord(model) {
             bold: run.bold || header,
             italics: run.italics,
             strike: run.strike,
-            font: run.code ? "Consolas" : "Century Gothic",
+            font: run.code ? "Consolas" : font,
             ...(run.link ? { style: "Hyperlink" } : {}),
           }),
       );
@@ -264,8 +267,12 @@ export async function makeWord(model) {
     styles: {
       default: {
         document: {
-          run: { font: "Century Gothic", size: 22, color: INK },
-          paragraph: { spacing: { line: 280, after: 120 } },
+          run: { font, size: style.size * 2, color: INK },
+          paragraph: {
+            alignment:
+              style.align === "justify" ? AlignmentType.JUSTIFIED : style.align,
+            spacing: { line: Math.round(style.size * 25.5), after: 120 },
+          },
         },
       },
     },
@@ -300,6 +307,7 @@ export async function makeWord(model) {
             children: [
               new TextRun({
                 text: model.title,
+                font,
                 size: 42,
                 bold: true,
                 color: ACCENT,
@@ -314,18 +322,25 @@ export async function makeWord(model) {
   return Packer.toBlob(document);
 }
 
-function pdfRuns(runs) {
+function pdfRuns(runs, font) {
   return runs.map(({ text, bold, italics, strike, link, code }) => ({
     text,
     bold,
     italics,
+    ...pdfGlyphFont(text, font),
     ...(strike ? { decoration: "lineThrough" } : {}),
     ...(link ? { link, color: "#205745", decoration: "underline" } : {}),
     ...(code ? { color: "#205745" } : {}),
   }));
 }
 
-function pdfBlocks(items) {
+function pdfGlyphFont(text, font) {
+  return font !== "Roboto" && /[^\u0000-\u00ff]/.test(text)
+    ? { font: "Roboto" }
+    : {};
+}
+
+function pdfBlocks(items, font) {
   return items.map((block) => {
     if (block.kind === "table") {
       return {
@@ -335,7 +350,7 @@ function pdfBlocks(items) {
           widths: block.rows[0].map(() => "*"),
           body: block.rows.map((row, i) =>
             row.map((cell) => ({
-              text: pdfRuns(cell),
+              text: pdfRuns(cell, font),
               bold: i === 0,
               fillColor: i === 0 ? "#E6EEE8" : "#FFFFFF",
               margin: [3, 5, 3, 5],
@@ -348,7 +363,7 @@ function pdfBlocks(items) {
     if (block.kind === "list") {
       return {
         [block.ordered ? "ol" : "ul"]: block.items.map((item) => ({
-          stack: pdfBlocks(item),
+          stack: pdfBlocks(item, font),
         })),
         ...(block.ordered ? { start: block.start } : {}),
         margin: [0, 0, 0, 4],
@@ -357,6 +372,7 @@ function pdfBlocks(items) {
     if (block.kind === "code") {
       return {
         text: block.text,
+        ...pdfGlyphFont(block.text, font),
         fontSize: 9,
         preserveLeadingSpaces: true,
         margin: [13, 2, 0, 10],
@@ -364,7 +380,7 @@ function pdfBlocks(items) {
     }
     if (block.kind === "rule") return { text: "", margin: [0, 0, 0, 5] };
     return {
-      text: pdfRuns(block.runs),
+      text: pdfRuns(block.runs, font),
       ...(block.kind === "heading"
         ? {
             headlineLevel: block.level,
@@ -377,19 +393,28 @@ function pdfBlocks(items) {
 }
 
 export async function makePdf(model) {
+  const style = documentStyle(model.style);
+  const font = documentFonts[style.font].pdf;
   const [{ default: pdfMake }, { default: fonts }] = await Promise.all([
     import("pdfmake/build/pdfmake.js"),
     import("pdfmake/build/vfs_fonts.js"),
   ]);
   pdfMake.addVirtualFileSystem(fonts);
+  const standardFont = {
+    Helvetica: () => import("pdfmake/build/standard-fonts/Helvetica.js"),
+    Times: () => import("pdfmake/build/standard-fonts/Times.js"),
+    Courier: () => import("pdfmake/build/standard-fonts/Courier.js"),
+  }[font];
+  if (standardFont) pdfMake.addFontContainer((await standardFont()).default);
   return pdfMake
     .createPdf({
       pageSize: "A4",
       pageMargins: [56, 55, 56, 58],
       info: { title: model.title, creator: "NOMA" },
       defaultStyle: {
-        font: "Roboto",
-        fontSize: 11,
+        font,
+        fontSize: style.size,
+        alignment: style.align,
         lineHeight: 1.17,
         color: `#${INK}`,
         margin: [0, 0, 0, 8],
@@ -418,8 +443,12 @@ export async function makePdf(model) {
         fontSize: 9,
       }),
       content: [
-        { text: model.title, style: "title" },
-        ...pdfBlocks(model.blocks),
+        {
+          text: model.title,
+          style: "title",
+          ...pdfGlyphFont(model.title, font),
+        },
+        ...pdfBlocks(model.blocks, font),
       ],
     })
     .getBlob();

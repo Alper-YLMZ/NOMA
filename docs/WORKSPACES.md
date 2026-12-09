@@ -8,7 +8,11 @@ Une question citant un DOI interroge le registre Crossref avec ce seul identifia
 
 ## Documents
 
-Un brouillon peut être rédigé dans la vue Documents ou repris depuis une réponse du chat. L’export Word crée un DOCX éditable. Le PDF utilise un format A4 et une numérotation des pages. Les titres, listes, tableaux, liens HTTP et blocs de code sont exportés avec leur structure. L’export écrit le texte et ne reprend pas les images ni la mise en page d’un document importé.
+Ouvrez **Rédaction** pour créer un brouillon ou retravailler une réponse du chat. La barre d’outils permet de choisir une police, une taille et un alignement pour le document, et d’appliquer des styles au passage sélectionné. L’aperçu à côté du brouillon montre la mise en forme.
+
+Sélectionnez un passage, puis choisissez **Proposer une réécriture**. Une consigne facultative guide le modèle local. Comparez les deux versions et appliquez la proposition si elle vous convient. Vous pouvez aussi partir d’un brouillon vide en donnant une consigne. Pour conserver le résultat et la mise en forme sur cet appareil, utilisez **Enregistrer le brouillon**.
+
+L’export Word crée un DOCX éditable. Le PDF utilise un format A4 et une numérotation des pages. Les titres, listes, tableaux, liens HTTP et blocs de code sont exportés avec leur structure. Les polices standard du PDF peuvent utiliser Roboto pour les caractères hors du jeu de base. L’export écrit le texte et conserve la mise en forme du brouillon. La lecture d’un fichier importé extrait son texte.
 
 La lecture locale d’un PDF ou DOCX est accessible depuis Documents et depuis le trombone dans le chat. Seul un extrait est transmis au modèle local. Les fractions, racines, puissances et indices usuels sont convertis en équations Word éditables. Dans le PDF, ces expressions sont transcrites en notation linéaire sélectionnable. Les expressions mathématiques non prises en charge conservent leur source. Le lecteur ne fait pas d’OCR et ne reproduit pas les colonnes complexes ni les annotations. Un PDF verrouillé doit être ouvert au préalable avec un outil autorisé.
 

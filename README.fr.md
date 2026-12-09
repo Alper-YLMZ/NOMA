@@ -2,8 +2,8 @@
 <h1 align="center">NOMA</h1>
 <p align="center"><strong>Un assistant IA local qui se calibre sur votre PC Windows.</strong></p>
 <p align="center">
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases/download/v0.6.0/NOMA-Setup.exe"><strong>Télécharger pour Windows x64</strong></a> ·
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.6.0">Version portable et empreintes</a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/download/v0.7.0/NOMA-Setup.exe"><strong>Télécharger pour Windows x64</strong></a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.7.0">Version portable et empreintes</a> ·
   <a href="./README.md">English</a>
 </p>
 
@@ -13,7 +13,7 @@ NOMA fait tourner des modèles d’IA sur votre ordinateur. Au premier lancement
 
 ## Premier lancement
 
-1. Téléchargez l’installateur et `SHA256SUMS.txt` depuis la [version 0.6.0](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.6.0). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte publiée. L’installateur est non signé.
+1. Téléchargez l’installateur et `SHA256SUMS.txt` depuis la [version 0.7.0](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.7.0). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte publiée. L’installateur est non signé.
 2. Installez NOMA, choisissez votre thème et lancez le calibrage. Le parcours **rapide** prépare une sélection réduite. Le parcours **complet** annonce le téléchargement estimé et teste chaque modèle et moteur admissible sur votre PC.
 3. Posez une question en mode **Automatique**. Dans les réglages, consultez les performances mesurées, essayez une alternative par niveau de réflexion ou rétablissez les recommandations.
 
@@ -22,7 +22,7 @@ NOMA fait tourner des modèles d’IA sur votre ordinateur. Au premier lancement
 | Espace | Utilisation |
 | --- | --- |
 | Assistant | Discutez en local, classez les échanges par dossier, lisez du code et des formules mis en forme. Un modèle de vision compatible peut analyser une photo. La recherche Web facultative transmet la question aux fournisseurs de recherche. |
-| Documents | Lisez le texte d’un PDF ou d’un document Word, rédigez un brouillon et exportez-le en DOCX éditable ou en PDF paginé. Les pages scannées demandent une reconnaissance de texte préalable. |
+| Rédaction | Choisissez la police, la taille et l’alignement. Rédigez avec NOMA ou comparez et appliquez une réécriture du passage choisi. Exportez en Word ou PDF et extrayez le texte de fichiers existants. |
 | Studio | Importez une copie du projet, relisez les modifications, exécutez les tests Python et JavaScript en environnement isolé, compilez des modules TypeScript et restaurez une révision. L’accès étendu ajoute une relecture par un second modèle. |
 | Performances | Comparez l’exactitude des réponses, le chargement, le premier texte visible et le débit. Suivez les températures disponibles et la réaction du moteur à la charge. |
 

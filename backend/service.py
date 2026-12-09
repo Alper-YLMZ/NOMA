@@ -127,7 +127,7 @@ class Service:
             companion_for(candidate, self.hardware, self.catalogue["models"]) if candidate else None
         )
         return dict(
-            version="0.6.0",
+            version="0.7.0",
             user_profile=self.engine.user_profile,
             preferences=self.store.get("preferences", {"theme": "natural", "onboarded": False}),
             resources={

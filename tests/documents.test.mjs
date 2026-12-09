@@ -4,7 +4,9 @@ import { strFromU8, unzipSync } from "fflate";
 import { documentModel, makePdf, makeWord } from "../src/lib/documentExport.js";
 import {
   documentPreviewBody,
+  documentStyle,
   draftFromAnswer,
+  replaceDocumentPassage,
 } from "../src/lib/documentDraft.js";
 
 const source = [
@@ -25,6 +27,53 @@ test("a model may wrap an entire Markdown draft without changing its internal co
 test("the preview only removes a leading heading that duplicates the title", () => {
   assert.equal(documentPreviewBody("Rapport", source), source.slice(11));
   assert.equal(documentPreviewBody("Autre titre", source), source);
+});
+
+test("a rewrite only replaces the selected range and protects the draft limit", () => {
+  assert.equal(
+    replaceDocumentPassage("Avant mot après", 6, 9, "phrase"),
+    "Avant phrase après",
+  );
+  assert.throws(
+    () => replaceDocumentPassage("x".repeat(100000), 0, 0, "x"),
+    /100 000/,
+  );
+  assert.deepEqual(
+    documentStyle({ font: "__proto__", size: 2, align: "unknown" }),
+    {
+      font: "default",
+      size: 11,
+      align: "left",
+    },
+  );
+});
+
+test("document typography carries through Word and each PDF font choice", async () => {
+  const model = documentModel("Essai", "Une mesure.", {
+    font: "serif",
+    size: 16,
+    align: "center",
+  });
+  const word = await makeWord(model);
+  const entries = unzipSync(new Uint8Array(await word.arrayBuffer()));
+  const styles = strFromU8(entries["word/styles.xml"]);
+  assert.match(styles, /Times New Roman/);
+  assert.match(styles, /w:sz w:val="32"/);
+  assert.match(styles, /w:jc w:val="center"/);
+  for (const [font, expected] of [
+    ["serif", "Times-Roman"],
+    ["sans", "Helvetica"],
+    ["mono", "Courier"],
+  ]) {
+    const pdf = await makePdf(
+      documentModel("Essai", "Une mesure avec accents, déjà.", {
+        font,
+        size: 16,
+      }),
+    );
+    const bytes = Buffer.from(await pdf.arrayBuffer()).toString("latin1");
+    assert.ok(bytes.includes("/BaseFont /" + expected), expected);
+  }
 });
 
 test("Word contains native headings, numbering, a table and a hyperlink", async () => {
