@@ -22,6 +22,14 @@ Le Studio dispose de ses propres discussions, regroupées par projet. Rouvrez un
 
 Les fichiers et les propositions sont stockés dans une base locale distincte. Un chemin est une clé du projet dans la base. Il ne donne aucun accès au disque en dehors du studio. Le modèle reçoit les sources cochées et un aperçu structurel borné du projet. Python et JSON ont un contrôle de syntaxe.
 
+### Créer et lancer un jeu 2D
+
+Créez un projet vide, puis ouvrez **Discussion → Créer des fichiers** pour partir d’une idée. Cette action ajoute des fichiers et protège les noms existants. Pour améliorer ensuite un fichier, sélectionnez-le dans **Atelier**, puis choisissez **Modifier**.
+
+Pour un Snake ou un autre jeu sur grille, choisissez **Créer un jeu 2D**, relisez la proposition et appliquez le fichier `.game.js`. Ouvrez **Jeu 2D → Jouer**. Le clavier et les boutons de l’interface transmettent uniquement cinq commandes. Le jeu tourne dans QuickJS isolé. Le navigateur dessine les cellules reçues. L’accès étendu conserve la relecture indépendante, et la lecture seule bloque le lancement.
+
+Un fichier `.game.js` définit `globalThis.studioGame = (keys) => ({ cells, score, message })`. Chaque cellule est un triplet `[x, y, couleur]`. Les coordonnées vont de 0 à 23 et la couleur de 0 à 5. Le moteur appelle la fonction à intervalle régulier avec un tableau de touches parmi `up`, `down`, `left`, `right` et `start`. Conservez l’état entre les appels. L’aperçu HTML de l’Atelier reste statique. Les jeux qui dépendent du DOM ou d’une bibliothèque externe peuvent être exportés vers un autre environnement.
+
 **Importer une carte Graphify** lit un `graph.json` choisi dans le navigateur. Les chemins doivent correspondre à ceux de la copie Studio. Les symboles et relations entre ces fichiers forment une carte Markdown consultable. Cochez-la pour la transmettre au modèle avec une demande. Le fichier Graphify d’origine reste sur le disque.
 
 ### Terminal et autorisations

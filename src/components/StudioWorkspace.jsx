@@ -11,6 +11,7 @@ import {
   MagnifyingGlass,
   Plugs,
   Plus,
+  Play,
   Sparkle,
 } from "@phosphor-icons/react";
 import { api } from "../lib/api.js";
@@ -22,6 +23,7 @@ import {
 } from "./StudioPanels.jsx";
 import { BrandMark } from "./BrandMark.jsx";
 import { StudioPreview } from "./StudioPreview.jsx";
+import { StudioGame } from "./StudioGame.jsx";
 import { graphOutline } from "../lib/studioGraph.js";
 import { testSnapshot } from "../lib/studioTest.js";
 import { StudioImportScope } from "./StudioImportScope.jsx";
@@ -37,6 +39,7 @@ const TABS = [
   ["thread", "Discussion", ChatsCircle],
   ["review", "Revue", GitDiff],
   ["terminal", "Terminal", Code],
+  ["play", "Jeu 2D", Play],
   ["history", "Historique", ClockCounterClockwise],
   ["extensions", "Extensions", Plugs],
 ];
@@ -81,6 +84,9 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       ? content !== project?.files[original]
       : Boolean(path || content);
   const files = Object.keys(project?.files || {}).sort();
+  const games = files.filter((name) => name.endsWith(".game.js"));
+  const gamePath = games.includes(original) ? original : games[0];
+  const creating = kind === "create" || kind === "game";
   const visibleFiles = files.filter((name) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -108,7 +114,10 @@ export function StudioWorkspace({ canGenerate, onClose }) {
         setExtensions(extensions);
         if (projects.length) {
           const state = await request("open", { id: projects[0].id });
-          if (active) setProject(state);
+          if (active) {
+            setProject(state);
+            if (!Object.keys(state.files).length) setKind("create");
+          }
         }
       })
       .catch((e) => {
@@ -149,6 +158,9 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       setBasis("");
       setSelected([]);
       setQuery("");
+      setKind(
+        state && Object.keys(state.files).length === 0 ? "create" : "edit",
+      );
       setTab("files");
       chooseFile("", state);
     });
@@ -166,7 +178,8 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       setBasis("");
       setTitle("");
       setQuery("");
-      setTab("files");
+      setKind("create");
+      setTab("thread");
     });
   }
   async function write(files, nextPath) {
@@ -262,7 +275,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       const state = await request("propose", {
         ...revision(),
         task,
-        files: selected,
+        files: creating ? [] : selected,
         kind,
         extension: recipe || undefined,
         thread_id: thread?.id,
@@ -425,7 +438,7 @@ export function StudioWorkspace({ canGenerate, onClose }) {
     setThread(null);
     setBasis("");
     setRecipe("");
-    setKind("edit");
+    setKind(files.length ? "edit" : "create");
     setTask("");
     setNotice("");
     setError("");
@@ -455,7 +468,12 @@ export function StudioWorkspace({ canGenerate, onClose }) {
       });
       setProject(state);
       if (action !== "dismiss") {
-        const name = action === "apply" ? options.paths[0] : original;
+        const name =
+          action === "apply"
+            ? options.paths.find((candidate) =>
+                candidate.endsWith(".game.js"),
+              ) || options.paths[0]
+            : original;
         chooseFile(name && name in state.files ? name : "", state);
       }
       setSelected((before) => before.filter((name) => name in state.files));
@@ -468,8 +486,14 @@ export function StudioWorkspace({ canGenerate, onClose }) {
           undo: "Révision précédente restaurée.",
         }[action],
       );
-      if ((action === "apply" && !state.proposal) || action === "dismiss")
-        setTab("files");
+      if ((action === "apply" && !state.proposal) || action === "dismiss") {
+        setTab(
+          action === "apply" &&
+            options.paths.some((name) => name.endsWith(".game.js"))
+            ? "play"
+            : "files",
+        );
+      }
     });
   }
 
@@ -633,26 +657,28 @@ export function StudioWorkspace({ canGenerate, onClose }) {
             </form>
           </div>
           <nav className="studio-tabs" aria-label="Vues du Studio">
-            {TABS.map(([id, label, Icon]) => (
-              <button
-                type="button"
-                className="text-button"
-                key={id}
-                aria-current={tab === id ? "page" : undefined}
-                disabled={
-                  (!project && id !== "extensions") ||
-                  (busy && id !== "terminal")
-                }
-                onClick={() => setTab(id)}
-              >
-                <Icon size={17} /> {label}
-                {id === "review" && proposal && (
-                  <span className="studio-tab-count">
-                    {proposal.changes.length || "1"}
-                  </span>
-                )}
-              </button>
-            ))}
+            {TABS.filter(([id]) => id !== "play" || games.length).map(
+              ([id, label, Icon]) => (
+                <button
+                  type="button"
+                  className="text-button"
+                  key={id}
+                  aria-current={tab === id ? "page" : undefined}
+                  disabled={
+                    (!project && id !== "extensions") ||
+                    (busy && id !== "terminal")
+                  }
+                  onClick={() => setTab(id)}
+                >
+                  <Icon size={17} /> {label}
+                  {id === "review" && proposal && (
+                    <span className="studio-tab-count">
+                      {proposal.changes.length || "1"}
+                    </span>
+                  )}
+                </button>
+              ),
+            )}
           </nav>
           {error && (
             <p className="error" role="alert">
@@ -992,6 +1018,26 @@ export function StudioWorkspace({ canGenerate, onClose }) {
               </div>
             </section>
           )}
+          {project && tab === "play" && gamePath && (
+            <section className="studio-panel" aria-label="Jeu 2D">
+              <label className="workbench-field">
+                Jeu à lancer
+                <select
+                  value={gamePath}
+                  onChange={(event) => chooseFile(event.target.value)}
+                >
+                  {games.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <StudioGame
+                key={`${project.id}:${project.revision}:${gamePath}`}
+                project={project}
+                path={gamePath}
+              />
+            </section>
+          )}
           {project && tab === "thread" && (
             <section
               className="studio-panel studio-discussion"
@@ -1021,6 +1067,25 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                   >
                     Analyser
                   </button>
+                  {[
+                    ["create", "Créer des fichiers"],
+                    ["game", "Créer un jeu 2D"],
+                  ].map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      className="secondary"
+                      type="button"
+                      aria-pressed={kind === mode}
+                      onClick={() => {
+                        setKind(mode);
+                        setBasis("");
+                        setRecipe("");
+                      }}
+                      disabled={busy || project.access === "read"}
+                    >
+                      {label}
+                    </button>
+                  ))}
                   <button
                     className="secondary"
                     type="button"
@@ -1082,7 +1147,9 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                     <Code size={17} />{" "}
                     {kind === "plan"
                       ? "Que faut-il analyser ?"
-                      : "Que faut-il modifier ?"}
+                      : creating
+                        ? "Que faut-il créer ?"
+                        : "Que faut-il modifier ?"}
                   </span>
                   <textarea
                     rows={3}
@@ -1092,16 +1159,25 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                     placeholder={
                       kind === "plan"
                         ? "Exemple : où ajouter une validation des entrées ?"
-                        : "Exemple : refuse les valeurs négatives dans le fichier sélectionné."
+                        : creating
+                          ? "Exemple : crée un Snake jouable au clavier."
+                          : "Exemple : refuse les valeurs négatives dans le fichier sélectionné."
                     }
                     onChange={(e) => setTask(e.target.value)}
                   />
                 </label>
-                <p>
-                  {selected.length}/8 fichiers ·{" "}
-                  {contextSize.toLocaleString("fr-FR")}/6 800 caractères.
-                  {contextSize > 6800 && " Réduisez la sélection."}
-                </p>
+                {creating ? (
+                  <p>
+                    Les nouveaux fichiers seront proposés à la revue. Les jeux
+                    se lancent depuis l’onglet Jeu 2D après application.
+                  </p>
+                ) : (
+                  <p>
+                    {selected.length}/8 fichiers ·{" "}
+                    {contextSize.toLocaleString("fr-FR")}/6 800 caractères.
+                    {contextSize > 6800 && " Réduisez la sélection."}
+                  </p>
+                )}
                 <div className="workbench-actions">
                   {["workspace", "extended"].includes(project.access) &&
                     kind === "edit" && (
@@ -1136,14 +1212,16 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                       Arrêter la tâche
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => setTab("files")}
-                  >
-                    Choisir les fichiers
-                  </button>
+                  {!creating && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => setTab("files")}
+                    >
+                      Choisir les fichiers
+                    </button>
+                  )}
                   {pending === "propose" && (
                     <button
                       type="button"
@@ -1162,13 +1240,16 @@ export function StudioWorkspace({ canGenerate, onClose }) {
                       busy ||
                       edited ||
                       !task.trim() ||
-                      contextSize > 6800
+                      (!creating && contextSize > 6800) ||
+                      (kind !== "plan" && project.access === "read")
                     }
                   >
                     <Sparkle size={17} />{" "}
                     {kind === "plan"
                       ? "Lancer l’analyse"
-                      : "Proposer des modifications"}
+                      : creating
+                        ? "Proposer les fichiers"
+                        : "Proposer des modifications"}
                   </button>
                 </div>
                 {pending === "propose" && (

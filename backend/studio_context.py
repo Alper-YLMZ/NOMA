@@ -29,7 +29,7 @@ def working_context(files, selected, task, budget=6800):
     return result
 
 
-def proposal_schema(context):
+def proposal_schema(context, *, game_path=None):
     """Keep local generation within the edit formats that the selected context accepts."""
 
     def edit(keys):
@@ -41,13 +41,20 @@ def proposal_schema(context):
         }
 
     item = edit(("path", "content"))
-    if any(isinstance(source, dict) for source in context.values()):
+    if game_path:
+        item["properties"]["path"]["enum"] = [game_path]
+    elif any(isinstance(source, dict) for source in context.values()):
         item = {"anyOf": [item, edit(("path", "ancien", "nouveau"))]}
     return {
         "type": "object",
         "properties": {
             "summary": {"type": "string"},
-            "changes": {"type": "array", "items": item, "minItems": 1, "maxItems": 12},
+            "changes": {
+                "type": "array",
+                "items": item,
+                "minItems": 1,
+                "maxItems": 1 if game_path else 12,
+            },
         },
         "required": ["summary", "changes"],
         "additionalProperties": False,

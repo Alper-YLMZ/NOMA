@@ -97,6 +97,34 @@ class WebTests(unittest.TestCase):
 
 
 class StudioTests(unittest.TestCase):
+    def test_create_only_rejects_replacing_an_existing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            studio = Studio(Path(tmp) / "studio.sqlite3")
+            state = studio.create("Jeu")
+            key = state["id"]
+            state = studio.save(key, state["revision"], "edit", [{"path": "old.js", "content": "1"}])
+            with self.assertRaisesRegex(ValueError, "nouveaux noms"):
+                studio.stage(
+                    key, state["revision"], "Créer", [{"path": "old.js", "content": "2"}],
+                    ["old.js"], create_only=True,
+                )
+            result = studio.stage(
+                key, state["revision"], "Créer", [{"path": "snake.game.js", "content": "1"}],
+                [], create_only=True,
+            )
+            self.assertEqual(result["proposal"]["changes"][0]["path"], "snake.game.js")
+            self.assertEqual(result["files"], {"old.js": "1"})
+
+    def test_play_authorizes_only_the_selected_game_source(self):
+        from backend.studio_tools import command
+
+        files = {"snake.game.js": "game", "other.js": "private"}
+        self.assertEqual(command(files, 'play "snake.game.js"', "manual")["files"], {"snake.game.js": "game"})
+        with self.assertRaisesRegex(ValueError, "lecture seule"):
+            command(files, "play snake.game.js", "read")
+        with self.assertRaisesRegex(ValueError, "jeu 2D"):
+            command(files, "play other.js", "manual")
+
     def test_native_terminal_owns_its_audit_result(self):
         with tempfile.TemporaryDirectory() as tmp:
             studio = Studio(Path(tmp) / "studio.sqlite3")

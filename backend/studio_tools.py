@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 import re
 import shlex
 
-from .studio import file_path, static_check
+from .studio import file_path, file_text, static_check
 
 
 def project_map(files):
@@ -51,6 +51,13 @@ def command(files, text, access):
                 for row in project_map(files)
             ]
         }
+    if len(parts) == 2 and parts[0] == "play":
+        if access == "read":
+            raise ValueError("L’exécution est désactivée en lecture seule.")
+        path = file_path(parts[1])
+        if path not in files or not path.endswith(".game.js"):
+            raise ValueError("Choisissez un jeu 2D existant (.game.js).")
+        return {"game": True, "entries": [path], "files": {path: file_text(files[path])}}
     if parts == ["test-python"] or len(parts) == 2 and parts[0] in ("python", "compile"):
         if access == "read":
             raise ValueError("L’exécution est désactivée en lecture seule.")

@@ -40,6 +40,12 @@ export function StudioTerminal({ project, onUpdate, busy }) {
   async function submit(event) {
     event.preventDefault();
     if (running) return;
+    if (/^\s*play\b/.test(input)) {
+      append(
+        "Pour lancer un fichier .game.js, ouvrez l’onglet Jeu 2D et sélectionnez Jouer.",
+      );
+      return;
+    }
     const ticket = ++generation.current;
     setRunning(true);
     append("$ " + input);
