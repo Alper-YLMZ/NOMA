@@ -78,6 +78,46 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("endpoint", {x["code"] for x in result["findings"]})
         self.assertIn("module", {x["code"] for x in result["outstanding"]})
 
+    def test_form_controls_include_ids_and_names_without_values(self):
+        files = {
+            "template.html": (
+                '<input id="line">'
+                '<input name="quantity" value="secret-value" placeholder="placeholder-secret">'
+                '<select name="mode" id="option">'
+                '<option value="option-secret">Mode</option></select>'
+                '<textarea name="notes">textarea-secret</textarea>'
+                '<button name="action" value="button-secret">Send</button>'
+                '<input type="hidden" name="csrf_token" value="hidden-secret">'
+                '<input type="password" name="password" value="password-secret" '
+                'placeholder="password-placeholder">'
+                '<script>const token = "script-secret";</script>'
+            ),
+            "client.js": "fetch('/api/order')",
+        }
+        # Hidden/password field names are structural, like other submitted
+        # field names; their values (and placeholders/script content) are not.
+        self.assertEqual(
+            interfaces(files, ["client.js"]),
+            [
+                "template.html · input#line, input[name=quantity], "
+                "select#option[name=mode], textarea[name=notes], "
+                "button[name=action], input[name=csrf_token], input[name=password]"
+            ],
+        )
+        outline = " ".join(interfaces(files, ["client.js"]))
+        for secret in (
+            "secret-value",
+            "placeholder-secret",
+            "option-secret",
+            "textarea-secret",
+            "button-secret",
+            "hidden-secret",
+            "password-secret",
+            "password-placeholder",
+            "script-secret",
+        ):
+            self.assertNotIn(secret, outline)
+
     def test_idle_cannot_cancel_next_generation_or_another_project(self):
         activity = StudioActivity()
         event = threading.Event()
