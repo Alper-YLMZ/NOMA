@@ -9,9 +9,38 @@ import threading
 import time
 import uuid
 
-from .engine import MODES
+from .engine import MODES, EngineBusy
+
 
 ALIASES = {"noma": "auto", "noma-auto": "auto", **{f"noma-{key}": key for key in MODES}}
+
+
+class InferenceServer(ThreadingHTTPServer):
+    """Bound idle clients independently of the single inference slot."""
+
+    daemon_threads = True
+
+    def __init__(self, address, api):
+        self.api = api
+        self.slots = threading.BoundedSemaphore(16)
+        super().__init__(address, DeveloperHandler)
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(30)
+            super().process_request(request, address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
 
 
 class DeveloperAPI:
@@ -23,8 +52,7 @@ class DeveloperAPI:
         self.port = service.store.get("developer_port", 8787)
         self.error = None
         was_enabled = service.store.get("developer_enabled", False)
-        default_scope = "lan" if was_enabled else "loopback"
-        self.scope = service.store.get("developer_scope", default_scope)
+        self.scope = service.store.get("developer_scope", "loopback")
         if self.scope not in ("loopback", "lan"):
             self.scope = "loopback"
         if was_enabled:
@@ -59,9 +87,7 @@ class DeveloperAPI:
             raise ValueError("Choisissez un port compris entre 1024 et 65535.")
         self.disable()
         address = "127.0.0.1" if scope == "loopback" else "0.0.0.0"
-        server = ThreadingHTTPServer((address, port), DeveloperHandler)
-        server.daemon_threads = True
-        server.api = self
+        server = InferenceServer((address, port), self)
         self.port = port
         self.scope = scope
         self.service.store.set("developer_scope", scope)
@@ -94,6 +120,8 @@ class DeveloperHandler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Connection", "close")
+        self.close_connection = True
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
@@ -104,12 +132,15 @@ class DeveloperHandler(BaseHTTPRequestHandler):
 
     def authorized(self):
         address = ipaddress.ip_address(self.client_address[0])
-        if not (address.is_private or address.is_loopback) or self.headers.get("Origin"):
+        if self.server.api.server is not self.server:
+            self.error("Service désactivé.", 503)
+            return False
+        if not (address.is_private or address.is_loopback) or "Origin" in self.headers:
             self.error("Seuls les clients locaux sans origine navigateur sont acceptés.", 403)
             return False
-        if not secrets.compare_digest(
-            self.headers.get("Authorization", ""), "Bearer " + self.server.api.key
-        ):
+        values = self.headers.get_all("Authorization", [])
+        if (len(values) != 1 or not values[0].isascii() or not secrets.compare_digest(
+                values[0], "Bearer " + self.server.api.key)):
             self.error("Clé API absente ou invalide.", 401)
             return False
         return True
@@ -163,23 +194,28 @@ class DeveloperHandler(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            sizes = self.headers.get_all("Content-Length", [])
+            if "Transfer-Encoding" in self.headers or len(sizes) != 1 or not sizes[0].isdecimal():
+                return self.error("Une longueur de contenu unique est requise.", 400)
+            length = int(sizes[0])
             if not 0 < length <= 2 * 1024**2:
                 return self.error("Corps de requête manquant ou trop volumineux.", 413)
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Requête JSON invalide.")
             model_alias = data.get("model", "noma")
-            if model_alias not in ALIASES:
+            if not isinstance(model_alias, str) or model_alias not in ALIASES:
                 raise ValueError(
                     "Modèle inconnu. Utilisez noma ou les alias noma-instant, noma-comfort, noma-reflect, noma-deep."
                 )
             if data.get("tools") or data.get("tool_choice"):
                 raise ValueError("Les appels d’outils ne sont pas pris en charge dans cette V1.")
-            if data.get("n", 1) != 1:
+            if type(data.get("stream", False)) is not bool:
+                raise ValueError("stream doit être vrai ou faux.")
+            if type(data.get("n", 1)) is not int or data.get("n", 1) != 1:
                 raise ValueError("Cette V1 génère une seule réponse à la fois.")
             if "max_tokens" in data and (
-                not isinstance(data["max_tokens"], int) or data["max_tokens"] < 1
+                type(data["max_tokens"]) is not int or data["max_tokens"] < 1
             ):
                 raise ValueError("max_tokens doit être un entier positif.")
             raw_messages = data.get("messages", [])
@@ -188,7 +224,7 @@ class DeveloperHandler(BaseHTTPRequestHandler):
             messages = []
             instructions = []
             for item in raw_messages:
-                if not isinstance(item, dict) or not isinstance(item.get("content"), str):
+                if not isinstance(item, dict) or not isinstance(item.get("content"), str) or item.get("images"):
                     raise ValueError("Seuls les messages texte sont pris en charge.")
                 if item.get("role") in ("system", "developer"):
                     instructions.append(item["content"])
@@ -196,7 +232,9 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                     messages.append({"role": item["role"], "content": item["content"]})
                 else:
                     raise ValueError("Rôle de message non pris en charge.")
-            if instructions and messages:
+            if not messages or messages[-1]["role"] != "user":
+                raise ValueError("Ajoutez une demande utilisateur à la fin de la conversation.")
+            if instructions:
                 first_user = next((x for x in messages if x["role"] == "user"), None)
                 if first_user:
                     first_user["content"] = (
@@ -207,7 +245,8 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                     )
             streaming = bool(data.get("stream", False))
             service = self.server.api.service
-            if service.engine.lock.locked() or service.job["active"]:
+            preloading = getattr(service, "preload_active", None)
+            if service.job["active"] or (service.engine.lock.locked() and not (preloading and preloading.is_set())):
                 return self.error(
                     "NOMA travaille déjà. Réessayez après la réponse ou le calibrage en cours.", 429
                 )
@@ -265,14 +304,24 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                     )
                 )
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            self.server.api.service.engine.cancel.set()
+            # The interrupted stream unwinds inside its own engine lock.
+            return
+        except EngineBusy as exc:
+            self.error(str(exc), 429)
         except Exception as exc:
+            # Do not expose host paths, filenames, diagnostic details or rejected input.
+            invalid = isinstance(exc, (ValueError, KeyError, TypeError))
+            message = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, (UnicodeError,json.JSONDecodeError)) else (
+                "Requête JSON invalide." if invalid else "Génération locale indisponible."
+            )
+            if any(x in message for x in ("\\", ":/", self.server.api.key)) or len(message) > 400:
+                message = "Requête refusée." if invalid else "Génération locale indisponible."
             if started:
                 try:
                     self.wfile.write(
                         (
                             "data: "
-                            + json.dumps({"error": {"message": str(exc)}})
+                            + json.dumps({"error": {"message": message}})
                             + "\n\ndata: [DONE]\n\n"
                         ).encode()
                     )
@@ -280,6 +329,4 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             else:
-                self.error(
-                    str(exc), 400 if isinstance(exc, (ValueError, KeyError, TypeError)) else 503
-                )
+                self.error(message, 400 if invalid else 503)

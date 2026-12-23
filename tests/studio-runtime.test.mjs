@@ -1,4 +1,18 @@
 import test from "node:test";
+import { previewCommand } from "../src/lib/studioPreview.js";
+
+test("Terminal preview commands only address known project files", () => {
+  const files = {"Index page.html":"", "src/app.py":"", "app.js":""};
+  assert.deepEqual(previewCommand('serve "Index page.html"', files),{action:"web-start", entry:"Index page.html"});
+  assert.deepEqual(previewCommand("serve src/app.py", files),{action:"web-start", entry:"src/app.py"});
+  assert.deepEqual(previewCommand("serve", files),{action:"web-start"});
+  assert.deepEqual(previewCommand("open", files),{action:"web-open"});
+  assert.deepEqual(previewCommand(" stop ", files),{action:"web-stop"});
+  assert.equal(previewCommand("test-flask", files), null);
+  for (const command of ["open https://example.com","serve ../app.py","serve app.js","serve src/app.py && echo","stop now"]) {
+    assert.throws(()=>previewCommand(command, files));
+  }
+});
 import { graphOutline } from "../src/lib/studioGraph.js";
 
 test("Graphify import keeps matched paths and structural fields only", () => {

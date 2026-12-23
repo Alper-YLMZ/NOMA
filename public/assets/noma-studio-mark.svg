@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 352" role="img" aria-labelledby="title">
+  <title id="title">NOMA Studio</title>
+  <defs>
+    <linearGradient id="right" x1="0.50" y1="0.12" x2="0.79" y2="0.96">
+      <stop offset="0" stop-color="#563391"/>
+      <stop offset="1" stop-color="#7656d5"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0.88" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#d8bdff"/>
+      <stop offset="0.48" stop-color="#ad8ef9"/>
+      <stop offset="1" stop-color="#8664de"/>
+    </linearGradient>
+    <linearGradient id="cursor" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7755c9"/>
+      <stop offset="1" stop-color="#a691ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#right)" d="M25 293 169 68Q203 16 256 16T343 68L487 293Q500 314 477 321L453 328Q404 342 374 298L273 139Q256 112 239 139L138 298Q108 342 59 328L35 321Q12 314 25 293Z"/>
+  <path fill="url(#front)" d="M25 293 169 68Q203 16 256 16Q282.5 16 304.25 29Q275 47 263 94L256 125.5Q247.5 125.5 239 139L138 298Q108 342 59 328L35 321Q12 314 25 293Z"/>
+  <path fill="url(#cursor)" d="M206 271H306Q316 271 316 281V315Q316 331 300 331H196Q186 331 186 321V291Q186 271 206 271Z"/>
+</svg>

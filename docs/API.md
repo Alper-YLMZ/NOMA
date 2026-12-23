@@ -6,6 +6,8 @@ Le réglage **Cet ordinateur** écoute sur `127.0.0.1`. **Réseau local** ouvre 
 
 Le profil personnel de l’interface reste exclu des requêtes LAN. La clé est révélée depuis le panneau API à la demande. Le statut général de l’application ne la contient pas.
 
+Fermer la fenêtre Windows laisse le service et l’API actifs dans la zone de notification. Ouvrez NOMA depuis son icône pour retrouver la fenêtre. **Quitter NOMA** arrête le service, la génération et les serveurs Studio.
+
 ## Routes
 
 - `GET /v1/models`

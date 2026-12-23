@@ -155,10 +155,12 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
   return (
     <>
       <p className="dialog-intro">
-        NOMA a lu les sujets de {plan.count} discussions et propose ce
-        classement. Aucun fichier de votre ordinateur n’a été consulté.
+        NOMA a analysé localement {plan.count} discussion
+        {plan.count > 1 ? "s" : ""}. Vous pouvez modifier sa proposition avant
+        tout déplacement.
+        {plan.unassigned > 0 && " Hors classement · " + plan.unassigned + "."}
         {plan.limited
-          ? " Seules les 40 discussions les plus récentes ont été examinées."
+          ? " Seules les 40 discussions les plus récentes hors dossiers manuels ont été examinées."
           : ""}
       </p>
       <div className="organization-groups">
@@ -197,6 +199,9 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
         </button>
         <button
           className="primary"
+          disabled={
+            !groups.some((group) => group.name.trim() && group.chats.length)
+          }
           onClick={() =>
             act(async () => {
               await api("apply-organization", {

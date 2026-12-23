@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.7.0";
+    internal const string Version = "0.8.3";
     internal const string ManifestName = "install-manifest.json";
     const uint ShellItemUpdated = 0x00002000;
     const uint ShellUnicodePath = 0x0005;
@@ -189,6 +189,27 @@ internal static class InstallSupport {
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     static extern void SHChangeNotify(uint eventId, uint flags, string item, IntPtr unused);
 
+    [StructLayout(LayoutKind.Sequential)] struct PropertyKey {internal Guid format; internal uint id;}
+    [StructLayout(LayoutKind.Explicit, Size=24)] struct Variant {
+        [FieldOffset(0)] internal ushort type;
+        [FieldOffset(8)] internal IntPtr value;
+    }
+    [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore {
+        void GetCount(out uint count); void GetAt(uint index,out PropertyKey key);
+        void GetValue(ref PropertyKey key,out Variant value); void SetValue(ref PropertyKey key,ref Variant value); void Commit();
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode,PreserveSig=false)]
+    static extern void SHGetPropertyStoreFromParsingName(string path,IntPtr context,uint flags,ref Guid iid,[MarshalAs(UnmanagedType.Interface)] out IPropertyStore store);
+    static void SetAppIdentity(string path){
+        Guid iid=typeof(IPropertyStore).GUID;
+        IPropertyStore store;
+        SHGetPropertyStoreFromParsingName(path,IntPtr.Zero,2,ref iid,out store);
+        var key=new PropertyKey{format=new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"),id=5};
+        var value=new Variant{type=31,value=Marshal.StringToCoTaskMemUni("NOMA.Desktop")};
+        try {store.SetValue(ref key,ref value);store.Commit();}
+        finally{Marshal.FreeCoTaskMem(value.value);Marshal.FinalReleaseComObject(store);}
+    }
     internal static void Shortcut(string path, string executable, string root) {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         Type type = Type.GetTypeFromProgID("WScript.Shell");
@@ -202,6 +223,7 @@ internal static class InstallSupport {
         linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         if (!String.Equals(ShortcutTarget(path), executable, StringComparison.OrdinalIgnoreCase))
             throw new IOException("Le raccourci NOMA ne pointe pas vers l’installation choisie.");
+        if(Path.GetFileName(executable).Equals("NOMA.exe",StringComparison.OrdinalIgnoreCase))SetAppIdentity(path);
         SHChangeNotify(ShellItemUpdated, ShellUnicodePath, path, IntPtr.Zero);
     }
 
@@ -241,15 +263,43 @@ internal static class InstallSupport {
         }
     }
 
+    // Retire only old Vite chunks and the explicitly excluded Pillow modules.
+    // These are considered only when the previous installer listed them.
+    // Unknown files and all user content remain outside this transaction.
+    internal static bool RetirableFile(string relative) {
+        const string pil = @"runtime\Lib\site-packages\PIL\";
+        if (relative.StartsWith(pil, StringComparison.OrdinalIgnoreCase)) {
+            string file = relative.Substring(pil.Length);
+            return System.Text.RegularExpressions.Regex.IsMatch(file,
+                @"\A(ImageMath\.pyi?|_imagingmath(\.cp[0-9]+-win_amd64)?\.(pyd|pyi))\z",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
+        return System.Text.RegularExpressions.Regex.IsMatch(relative,
+            @"\Aapp\\dist\\client\\assets\\[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.(js|css)\z",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    internal sealed class RestoredException : IOException {
+        internal RestoredException(string message, Exception failure) : base(message, failure) {}
+    }
+
     // Stage first, then replace only validated program files. Roll back byte-for-byte
     // if copying or registration fails. data/ never enters the replacement set.
-    internal static void ReplaceFiles(string root, string staged, IEnumerable<string> files, Action register, Action<int,int> copied = null) {
+    internal static void ReplaceFiles(string root, string staged, IEnumerable<string> files, Action register, Action<int,int> copied = null, IEnumerable<string> obsolete = null) {
         root=Root(root); staged=Root(staged);
         var owned=new List<string>(files);
         var destinations=new List<string>();
         foreach(string relative in owned) {
             destinations.Add(OwnedPath(root,relative));
             if(!File.Exists(OwnedPath(staged,relative))) throw new Exception("Fichier de préparation absent : "+relative);
+        }
+        var retired = new List<string>();
+        var next = new HashSet<string>(owned, StringComparer.OrdinalIgnoreCase);
+        if (obsolete != null) {
+            foreach (string relative in obsolete) {
+                if (!RetirableFile(relative) || next.Contains(relative)) continue;
+                if (File.Exists(OwnedPath(root, relative))) retired.Add(relative);
+            }
         }
         string backup=Path.Combine(staged,"rollback-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(backup);
@@ -274,6 +324,14 @@ internal static class InstallSupport {
                 File.Copy(OwnedPath(staged,owned[i]),destination,true);
                 if(copied != null) copied(i + 1, owned.Count);
             }
+            foreach (string relative in retired) {
+                string old = OwnedPath(backup, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(old));
+                string path = OwnedPath(root, relative);
+                File.Copy(path, old);
+                changed.Add(relative);
+                File.Delete(path);
+            }
             register();
         } catch(Exception failure) {
             var recovery=new List<string>();
@@ -289,7 +347,7 @@ internal static class InstallSupport {
                 else Registry.CurrentUser.DeleteSubKeyTree(RegistryPath(root),false);
             }catch(Exception e){recovery.Add("Enregistrement Windows : "+e.Message);}
             if(recovery.Count>0)throw new Exception("Échec de mise à jour. La restauration est incomplète ; conservez ce dossier : "+backup+"\n"+String.Join("\n",recovery),failure);
-            throw new Exception("La mise à jour a échoué. Les fichiers précédents et les données ont été conservés.\n"+failure.Message,failure);
+            throw new RestoredException("La mise à jour a échoué. Les fichiers précédents et les données ont été conservés.\n"+failure.Message,failure);
         }
     }
 }

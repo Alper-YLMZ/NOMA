@@ -12,6 +12,20 @@ $version = (Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw |
 $scratch = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
 $target = Join-Path $scratch ('noma-release-check-' + [Guid]::NewGuid().ToString('N'))
 
+if (!$PurgeData) {
+    $compiler = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    $layout = Join-Path $scratch ('noma-setup-layout-' + [Guid]::NewGuid().ToString('N') + '.exe')
+    try {
+        $manifest = Join-Path $repoRoot 'setup/app.manifest'
+        & $compiler /nologo /target:exe "/out:$layout" "/win32manifest:$manifest" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll (Join-Path $repoRoot 'tests/SetupLayoutTests.cs')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not compile installer layout checks.' }
+        & $layout $setup
+        if ($LASTEXITCODE -ne 0) { throw 'Installer layout checks failed.' }
+    } finally {
+        if (Test-Path -LiteralPath $layout -PathType Leaf) { Remove-Item -LiteralPath $layout }
+    }
+}
+
 if ($PreviousSetupPath) {
     $oldSetup = (Resolve-Path -LiteralPath $PreviousSetupPath).Path
     $old = Start-Process -FilePath $oldSetup -ArgumentList @('--silent', ('"' + $target + '"'), '--no-shortcut') -WindowStyle Hidden -PassThru -Wait
@@ -49,6 +63,15 @@ try {
         Where-Object { (Test-Path -LiteralPath $_) -and $shell.CreateShortcut($_).TargetPath -eq $app }
     if (!$shortcuts) {
         throw 'The Start menu shortcut does not launch the tested installation.'
+    }
+
+    $shellApp = New-Object -ComObject Shell.Application
+    foreach ($linkPath in $shortcuts) {
+        $folder = $shellApp.NameSpace((Split-Path -Parent $linkPath))
+        $item = $folder.ParseName((Split-Path -Leaf $linkPath))
+        if ($item.ExtendedProperty('System.AppUserModel.ID') -ne 'NOMA.Desktop') {
+            throw 'The shortcut identity differs from the native window.'
+        }
     }
 
     & (Join-Path $target 'runtime/python.exe') -c "import psutil, PIL, backend.server"

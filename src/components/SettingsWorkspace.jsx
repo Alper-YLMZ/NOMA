@@ -18,7 +18,10 @@ import {
 } from "@phosphor-icons/react";
 import { api } from "../lib/api.js";
 import { BrandMark } from "./BrandMark.jsx";
-import { THEMES } from "../lib/theme.js";
+import { ThemeGallery } from "./ThemeGallery.jsx";
+import { appearance, paintAppearance } from "../lib/appearance.js";
+import { Markdown } from "./Markdown.jsx";
+import { DiskUsage } from "./DiskUsage.jsx";
 import { ModelDetails } from "./ModelDetails.jsx";
 import { PerformancePanel } from "./PerformancePanel.jsx";
 import { MachinePanel } from "./MachinePanel.jsx";
@@ -60,7 +63,7 @@ const PAGES = [
   [
     "privacy",
     "Données et confidentialité",
-    "conversations exporter supprimer journaux diagnostic",
+    "conversations exporter supprimer journaux diagnostic stockage espace disque nettoyage caches",
   ],
   ["advanced", "Avancé", "API développeur réseau local réglages techniques"],
   ["about", "À propos", "version licences github documentation open source"],
@@ -82,89 +85,74 @@ const PAGE_ICONS = {
 
 function Appearance({ status, act, onThemeChange }) {
   const preferences = status.preferences || {};
-  const [selectedTheme, setSelectedTheme] = useState(
-    preferences.theme || "system",
-  );
-  const themeWrites = useRef(Promise.resolve());
-  function change(key, value) {
-    if (key === "theme") {
-      setSelectedTheme(value);
-      onThemeChange(value);
-      themeWrites.current = themeWrites.current.then(() =>
-        act(() => api("preferences", { preferences: { theme: value } })),
+  const [theme, setTheme] = useState(preferences.theme || "violet");
+  const [values, setValues] = useState(() => appearance(preferences));
+  const pending = useRef(Promise.resolve());
+  function save(key, value) {
+    pending.current = pending.current
+      .catch(() => {})
+      .then(() =>
+        act(() => api("preferences", { preferences: { [key]: value } })),
       );
-    } else {
-      act(() => api("preferences", { preferences: { [key]: value } }));
-    }
+  }
+  function preview(key, value) {
+    const next = { ...values, [key]: value };
+    setValues(next);
+    paintAppearance(next);
   }
   return (
     <section className="settings-section">
-      <h3>Un espace à votre goût</h3>
-      <p>L’apparence est indépendante de votre profil personnel.</p>
+      <ThemeGallery
+        value={theme}
+        onChange={(id) => {
+          setTheme(id);
+          onThemeChange(id);
+          save("theme", id);
+        }}
+      />
       <div className="settings-fields">
-        <label>
-          Thème
-          <select
-            value={selectedTheme}
-            onChange={(e) => change("theme", e.target.value)}
-          >
-            {THEMES.map(([value, name]) => (
-              <option value={value} key={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Logo dans l’application
-          <select
-            value={preferences.logo_style || "adaptive"}
-            onChange={(e) => change("logo_style", e.target.value)}
-          >
-            <option value="adaptive">Adapté au thème</option>
-            <option value="original">Vert original</option>
-            <option value="monochrome">Monochrome</option>
-          </select>
-        </label>
-        <label>
-          Densité
-          <select
-            value={preferences.density || "comfortable"}
-            onChange={(e) => change("density", e.target.value)}
-          >
-            <option value="comfortable">Confortable</option>
-            <option value="compact">Compacte</option>
-          </select>
-        </label>
-        <label>
-          Taille du texte des réponses
-          <select
-            value={preferences.text_size || "normal"}
-            onChange={(e) => change("text_size", e.target.value)}
-          >
-            <option value="small">Petite</option>
-            <option value="normal">Standard</option>
-            <option value="large">Grande</option>
-          </select>
-        </label>
+        {[
+          ["density_percent", "Espacement de l’interface", 0, 100, "%"],
+          ["response_px", "Taille du texte des réponses", 14, 24, "px"],
+        ].map(([key, label, min, max, unit]) => (
+          <label key={key}>
+            {label} · {values[key]} {unit}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              value={values[key]}
+              onChange={(e) => preview(key, Number(e.target.value))}
+              onPointerUp={(e) => save(key, Number(e.currentTarget.value))}
+              onKeyUp={(e) => save(key, Number(e.currentTarget.value))}
+              onBlur={(e) => save(key, Number(e.currentTarget.value))}
+            />
+          </label>
+        ))}
         <label>
           Animations
           <select
-            value={preferences.motion || "system"}
-            onChange={(e) => change("motion", e.target.value)}
+            value={values.motion}
+            onChange={(e) => {
+              preview("motion", e.target.value);
+              save("motion", e.target.value);
+            }}
           >
-            <option value="system">Suivre les préférences du système</option>
-            <option value="reduced">Réduire les animations</option>
+            <option value="system">Normales</option>
+            <option value="reduced">Réduites</option>
+            <option value="off">Désactivées</option>
           </select>
         </label>
       </div>
       <div className="appearance-preview">
-        <span className="eyebrow">APERÇU</span>
-        <strong>De la place pour vos idées.</strong>
-        <p>Des couleurs équilibrées, des surfaces calmes, un texte lisible.</p>
-        <span className="preview-chip">
-          <Check size={14} /> Entièrement local
+        <span className="message-name">
+          <BrandMark /> NOMA
         </span>
+        <Markdown
+          text={
+            "Le chemin le plus court mesure **12 km**. À vélo, à 16 km/h, comptez **45 minutes**."
+          }
+        />
       </div>
     </section>
   );
@@ -333,10 +321,23 @@ export function SettingsWorkspace({
             <section className="settings-section">
               <h3>Simple, dès l’ouverture</h3>
               <p>
-                Le chat s’ouvre sur cet appareil, sans compte. Le modèle se
-                charge à la première demande et libère sa mémoire après cinq
-                minutes sans utilisation.
+                Le moteur libère sa mémoire après cinq minutes sans utilisation.
               </p>
+              <label className="toggle-row">
+                <input
+                  type="checkbox"
+                  checked={status.preferences?.preload !== false}
+                  onChange={(e) =>
+                    act(() =>
+                      api("preferences", {
+                        preferences: { preload: e.target.checked },
+                      }),
+                    )
+                  }
+                />
+                Préparer le modèle rapide au démarrage lorsque les ressources le
+                permettent
+              </label>
               <dl className="settings-facts">
                 <div>
                   <dt>Langue de l’interface</dt>
@@ -451,18 +452,41 @@ export function SettingsWorkspace({
               </div>
               <div className="capability-row">
                 <div>
+                  <strong>PDF et Word</strong>
+                  <p>
+                    Dans le chat et dans Documents, ouvrez un PDF avec du texte
+                    sélectionnable ou un fichier DOCX de 16 Mo maximum. NOMA lit
+                    localement jusqu’à 7 000 caractères et, pour les PDF, les 20
+                    premières pages. Les scans nécessitent une reconnaissance de
+                    texte préalable.
+                  </p>
+                </div>
+              </div>
+              <div className="capability-row">
+                <div>
                   <strong>Fichiers texte</strong>
                   <p>
                     Joignez un extrait TXT, Markdown, code ou CSV de 20 Ko
-                    maximum. PDF et documents bureautiques non pris en charge.
+                    maximum.
                   </p>
                 </div>
               </div>
             </section>
           )}
+          {page === "privacy" && <DiskUsage />}
           {page === "privacy" && (
             <section className="settings-section">
               <h3>Vos données, sur votre ordinateur</h3>
+              <p>
+                Les rapports de calibrage sont enregistrés dans le dossier local{" "}
+                <code>{status.data_directory}/hardware-reports</code>.
+              </p>
+              <button
+                className="secondary"
+                onClick={() => act(() => api("open-hardware-reports", {}))}
+              >
+                Ouvrir le dossier des diagnostics
+              </button>
               <p>
                 Conversations, profil et calibrage sont enregistrés localement.
                 Pas de compte, de télémétrie ni de synchronisation distante. Les

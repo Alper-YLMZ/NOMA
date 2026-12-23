@@ -169,12 +169,15 @@ class ResourceMonitor:
                 values = [entry.current for entry in entries if 5 < entry.current < 130]
                 if values and any(x in name.lower() for x in ("coretemp", "k10temp", "cpu")):
                     result.update(cpu_c=max(values), cpu_source="Capteurs système")
-        if os.name == "nt" and (self.provider or time.monotonic() >= self.next_probe):
-            for provider in (
-                [self.provider]
-                if self.provider
-                else ["LibreHardwareMonitor", "OpenHardwareMonitor"]
-            ):
+        probe_status = {}
+        if os.name == "nt":
+            if not hasattr(self, "_retry_providers"):
+                self._retry_providers = {}
+            for provider in ("LibreHardwareMonitor", "OpenHardwareMonitor"):
+                retry, previous = self._retry_providers.get(provider, (0, None))
+                if time.monotonic() < retry:
+                    probe_status[provider] = previous
+                    continue
                 command = f"Get-CimInstance -Namespace root/{provider} -ClassName Sensor -Filter \"SensorType='Temperature'\" -ErrorAction Stop | Select-Object Name,Identifier,Value | ConvertTo-Json -Compress"
                 try:
                     process = subprocess.run(
@@ -185,7 +188,19 @@ class ResourceMonitor:
                         timeout=3,
                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                     )
-                    rows = json.loads(process.stdout)
+                    if process.returncode:
+                        message = process.stderr.lower()
+                        if any(code in message for code in ("0x80041003", "accessdenied", "unauthorizedaccess")):
+                            reason = "Accès refusé"
+                        elif any(code in message for code in ("0x8004100e", "invalidnamespace", "invalid namespace")):
+                            reason = "Fournisseur absent"
+                        else:
+                            reason = "Lecture WMI indisponible"
+                        self._retry_providers[provider] = (time.monotonic() + 120, reason)
+                        probe_status[provider] = reason
+                        continue
+                    count = len(result["device_temperatures"])
+                    rows = json.loads(process.stdout or "[]")
                     for row in rows if isinstance(rows, list) else [rows]:
                         value = float(row["Value"])
                         if not 5 < value < 130:
@@ -199,7 +214,9 @@ class ResourceMonitor:
                             else None
                         )
                         if kind:
-                            result[kind] = max(result.get(kind, 0), value)
+                            if value >= result.get(kind, 0):
+                                result[kind] = value
+                                result[kind[:3] + "_source"] = provider
                             result["device_temperatures"].append(
                                 dict(
                                     id=provider
@@ -213,15 +230,15 @@ class ResourceMonitor:
                                     identity_scope="provider identifier",
                                 )
                             )
-                    if any(result.get(key) is not None for key in ("cpu_c", "gpu_c")):
-                        self.provider = provider
-                        for kind in ("cpu", "gpu"):
-                            if result.get(kind + "_c") is not None:
-                                result[kind + "_source"] = provider
-                        break
-                except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
-                    pass
-            self.next_probe = time.monotonic() + 120
+                    reason = "Disponible" if len(result["device_temperatures"]) > count else "Aucune température valide"
+                    probe_status[provider] = reason
+                    if reason != "Disponible":
+                        self._retry_providers[provider] = (time.monotonic() + 120, reason)
+                except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as exc:
+                    reason = "Sonde expirée" if isinstance(exc, subprocess.TimeoutExpired) else "Lecture impossible"
+                    self._retry_providers[provider] = (time.monotonic() + 60, reason)
+                    probe_status[provider] = reason
+        result["probe_status"] = probe_status
         nvidia = shutil.which("nvidia-smi")
         if nvidia:
             try:
@@ -246,6 +263,8 @@ class ResourceMonitor:
                     ]:
                         try:
                             value = float(columns[column].strip()) * factor
+                            if field == "gpu_c" and not 5 < value < 130:
+                                continue
                             if math.isfinite(value) and value >= 0:
                                 result[field] = max(result.get(field, 0), value)
                                 if field == "gpu_c" and 5 < value < 130:
@@ -262,13 +281,17 @@ class ResourceMonitor:
                                     )
                         except (ValueError, IndexError):
                             pass
-                if "gpu_c" in result:
+                if any(row["source"] == "Pilote NVIDIA" and row["value"] == result.get("gpu_c")
+                       for row in result["device_temperatures"]):
                     result["gpu_source"] = "Pilote NVIDIA"
             except (OSError, ValueError, subprocess.TimeoutExpired):
                 pass
         if self.amd_worker:
             amd = self.amd_worker.read()
+            result["probe_status"].update(amd.pop("driver_status", {}))
             devices = result["device_temperatures"] + amd.pop("device_temperatures", [])
+            if amd.get("gpu_c", 0) < result.get("gpu_c", 0):
+                amd.pop("gpu_source", None)
             for key, value in amd.items():
                 result[key] = (
                     max(result.get(key, 0), value) if isinstance(value, (int, float)) else value
@@ -317,7 +340,7 @@ class ResourceMonitor:
                 key: value
                 for key, value in state.items()
                 if key
-                not in ("sensors", "cpu_cores_percent", "sensor_readings", "device_temperatures")
+                not in ("sensors", "cpu_cores_percent", "sensor_readings", "device_temperatures", "probe_status")
             }
             for sensor in state["sensors"]:
                 if sensor.get("component"):

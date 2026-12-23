@@ -31,7 +31,7 @@ def vision_candidate(profile, hardware, models):
 
 def dominant_pixel_color(normalized):
     """Describe only a nearly uniform field of pixels, never infer an object's color."""
-    with Image.open(io.BytesIO(base64.b64decode(normalized.split(",", 1)[1]))) as image:
+    with Image.open(io.BytesIO(base64.b64decode(normalized.split(",", 1)[1])), formats=("JPEG", "PNG", "WEBP")) as image:
         image.thumbnail((64, 64), Image.Resampling.BOX)
         pixels = [image.getpixel((x, y)) for y in range(image.height) for x in range(image.width)]
     rgb = tuple(sorted(pixel[i] for pixel in pixels)[len(pixels) // 2] for i in range(3))
@@ -75,9 +75,8 @@ def normalize_image(data):
         )
     try:
         decoded = base64.b64decode(data.split(",", 1)[1], validate=True)
-        with Image.open(io.BytesIO(decoded)) as image:
-            if image.format not in ("JPEG", "PNG", "WEBP"):
-                raise ValueError("Format image inattendu.")
+        # Restrict decoder selection before inspection, even for mislabeled inputs.
+        with Image.open(io.BytesIO(decoded), formats=("JPEG", "PNG", "WEBP")) as image:
             if image.width * image.height > 16_000_000:
                 raise ValueError("Cette image est trop grande.")
             image = ImageOps.exif_transpose(image)

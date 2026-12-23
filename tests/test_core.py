@@ -61,7 +61,10 @@ class SelectionTests(unittest.TestCase):
         self.assertLessEqual(safe_threads(machine(battery=True)), 4)
 
     def test_roomy_cpu_laptop_can_admit_reasoning_model_without_dedicated_vram(self):
-        self.assertEqual(recommend(machine(24, 12), MODELS)["id"], "4b")
+        laptop = machine(24, 12)
+        primary = recommend(laptop, MODELS)
+        self.assertEqual(primary["id"], "4b")
+        self.assertEqual(companion_for(primary, laptop, MODELS)["id"], "2b")
         self.assertEqual(recommend(machine(32, 22), MODELS)["id"], "4b")
 
     def test_usage_changes_family_without_model_selection(self):
@@ -179,6 +182,9 @@ class StorageTests(unittest.TestCase):
 class AdaptiveTests(unittest.TestCase):
     def test_auto_estimates_different_efforts(self):
         self.assertEqual(estimate_effort("Bonjour !")[0], "instant")
+        self.assertEqual(estimate_effort("Le code de la pièce est AZ-132. Réponds juste « reçu ».")[0], "instant")
+        self.assertEqual(estimate_effort("Vérifie cette équation. Réponds uniquement OK.")[0], "reflect")
+        self.assertEqual(estimate_effort("Réponds uniquement OK si ce code est correct.")[0], "reflect")
         self.assertEqual(estimate_effort("Aide-moi à rédiger une invitation.")[0], "comfort")
         self.assertEqual(estimate_effort("Analyse ce code Python.")[0], "reflect")
         self.assertEqual(

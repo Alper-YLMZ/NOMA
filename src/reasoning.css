@@ -1,0 +1,193 @@
+/* Choix du niveau au-dessus du champ de rédaction. */
+.app-shell .mode-select {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.app-shell .reasoning-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: clamp(32px, var(--control-height, 36px), 40px);
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--selection-fg);
+  background: var(--green-wash);
+  border: 1px solid color-mix(in srgb, var(--green) 17%, transparent);
+  border-radius: 11px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.reasoning-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reasoning-trigger svg {
+  flex: none;
+}
+.app-shell .reasoning-trigger .reasoning-caret {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  transition: transform 170ms var(--motion-ease);
+}
+.app-shell
+  .reasoning-trigger:is(:hover:not(:disabled), [aria-expanded="true"]) {
+  border-color: color-mix(in srgb, var(--green) 54%, transparent);
+  background: var(--selection-bg);
+  filter: none;
+}
+.reasoning-trigger[aria-expanded="true"] .reasoning-caret {
+  transform: rotate(180deg);
+}
+.reasoning-menu {
+  position: fixed;
+  z-index: 46;
+  width: min(374px, calc(100vw - 20px));
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--foreground);
+  background: var(--surface);
+  box-shadow:
+    0 16px 54px #130d2826,
+    0 3px 8px #130d2810;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding: 7px;
+  transform-origin: 18% bottom;
+  animation: reasoning-open 170ms var(--motion-ease);
+}
+.reasoning-menu[data-side="below"] {
+  transform-origin: 18% top;
+}
+.reasoning-heading {
+  padding: 7px 11px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.app-shell .reasoning-choice {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) 19px;
+  align-items: center;
+  gap: 11px;
+  position: relative;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: clamp(7px, calc(var(--row-pad, 6px) + 3px), 12px) 11px;
+  text-align: left;
+  white-space: normal;
+  background: transparent;
+  color: var(--foreground);
+  transition: background-color var(--motion-fast) ease;
+}
+.reasoning-choice[data-mode="auto"] {
+  margin-bottom: 13px;
+}
+.reasoning-choice[data-mode="auto"]::after {
+  content: "";
+  position: absolute;
+  height: 1px;
+  inset: auto 11px -7px;
+  background: var(--quiet-line);
+}
+.reasoning-glyph {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  color: var(--green);
+  background: var(--green-wash);
+  border-radius: 11px;
+}
+.app-shell .reasoning-glyph svg {
+  width: 22px;
+  height: 22px;
+}
+.reasoning-copy {
+  display: grid;
+  gap: 3px;
+  line-height: 1.35;
+}
+.reasoning-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.reasoning-copy small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.app-shell .reasoning-choice:hover:not(:disabled) {
+  background: var(--quiet-hover);
+  filter: none;
+}
+.app-shell .reasoning-choice:focus-visible {
+  outline-offset: -2px;
+}
+.app-shell .reasoning-choice[aria-checked="true"] {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+.reasoning-choice[aria-checked="true"] small,
+.reasoning-choice:hover small {
+  color: currentColor;
+}
+.reasoning-choice[aria-checked="true"] .reasoning-glyph {
+  color: var(--selection-fg);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+.app-shell .reasoning-check {
+  width: 19px;
+  height: 19px;
+}
+@keyframes reasoning-open {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 430px), (max-height: 540px) {
+  .app-shell .reasoning-choice {
+    grid-template-columns: 30px minmax(0, 1fr) 18px;
+    padding: 7px 8px;
+    gap: 9px;
+  }
+  .reasoning-glyph {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .app-shell .reasoning-trigger {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 540px) {
+  .app-shell .reasoning-choice {
+    padding-block: 5px;
+  }
+  .reasoning-heading {
+    padding-block: 5px 6px;
+  }
+}
+@media (forced-colors: active) {
+  .reasoning-menu,
+  .app-shell .reasoning-trigger {
+    border: 1px solid ButtonText;
+  }
+  .app-shell .reasoning-choice[aria-checked="true"] {
+    border: 1px solid Highlight;
+  }
+}

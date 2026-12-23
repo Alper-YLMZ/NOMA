@@ -22,7 +22,7 @@ class SensorWorker:
 
     def _read(self):
         if time.monotonic() < self.retry_after:
-            return {}
+            return {"driver_status": {"Sonde graphique": "Sonde temporairement indisponible"}}
         try:
             if self.process is None or self.process.poll() is not None:
                 self.close()
@@ -61,7 +61,7 @@ class SensorWorker:
         except (OSError, ValueError, queue.Empty):
             self.close()
             self.retry_after = time.monotonic() + 60
-            return {}
+            return {"driver_status": {"Sonde graphique": "Sonde temporairement indisponible"}}
 
     def close(self):
         with self.lock:

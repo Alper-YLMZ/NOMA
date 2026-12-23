@@ -68,3 +68,9 @@ Les tâches de préparation n’annoncent leur fin qu’après arrêt du moteur 
 `telemetry.py` conserve une série bornée, sépare les sondages de pilotes de l’échantillonnage CPU/RAM et expose `/api/resources`. `sensor_worker.py` gère l’enfant AMD persistant ; `thermal.py` partage l’état de régulation entre chargements et réponses. `benchmark_cases.py` définit les petits contrôles objectifs, `benchmark_policy.py` résume et classe les mesures, `calculator.py` évalue un AST arithmétique restreint en rationnels. Le terminal Studio possède ses propres environnements d’exécution isolés.
 
 L’API de préférences valide avant écriture et fusionne les réglages partiels. L’édition/régénération crée une discussion dérivée, sans supprimer l’historique précédent. La cartographie Graphify est un outil local de développement, exclu de la distribution.
+
+## Desktop lifecycle and Studio preview
+
+NOMA.exe owns the WinForms window, notification icon and local backend process. After the backend announces a loopback session for the expected process, WebView2 opens that origin with no native scripting bridge. Closing the window hides it. Reopening retains drafts and active Studio tasks, while Quit shuts down the service. In headless mode the launcher waits directly for the backend.
+
+The preview manager snapshots a Studio revision and checks both authorization and review before binding its loopback relay. Static assets come from that snapshot. Flask runs inside Python WebAssembly in a restricted Deno child. The relay uses a separate origin, per-launch URL and browser sandbox. Changing project permissions or quitting stops the corresponding process. Downloads for this pack are explicit and integrity-checked.

@@ -13,8 +13,30 @@ from urllib.parse import urlparse
 from backend.process_guard import ProcessGuard
 
 
+def check_pillow(launcher):
+    # Exercise the installed Python, including after an in-place migration.
+    python = launcher.parent / "runtime" / "python.exe"
+    code = """
+import base64, io, importlib.util
+from PIL import Image, ImageChops, ImageOps
+from backend.vision import normalize_image
+for module in ("PIL.ImageMath", "PIL._imagingmath"):
+    if importlib.util.find_spec(module) is not None:
+        raise RuntimeError("Unexpected installed module " + module)
+for codec in ("JPEG", "PNG", "WEBP"):
+    stream = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(stream, format=codec)
+    encoded = base64.b64encode(stream.getvalue()).decode()
+    data = normalize_image("data:image/" + codec.lower() + ";base64," + encoded)
+    if not data.startswith("data:image/jpeg;base64,"):
+        raise RuntimeError("Image conversion failed")
+"""
+    subprocess.run([str(python), "-c", code], check=True, timeout=30)
+
+
 def main():
     launcher = Path(sys.argv[1]).resolve(strict=True)
+    check_pillow(launcher)
     guard = ProcessGuard()
     with tempfile.TemporaryDirectory(prefix="noma-launch-check-") as directory:
         profile = Path(directory)

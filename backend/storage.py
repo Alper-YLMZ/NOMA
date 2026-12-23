@@ -204,6 +204,14 @@ class Storage:
             if "folder" in allowed:
                 db.execute("UPDATE chats SET folder_source='manual' WHERE id=?", (chat_id,))
 
+    def label_temporary_chat(self, chat_id, title):
+        with self.connect() as db:
+            cursor = db.execute(
+                "UPDATE chats SET title=? WHERE id=? AND title_source='temporary' AND title=?",
+                (title, chat_id, "Nouvelle discussion"),
+            )
+        return bool(cursor.rowcount)
+
     def set_generated_title(self, chat_id, title, *, force=False):
         with self.connect() as db:
             cursor = db.execute(
@@ -241,9 +249,12 @@ class Storage:
         seen = set()
         with self.connect() as db:
             for group in groups:
-                name = str(group["name"]).strip()[:60]
+                if not isinstance(group, dict) or not isinstance(group.get("name"), str):
+                    raise ValueError("Dossier proposé invalide.")
+                name = group["name"].strip()[:60]
                 ids = group.get("chats", [])
-                if not name or not isinstance(ids, list) or len(ids) > 60:
+                if (not name or not isinstance(ids, list) or not 1 <= len(ids) <= 60
+                        or not all(isinstance(item, str) for item in ids)):
                     raise ValueError("Dossier proposé invalide.")
                 existing = db.execute("SELECT id FROM folders WHERE name=? COLLATE NOCASE", (name,)).fetchone()
                 folder = existing["id"] if existing else str(uuid.uuid4())
@@ -261,7 +272,7 @@ class Storage:
                         raise ValueError("Une discussion proposée n’existe plus.")
                     if row["folder_source"] == "manual" and row["folder"]:
                         raise ValueError("Un dossier classé manuellement a changé.")
-                    before.append({"id": chat_id, "folder": row["folder"], "assigned": folder})
+                    before.append({"id": chat_id, "folder": row["folder"], "source": row["folder_source"], "assigned": folder})
                     db.execute(
                         "UPDATE chats SET folder=?, folder_source='generated' WHERE id=?",
                         (folder, chat_id),
@@ -285,8 +296,8 @@ class Storage:
                 ):
                     folder = None
                 db.execute(
-                    "UPDATE chats SET folder=? WHERE id=? AND folder=?",
-                    (folder, item["id"], item["assigned"]),
+                    "UPDATE chats SET folder=?, folder_source=? WHERE id=? AND folder=? AND folder_source='generated'",
+                    (folder, item.get("source","generated"), item["id"], item["assigned"]),
                 )
             for folder in snapshot["created"]:
                 if not db.execute("SELECT 1 FROM chats WHERE folder=?", (folder,)).fetchone():

@@ -17,6 +17,7 @@ from .downloads import Cancelled
 
 ALLOWED_ENDPOINTS = {
     "www.bing.com",
+    "www.w3.org",
     "html.duckduckgo.com",
     "fr.wikipedia.org",
     "en.wikipedia.org",
@@ -150,6 +151,10 @@ class FixedRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def read(url, accept):
+    endpoint = urlsplit(url)
+    if (endpoint.scheme != "https" or endpoint.hostname not in ALLOWED_ENDPOINTS
+            or endpoint.username or endpoint.password or endpoint.port not in (443, None)):
+        raise ValueError("Adresse du fournisseur Web refusée.")
     request = urllib.request.Request(
         url,
         headers={
@@ -333,8 +338,64 @@ def news(query):
     return rows
 
 
+# W3C short names do not follow a single naming scheme across working groups.
+STANDARD = re.compile(
+    r"\b(WCAG|ATAG|UAAG|WAI-ARIA|ARIA|SVG|XML|XSLT|XPath|XQuery|RDF|JSON-LD)"
+    r"[ -]?([1-9])(?:[.,]?(\d))\b", re.I
+)
+
+
+def standard_history(query):
+    match = STANDARD.search(query)
+    if not match:
+        return []
+    family, major, minor = match.groups()
+    family = family.upper()
+    digits = major + minor
+    prefix = {
+        "WAI-ARIA": "wai-aria-", "ARIA": "wai-aria-", "JSON-LD": "json-ld",
+        "XSLT": "xslt-", "XPATH": "xpath-", "XQUERY": "xquery-",
+    }.get(family, family)
+    shortname = prefix + digits
+    url = f"https://www.w3.org/standards/history/{shortname}/"
+    payload = read(url, "text/html")
+    # Only final recommendations on the canonical authority qualify. Never follow
+    # a link extracted from the response, or infer a date from a page's title.
+    pattern = (
+        r"""href=["'](?:https://www\.w3\.org)?/TR/(\d{4})/REC-"""
+        + re.escape(shortname)
+        + r"""-(\d{8})/["']"""
+    )
+    versions = set()
+    for year, stamp in re.findall(pattern, payload):
+        if not stamp.startswith(year):
+            continue
+        try:
+            versions.add(date.fromisoformat(stamp))
+        except ValueError:
+            continue
+    if not versions:
+        return []
+    initial = bool(re.search(r"\b(?:premier|premi[eè]re|initiale?|first|original)\b", query, re.I))
+    published = min(versions) if initial else max(versions)
+    name = f"{family} {major}.{minor}"
+    link = f"https://www.w3.org/TR/{published.year}/REC-{shortname}-{published:%Y%m%d}/"
+    when = f"{published.day} {MONTHS[published.month - 1].split()[0]} {published.year}"
+    position = "Première" if initial else "Dernière"
+    return [
+        dict(title=f"{name} · {position} recommandation du W3C", url=link,
+             published=published.isoformat(),
+             snippet=f"{position} publication de {name} au statut W3C Recommendation le {when}.",
+             direct_answer=f"{position} recommandation du W3C pour **{name}** le **{when}**. "
+                           f"[Publication du W3C]({link}) [1] · [Historique]({url}) [2]."),
+        dict(title=f"Historique du W3C · {name}", url=url,
+             snippet="Recommandations publiées · " + ", ".join(d.isoformat() for d in sorted(versions))),
+    ]
+
+
 def ranked(query, batches):
     wanted = set(terms(query))
+    standard = STANDARD.search(query)
     recent = bool(RECENT.search(query))
     # A release index is stronger evidence than articles that merely mention the project.
     if recent and any(provider == "Versions Node.js" and rows for provider, rows in batches):
@@ -351,9 +412,14 @@ def ranked(query, batches):
             snippet = clean(row.get("snippet"), 520)
             if not title or not url or not snippet:
                 continue
+            if standard and provider != "W3C":
+                hits = list(STANDARD.finditer(title + " " + snippet))
+                if not any(tuple(x.upper() for x in h.groups()) ==
+                           tuple(x.upper() for x in standard.groups()) for h in hits):
+                    continue
             title_hits = len(wanted.intersection(terms(title)))
             excerpt_hits = len(wanted.intersection(terms(title + " " + snippet)))
-            trusted_topic = provider in ("Documentation Python", "Versions Node.js", "Crossref")
+            trusted_topic = provider in ("Documentation Python", "Versions Node.js", "Crossref", "W3C")
             if recent and provider == "Wikipédia":
                 continue
             if wanted and (
@@ -398,6 +464,11 @@ def search(question, cancel=None, providers=None, budget=5.0):
     # A DOI identifies its own authority. Send only the identifier to the registry.
     if providers is None and DOI.search(query):
         providers = (("Crossref", crossref),)
+    if providers is None and STANDARD.search(query) and re.search(
+        r"\b(?:recommandation|recommendation|history|historique|publication|date|published)\b",
+        query, re.I,
+    ):
+        providers = (("W3C", standard_history),)
     providers = providers or (
         ("DuckDuckGo", duckduckgo),
         ("Bing", bing),
@@ -439,7 +510,14 @@ def search(question, cancel=None, providers=None, budget=5.0):
             "Aucune source pertinente reçue. Reformulez avec des mots clés précis ou désactivez le Web pour répondre localement."
         )
     result = {"query": query, "sources": sources}
-    if len(sources) == 1 and sources[0]["provider"] == "Versions Node.js" and RECENT.search(query):
+    if (len(sources) == 2 and all(s["provider"] == "W3C" for s in sources)
+            and re.search(r"\b(?:date|quand|when|premi[eè]re|first|published)\b", query, re.I)
+            and not re.search(r"\b(?:compar\w*|diff[ée]rences?|expliqu\w*)\b", query, re.I)):
+        recommendation = next(row for name, rows in batches if name == "W3C"
+                              for row in rows if row.get("direct_answer"))
+        sources.sort(key=lambda source: source["url"] != recommendation["url"])
+        result.update(direct_answer=recommendation["direct_answer"], direct_label="Historique W3C")
+    elif len(sources) == 1 and sources[0]["provider"] == "Versions Node.js" and RECENT.search(query):
         release_rows = next(rows for provider, rows in batches if provider == "Versions Node.js")
         # A narrowly scoped latest-version query can be answered from the verified index itself.
         if not re.search(

@@ -9,8 +9,7 @@
 }
 
 .app-shell button,
-.setup-page button,
-.app-shell .mode-select {
+.setup-page button {
   transition:
     border-color var(--motion-fast) ease,
     box-shadow var(--motion-fast) ease;
@@ -179,21 +178,9 @@
   padding-top: 7px;
   border-top: 1px solid var(--quiet-line);
 }
-.app-shell .composer-tools :is(.icon-button, .web-toggle, .mode-select) {
+.app-shell .composer-tools :is(.icon-button, .web-toggle) {
   min-height: 32px;
   border-radius: 8px;
-}
-.app-shell .mode-select {
-  padding: 0 4px 0 8px;
-  background: var(--green-wash);
-  border: 1px solid transparent;
-}
-.app-shell .mode-select:hover {
-  border-color: var(--green);
-}
-.app-shell .mode-select select {
-  min-height: 30px;
-  cursor: pointer;
 }
 .app-shell .web-toggle {
   background: transparent;

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr" data-palette="{{ settings.meta.palette }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ settings.meta.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <header class="frame">
+    <div class="brand"><span class="monogram" aria-hidden="true">{{ settings.meta.name[0] }}</span>{{ settings.meta.name }}</div>
+    <span class="local-dot">Agenda local</span>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>{{ settings.meta.title }}</h1>
+      <p>{{ settings.meta.description }}</p>
+    </div>
+    {% if error %}<p role="alert" class="notice error">{{ error }}</p>
+    {% elif message %}<p role="status" class="notice">{{ message }}</p>{% endif %}
+    <div class="agenda">
+      <section class="surface flow booking">
+        <h2>{{ "Modifier la réservation" if editing else "Nouvelle réservation" }}</h2>
+        <form class="flow" id="booking" method="post" action="{{ url_for('save') }}">
+          <input type="hidden" name="token" value="{{ token }}">
+          {% if editing %}<input type="hidden" name="reservation" value="{{ editing.id }}">{% endif %}
+          <label class="field">{{ settings.resource|capitalize }}
+            <select name="resource" required>
+              {% for room in rooms %}<option value="{{ room.id }}"{% if form.resource_id|string == room.id|string %} selected{% endif %}>{{ room.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="field">Date de réservation<input name="day" type="date" value="{{ form.day or day or today }}" required></label>
+          <div class="hours">
+            <label class="field">Début<input type="time" name="begins" value="{{ form.begins or '' }}" required></label>
+            <label class="field">Fin<input type="time" name="ends" value="{{ form.ends or '' }}" required></label>
+          </div>
+          <label class="field">Libellé facultatif<input name="label" maxlength="120" placeholder="Objet de la réservation" value="{{ form.label or '' }}"></label>
+          <small id="duration" aria-live="polite">Les créneaux peuvent se suivre sans se chevaucher.</small>
+          <button type="submit" class="primary">{{ "Enregistrer les modifications" if editing else "Réserver" }}</button>
+          {% if editing %}<a class="action" href="{{ url_for('index') }}">Retour sans modifier</a>{% endif %}
+        </form>
+      </section>
+      <section class="surface flow" aria-labelledby="heading">
+        <div class="spread">
+          <h2 id="heading">Planning</h2>
+          <span class="pill">{{ items|length }} réservation{{ 's' if items|length != 1 else '' }}</span>
+        </div>
+        <form method="get" action="{{ url_for('index') }}" id="filters" class="toolbar">
+          <label class="field">Filtrer par {{ settings.resource|lower }}
+            <select name="resource">
+              <option value="">Tout afficher</option>
+              {% for room in rooms %}<option value="{{ room.id }}"{% if resource == room.id|string %} selected{% endif %}>{{ room.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="field">Date du planning<input name="day" type="date" value="{{ day }}"></label>
+          <button type="submit">Filtrer</button>
+          {% if day or resource %}<a href="{{ url_for('index') }}">Réinitialiser</a>{% endif %}
+        </form>
+        <div id="agenda">
+        {% for item in items %}
+          {% if loop.changed(item.day) %}<h3><time datetime="{{ item.day }}">{{ item.day.split('-')|reverse|join('/') }}</time></h3>{% endif %}
+          <article class="slot">
+            <div class="time">{{ item.begins }} – {{ item.ends }}</div>
+            <div class="slot-label"><strong>{{ item.name }}</strong><p>{{ item.label }}</p></div>
+            <div class="actions">
+              <a class="action" href="{{ url_for('edit', key=item.id) }}">Modifier</a>
+              <form class="cancel" method="post" action="{{ url_for('cancel', key=item.id) }}">
+                <input type="hidden" name="token" value="{{ token }}">
+                <button class="quiet" type="submit">Annuler</button>
+              </form>
+            </div>
+          </article>
+        {% else %}
+          <div class="empty">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="5" y="9" width="38" height="33" rx="8"/><path d="M5 19h38M15 5v8m18-8v8M17 29l5 5 10-10"/>
+            </svg>
+            <strong>Aucune réservation</strong>
+            <p>{{ "Modifiez les filtres pour élargir la recherche." if day or resource else "Votre premier créneau apparaîtra ici." }}</p>
+          </div>
+        {% endfor %}
+        </div>
+      </section>
+    </div>
+    <dialog aria-labelledby="cancel-title">
+      <h2 id="cancel-title">Annuler cette réservation ?</h2><p></p>
+      <form method="dialog" class="actions end"><button value="back">Conserver</button><button class="danger" value="cancel">Confirmer l’annulation</button></form>
+    </dialog>
+  </main>
+</body>
+</html>

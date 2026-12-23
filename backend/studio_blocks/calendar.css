@@ -1,0 +1,23 @@
+.agenda {display:grid;grid-template-columns:minmax(290px, .87fr) minmax(0, 1.65fr);align-items:start;gap:22px}
+.hours {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.booking {border-top:4px solid var(--primary)}
+.booking .field {gap:5px}
+#agenda h3 {margin-top:16px;padding-bottom:10px;color:var(--muted);font-size:.92rem;font-weight:600;letter-spacing:.015em}
+#agenda h3:first-child {margin:0}
+.time {color:var(--primary);background:var(--tint);padding:10px;border-radius:8px;white-space:nowrap;font-weight:650}
+.slot {display:flex;align-items:center;gap:14px;padding-block:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.slot-label {flex:1;min-width:120px;overflow-wrap:anywhere}
+.slot-label p {font-size:.9rem}
+.slot .actions {gap:4px;font-size:.92rem}
+.cancel button,.issue {color:var(--bad)}
+.toolbar a {padding-block:10px;font-size:.92rem}
+.empty {padding-block:66px}
+.empty svg {color:var(--primary);margin-bottom:10px}
+@media(max-width:870px){
+  .agenda {grid-template-columns:minmax(0,1fr)}
+  .empty {padding-block:30px}
+}
+@media(max-width:490px) {
+  .slot .actions {width:100%;justify-content:flex-end}
+  .hours input {padding-inline:7px}
+}

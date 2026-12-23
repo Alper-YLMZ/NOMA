@@ -4,6 +4,8 @@ import sax from "sax";
 const groups = new Set(["span", "math", "semantics", "mrow", "mstyle"]);
 const leaves = new Set(["mi", "mn", "mo", "mtext", "mspace"]);
 const operations = new Set([
+  "mover",
+  "munder",
   "mfrac",
   "msqrt",
   "mroot",
@@ -48,7 +50,32 @@ export function documentFormula(source) {
     parser.ontext = (value) => {
       stack.at(-1).text += value.replace(/\u2061/g, " ");
     };
-    parser.onclosetag = () => stack.pop();
+    parser.onclosetag = () => {
+      const node = stack.pop();
+      if (node.kind !== "mover" && node.kind !== "munder") return;
+      const [base, mark] = node.children.map(linear);
+      const combining = {
+        ˋ: "\u0300",
+        "\u0060": "\u0300",
+        ˊ: "\u0301",
+        "´": "\u0301",
+        ˆ: "\u0302",
+        "^": "\u0302",
+        "¨": "\u0308",
+        "˜": "\u0303",
+        "~": "\u0303",
+        "˙": "\u0307",
+        "¯": "\u0304",
+        "˚": "\u030a",
+        "¸": "\u0327",
+        ˇ: "\u030c",
+        "˘": "\u0306",
+        "→": "\u20d7",
+      }[mark];
+      node.text = combining ? (base + combining).normalize("NFC") : base + mark;
+      node.kind = "mtext";
+      node.children = [];
+    };
     parser.write(markup).close();
     return { text: linear(root), formula: root };
   } catch {
@@ -56,7 +83,7 @@ export function documentFormula(source) {
   }
 }
 
-function linear(node) {
+export function linear(node) {
   if (leaves.has(node.kind)) return node.text;
   const parts = node.children.map(linear);
   const grouping = (s) => (/^[\p{L}\p{N}.]+$/u.test(s) ? s : "(" + s + ")");

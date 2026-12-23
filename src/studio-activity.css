@@ -1,0 +1,246 @@
+/* One place for live work, including recovery after a stop or a reload. */
+.storage-audit h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+}
+.storage-list {
+  display: grid;
+  gap: 13px;
+  font-size: var(--workspace-text, 14px);
+}
+.storage-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+}
+.storage-list dd {
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.storage-list progress {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--green);
+}
+.studio-composition {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding-block: 4px;
+  color: var(--foreground);
+  font-size: var(--workspace-text, 14px);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.studio .studio-composition input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  accent-color: var(--green);
+}
+.studio-composition small,
+.batch-copy span,
+.studio-activity small,
+.batch-checks small,
+.batch-heading small {
+  display: block;
+  margin-block-start: 2px;
+  font-size: max(13px, 0.92em);
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.studio-activity {
+  --studio-accent: color-mix(in srgb, var(--green) 82%, var(--foreground));
+  border: 1px solid color-mix(in srgb, var(--studio-accent) 26%, var(--line));
+  background: color-mix(in srgb, var(--studio-accent) 6%, var(--surface));
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin: 12px 0 18px;
+  font-size: var(--workspace-text, 14px);
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.batch-heading,
+.batch-time,
+.batch-modules,
+.batch-verdict > strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.batch-heading {
+  justify-content: space-between;
+}
+.batch-heading h3 {
+  margin: 0;
+}
+.batch-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  gap: 5px;
+  font-size: 13px;
+}
+.batch-copy {
+  flex: 1 1 176px;
+  min-width: 0;
+}
+.studio-activity progress,
+.calibration-progress progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 8px;
+  accent-color: var(--green);
+  overflow: hidden;
+}
+.studio-activity details,
+.batch-verdict details {
+  padding-block: 3px;
+}
+.studio-activity summary,
+.batch-verdict summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.studio-activity pre,
+.batch-evidence code {
+  max-height: 240px;
+  font:
+    13px/1.6 Consolas,
+    monospace;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  display: block;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.studio-activity select {
+  max-width: 100%;
+  margin-block: 10px;
+  padding: 8px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.batch-verdict,
+.batch-checks,
+.batch-evidence {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  padding: 12px 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+.studio .batch-verdict .markdown,
+.studio .batch-evidence .markdown {
+  font-size: inherit;
+  line-height: 1.55;
+}
+.batch-modules {
+  color: var(--muted);
+  margin: 10px 0;
+}
+.studio-activity + .error,
+.studio-panel .error {
+  overflow-wrap: anywhere;
+}
+.studio .studio-editor textarea[readonly] {
+  cursor: text;
+}
+.studio-activity progress:indeterminate {
+  opacity: 0.85;
+}
+.calibrated-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.calibrated-modes > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.calibrated-modes dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.calibrated-modes dd {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--foreground);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.calibration-progress {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.calibration-progress strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.transfer-name {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: Consolas, monospace;
+}
+@media (max-width: 570px) {
+  .studio-activity {
+    padding: 12px;
+  }
+  .studio-activity .batch-heading > .secondary {
+    font-size: 13px;
+  }
+}
+@media (max-width: 740px) {
+  .studio-rail > .space-switcher {
+    grid-area: brand;
+  }
+}
+@media (max-width: 460px) {
+  .studio-rail {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand new" "threads threads";
+  }
+  .studio-rail .studio-return {
+    display: none;
+  }
+  .studio-rail .studio-new-task {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .studio-rail .space-switcher .brand {
+    padding-inline: 0;
+    gap: 5px;
+  }
+  .studio-rail .space-switcher .brand span {
+    font-size: 14px;
+  }
+}

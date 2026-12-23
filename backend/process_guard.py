@@ -6,7 +6,7 @@ import os
 
 
 class ProcessGuard:
-    def __init__(self):
+    def __init__(self, memory_mb=None, one_process=False):
         self.handle = None
         if os.name != "nt":
             return
@@ -63,6 +63,12 @@ class ProcessGuard:
         self.handle = self.kernel.CreateJobObjectW(None, None)
         limits = ExtendedLimits()
         limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if memory_mb:
+            limits.basic.flags |= 0x100
+            limits.process_memory = memory_mb * 1024**2
+        if one_process:
+            limits.basic.flags |= 0x8
+            limits.basic.active_process_limit = 1
         if not self.handle or not self.kernel.SetInformationJobObject(
             self.handle, 9, ctypes.byref(limits), ctypes.sizeof(limits)
         ):

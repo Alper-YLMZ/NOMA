@@ -40,7 +40,12 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
   const [cpu, setCpu] = useState(r.cpu_limit || 85);
   const [gpu, setGpu] = useState(r.gpu_limit || 83);
   const [first, setFirst] = useState(status.profile?.model.id || "");
-  const [second, setSecond] = useState(status.profile?.fast_model?.id || "");
+  const [second, setSecond] = useState(
+    status.profile?.fast_model?.id !== first
+      ? status.profile?.fast_model?.id || ""
+      : "",
+  );
+  const [savingLimits, setSavingLimits] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [depth, setDepth] = useState("quick");
   const [backend, setBackend] = useState(status.profile?.backend || "cpu");
@@ -101,44 +106,60 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
           </p>
           <form
             className="thermal-form"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              act(() => api("thermal-limits", { cpu, gpu }));
+              if (savingLimits) return;
+              setSavingLimits(true);
+              try {
+                await act(() =>
+                  api("thermal-limits", { cpu: Number(cpu), gpu: Number(gpu) }),
+                );
+              } finally {
+                setSavingLimits(false);
+              }
             }}
           >
             <label>
               Seuil de pause CPU (°C)
               <input
                 type="number"
+                required
+                disabled={savingLimits}
                 min="50"
                 max="85"
                 value={cpu}
-                onChange={(e) => setCpu(Number(e.target.value))}
+                onChange={(e) => setCpu(e.target.value)}
               />
             </label>
             <label>
               Seuil de pause GPU (°C)
               <input
                 type="number"
+                required
+                disabled={savingLimits}
                 min="50"
                 max="83"
                 value={gpu}
-                onChange={(e) => setGpu(Number(e.target.value))}
+                onChange={(e) => setGpu(e.target.value)}
               />
             </label>
-            <button className="secondary" disabled={disabled}>
-              Enregistrer les seuils
+            <button className="secondary" disabled={savingLimits}>
+              {savingLimits ? "Enregistrement…" : "Enregistrer les seuils"}
             </button>
           </form>
+          <p role="status" className="thermal-status">
+            Seuils actifs · CPU {r.cpu_limit} °C, GPU {r.gpu_limit} °C.
+            {(Number(cpu) !== r.cpu_limit || Number(gpu) !== r.gpu_limit) &&
+              " Modifications en attente d’enregistrement."}
+          </p>
           <small>
             Limites conservatrices de NOMA, pas les limites constructeur. Une
-            valeur indisponible ne prouve pas un refroidissement. Seuils actifs
-            : CPU {r.cpu_limit} °C, GPU {r.gpu_limit} °C. Pause au seuil ;
-            reprise après refroidissement. Une pause conserve la RAM et la VRAM.
-            La chaleur réduit d’abord la cadence, puis met le calcul en attente
-            si nécessaire. La reprise est automatique, sans délai maximal de
-            refroidissement. Une pression mémoire critique peut encore arrêter
-            la réponse.
+            valeur indisponible ne prouve pas un refroidissement. La nouvelle
+            limite s’applique aussi pendant une pause, dès la prochaine mesure
+            valide. Une pause conserve la RAM et la VRAM. La chaleur réduit
+            d’abord la cadence, puis met le calcul en attente si nécessaire. La
+            reprise est automatique, sans délai maximal de refroidissement. Une
+            pression mémoire critique peut encore arrêter la réponse.
           </small>
           <details>
             <summary>Moteurs d’inférence</summary>
@@ -163,10 +184,11 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
         <details open={section === "benchmarks"}>
           <summary>Mesures locales et comparaison</summary>
           <p>
-            Le protocole rapide mesure le débit et trois contrôles numériques.
-            L’essai approfondi ajoute notamment des exercices de mécanique à
-            plusieurs étapes et une vérification statique de code Python.
-            Comparez les modèles avec le même moteur et le même protocole.
+            Le protocole rapide chronomètre la réponse et vérifie deux consignes
+            courtes et trois résultats numériques. L’essai approfondi ajoute
+            notamment des exercices de mécanique à plusieurs étapes et une
+            vérification statique de code Python. Comparez les modèles avec le
+            même moteur et le même protocole.
           </p>
           {status.profile && (
             <div className="compare-models">
@@ -175,7 +197,10 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 <select
                   value={first}
                   disabled={disabled}
-                  onChange={(e) => setFirst(e.target.value)}
+                  onChange={(e) => {
+                    setFirst(e.target.value);
+                    if (e.target.value === second) setSecond("");
+                  }}
                 >
                   <option value="">Choisir</option>
                   {options.map((m) => (
@@ -196,14 +221,16 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   onChange={(e) => setSecond(e.target.value)}
                 >
                   <option value="">Un seul modèle</option>
-                  {options.map((m) => (
-                    <option value={m.id} key={m.id}>
-                      {m.name}
-                      {m.installed
-                        ? ""
-                        : ` · ${(m.size / 1024 ** 3).toFixed(1)} Go à télécharger`}
-                    </option>
-                  ))}
+                  {options
+                    .filter((m) => m.id !== first)
+                    .map((m) => (
+                      <option value={m.id} key={m.id}>
+                        {m.name}
+                        {m.installed
+                          ? ""
+                          : ` · ${(m.size / 1024 ** 3).toFixed(1)} Go à télécharger`}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label>
@@ -213,9 +240,12 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   disabled={disabled}
                   onChange={(e) => setDepth(e.target.value)}
                 >
-                  <option value="quick">Rapide · 4 demandes</option>
+                  <option value="quick">
+                    Rapide · {status.benchmark_cases?.quick ?? 6} demandes
+                  </option>
                   <option value="extended">
-                    Approfondi · 26 demandes par modèle
+                    Approfondi · {status.benchmark_cases?.extended ?? 28}{" "}
+                    demandes par modèle
                   </option>
                   <option value="window">
                     Contexte · 3 longueurs de texte
@@ -292,6 +322,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 <option value="all">Tous les essais</option>
                 <option value="quick">Essais rapides</option>
                 <option value="extended">Essais approfondis</option>
+                <option value="reasoning">Problèmes de raisonnement</option>
                 <option value="window">Fenêtre de contexte</option>
               </select>
             </label>
@@ -324,6 +355,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                         {row.backend.toUpperCase()} ·{" "}
                         {
                           {
+                            reasoning: "Raisonnement",
                             extended: "Approfondi",
                             window: "Contexte",
                             quick: "Rapide",

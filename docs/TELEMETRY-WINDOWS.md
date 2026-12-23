@@ -12,6 +12,12 @@ permet de sélectionner CPU, GPU, mémoire, carte mère et autres familles. La
 indique que certains capteurs demandent des privilèges administrateur. Sa
 suggestion d'élever l'application entière n'est pas retenue pour NOMA.
 
+## Diagnostic local
+
+Après un calibrage ou une comparaison, NOMA écrit un fichier JSON dans le sous-dossier `hardware-reports` de son répertoire de données. Le bouton des réglages ouvre ce dossier. Le rapport associe les mesures à leur date et conserve les états de disponibilité. Il est construit à partir de champs techniques autorisés. Son envoi éventuel relève de l’utilisateur.
+
+Le fournisseur WDDM interroge le pilote graphique installé et complète ADL sur AMD et les mesures des autres fournisseurs lorsque le pilote expose la température. Sur la RX 6700 XT testée, ADL et WDDM ont relevé 44 °C et ADL a relevé 51 °C au point chaud. Le processeur du même poste ne publiait pas de température exploitable sans fournisseur supplémentaire. [Structure de mesure WDDM et unités](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/ns-d3dkmthk-_d3dkmt_adapter_perfdata)
+
 ## Fournisseurs livrés
 
 - CPU/RAM/batterie : psutil en lecture seule, toutes les secondes.

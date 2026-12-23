@@ -1,12 +1,13 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using System.Reflection;
 
-[assembly: AssemblyVersion("0.7.0.0")]
-[assembly: AssemblyFileVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.8.3.0")]
+[assembly: AssemblyFileVersion("0.8.3.0")]
 
 // Small, readable launcher for the unmodified official Python runtime.
 // Arguments go directly to CreateProcess, never through cmd or PowerShell.
@@ -31,7 +32,13 @@ class NomaLauncher {
             if(!customData)arguments.Append(" --data-dir "+Quote(Path.Combine(root,"data")));
             foreach(string argument in args)arguments.Append(" "+Quote(argument));
             var start=new ProcessStartInfo(python,arguments.ToString()){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root};
-            using(var process=Process.Start(start)){process.WaitForExit();return process.ExitCode;}
+            if(args.Contains("--no-browser")) {
+                using(var process=Process.Start(start)){process.WaitForExit();return process.ExitCode;}
+            }
+            int index=Array.IndexOf(args,"--data-dir");
+            string data=index>=0 && index+1<args.Length?Path.GetFullPath(args[index+1]):Path.Combine(root,"data");
+            start.Arguments += " --no-browser";
+            return DesktopWindow.Run(start,data);
         }catch(Exception exception){MessageBox.Show(exception.Message,"NOMA",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
     }
 }

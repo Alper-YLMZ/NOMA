@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { testSnapshot } from "../lib/studioTest.js";
+import { WebProcesses } from "./WebProcesses.jsx";
+import { previewCommand } from "../lib/studioPreview.js";
 import { api } from "../lib/api.js";
 
 const accessNames = {
@@ -10,12 +12,14 @@ const accessNames = {
 };
 const call = (action, data) => api("studio", { action, ...data });
 
-export function StudioTerminal({ project, onUpdate, busy }) {
+export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
   const [input, setInput] = useState("ls");
   const [lines, setLines] = useState([]);
   const [compiled, setCompiled] = useState(null);
   const [running, setRunning] = useState(false);
   const active = useRef(null);
+  const web = useRef(null);
+  const launching = useRef(false);
   const packageInput = useRef(null);
   const mounted = useRef(true);
   const generation = useRef(0);
@@ -39,7 +43,7 @@ export function StudioTerminal({ project, onUpdate, busy }) {
   }, [lines]);
   async function submit(event) {
     event.preventDefault();
-    if (running) return;
+    if (running || busy) return;
     if (/^\s*play\b/.test(input)) {
       append(
         "Pour lancer un fichier .game.js, ouvrez l’onglet Jeu 2D et sélectionnez Jouer.",
@@ -50,6 +54,25 @@ export function StudioTerminal({ project, onUpdate, busy }) {
     setRunning(true);
     append("$ " + input);
     try {
+      const preview = previewCommand(input, project.files);
+      if (preview) {
+        launching.current = preview.action === "web-start";
+        try {
+          const message = await web.current.act(preview.action, preview.entry);
+          if (mounted.current && generation.current === ticket) {
+            append(message);
+            const state = await call("open", { id: project.id });
+            if (mounted.current && generation.current === ticket)
+              onUpdate(state);
+          }
+        } finally {
+          if (generation.current === ticket) {
+            launching.current = false;
+            if (mounted.current) setRunning(false);
+          }
+        }
+        return;
+      }
       const result = await call("terminal", { ...target, command: input });
       if (!mounted.current || generation.current !== ticket) {
         if (result.native_guest)
@@ -110,7 +133,7 @@ export function StudioTerminal({ project, onUpdate, busy }) {
         if (active.current === controller) active.current = null;
       }
     } catch (error) {
-      if (mounted.current) {
+      if (mounted.current && generation.current === ticket) {
         append(error.message);
         setRunning(false);
       }
@@ -165,6 +188,12 @@ export function StudioTerminal({ project, onUpdate, busy }) {
   return (
     <section className="studio-panel studio-terminal">
       <h3>Terminal du projet</h3>
+      <WebProcesses
+        project={project}
+        onInspect={onInspect}
+        commandRef={web}
+        disabled={busy}
+      />
       <label className="workbench-field">
         Autorisations
         <select
@@ -202,6 +231,12 @@ export function StudioTerminal({ project, onUpdate, busy }) {
             className="secondary"
             onClick={() => {
               generation.current++;
+              if (launching.current) {
+                launching.current = false;
+                web.current
+                  .act("web-stop")
+                  .then(append, (error) => append(error.message));
+              }
               finish("Arrêté");
               setRunning(false);
             }}
@@ -230,8 +265,9 @@ export function StudioTerminal({ project, onUpdate, busy }) {
       </button>
       <small>
         ls · map · cat fichier · check fichier · run fichier.js · test · python
-        fichier.py · compile fichier.py · test-python · build entrée.ts · git
-        diff · git log
+        fichier.py · compile fichier.py · test-python · test-flask · build
+        entrée.ts · git diff · git log · serve index.html · serve app.py · open
+        · stop
       </small>
       {compiled !== null && (
         <button

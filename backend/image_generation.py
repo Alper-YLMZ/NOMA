@@ -39,6 +39,9 @@ class LocalImages:
         self.last = {"active": False, "message": ""}
         self.backend = "cpu"
         self.prefer_cpu = False
+        self.prepare_lock = threading.Lock()
+        self.download_cancel = threading.Event()
+        self.preparing = False
 
     @property
     def monitor(self):
@@ -50,7 +53,7 @@ class LocalImages:
 
     @property
     def cancel(self):
-        return self.service.cancel
+        return self.download_cancel if self.preparing else self.service.cancel
 
     def choice(self):
         hw = self.service.hardware
@@ -120,6 +123,13 @@ class LocalImages:
 
     def start(self, data):
         action = data.get("action")
+        if action == "cancel":
+            if self.preparing:
+                self.download_cancel.set()
+            elif self.last["active"]:
+                self.service.cancel.set()
+                self.service.engine.cancel.set()
+            return {"ok": True}
         if action == "delete":
             if data.get("confirmed") is not True:
                 raise ValueError("Confirmez la suppression de cette image.")
@@ -140,11 +150,30 @@ class LocalImages:
                 raise ValueError("Décrivez la scène en texte simple, en 1 à 1 200 caractères.")
         elif action != "prepare" or data.get("confirmed") is not True:
             raise ValueError("Confirmez le téléchargement facultatif des modèles d’images.")
-        self.service._begin_job("Préparation de l’espace Images…")
-        self.last = dict(active=True, message="Préparation…")
-        threading.Thread(
-            target=self._job, args=(action, prompt, status["backend"]), daemon=True
-        ).start()
+        if not self.prepare_lock.acquire(blocking=False):
+            raise ValueError("Une opération Images est déjà en cours.")
+        self.preparing = action == "prepare"
+        owns_engine = False
+        try:
+            if self.preparing:
+                self.download_cancel.clear()
+            else:
+                self.service._begin_job("Images · génération locale…")
+                owns_engine = True
+            self.last = dict(active=True, action=action, message="Préparation…")
+            threading.Thread(
+                target=self._job, args=(action, prompt, status["backend"], data.get("adapt", True) is True),
+                daemon=True,
+            ).start()
+        except BaseException:
+            if owns_engine:
+                self.service.engine.lock.release()
+                self.service.job = dict(phase="idle", active=False, message="", progress=0)
+                self.service.job_lock.release()
+            self.last = dict(active=False, error=True, message="Démarrage impossible.")
+            self.preparing = False
+            self.prepare_lock.release()
+            raise
         return {"ok": True}
 
     def stop(self):
@@ -156,9 +185,11 @@ class LocalImages:
         self.last = dict(
             active=True,
             message=message or "Téléchargement des fichiers…",
+            action="prepare" if self.preparing else "generate",
             progress=round(100 * done / max(1, total), 1),
         )
-        self.service.update("images", self.last["message"], self.last["progress"])
+        if not self.preparing:
+            self.service.update("images", self.last["message"], self.last["progress"])
 
     def _prepare(self):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -182,7 +213,10 @@ class LocalImages:
             if not checks.runtime(folder, spec["files"], self.cancel):
                 raise ValueError("Moteur d’images non vérifié.")
         for item in CATALOGUE["models"]:
-            download(item, self.root / "models" / item["file"], self._progress, self.cancel)
+            def report(done, total, message=None, filename=item["file"]):
+                self._progress(done, total, f"{filename} · {message or 'Téléchargement'}")
+            report(0, item["size"], "Vérification locale")
+            download(item, self.root / "models" / item["file"], report, self.cancel)
 
     def _render(self, prompt):
         service = self.service
@@ -283,7 +317,7 @@ class LocalImages:
                 raise RuntimeError("Rendu interrompu par le gouverneur. " + governor.reason)
             if code or not rendered.is_file():
                 raise RenderFailure(f"Le moteur {self.backend} a quitté le rendu (code {code}).")
-            with Image.open(rendered) as image:
+            with Image.open(rendered, formats=("PNG",)) as image:
                 if image.format != "PNG" or image.size != (512, 512):
                     raise ValueError("Image produite invalide.")
                 # Re-encode without the native engine's private prompt metadata.
@@ -292,17 +326,33 @@ class LocalImages:
             os.replace(clean, gallery / (key + ".png"))
         return dict(image_id=key, seconds=round(time.monotonic() - start, 2), seed=seed)
 
-    def _job(self, action, prompt, backend):
+    def _job(self, action, prompt, backend, adapt_prompt=False):
         service = self.service
         self.backend = backend
         result = {"message": "Erreur de génération.", "error": True}
         try:
-            service.engine.stop()
             if action == "prepare":
                 self._prepare()
                 result = dict(message="Moteur d’images prêt.")
             else:
+                adapted = None
+                try:
+                    if adapt_prompt:
+                        from .image_prompt import adapt
+                        try:
+                            adapted = adapt(service, prompt, self._progress)
+                        except (OSError, ValueError, RuntimeError):
+                            # A text engine failure need not prevent rendering the original prompt.
+                            adapted = None
+                finally:
+                    service.engine.stop()
+                if self.cancel.is_set():
+                    raise Cancelled("Génération interrompue.")
+                prompt = adapted or prompt
                 message = "Image enregistrée."
+                if adapt_prompt and not adapted:
+                    message = "Image enregistrée à partir de la description originale."
+                self._progress(0, 1, "Génération de l’image…")
                 try:
                     image = self._render(prompt)
                 except RenderFailure as failure:
@@ -317,12 +367,16 @@ class LocalImages:
                     self._progress(0, 1, "Le moteur Vulkan a échoué. Reprise sur le CPU…")
                     image = self._render(prompt)
                     message = "Image enregistrée après reprise sur le CPU."
-                result = dict(message=message, backend=self.backend, **image)
+                result = dict(message=message, backend=self.backend, adapted=adapted, **image)
         except (Cancelled, OSError, RuntimeError, ValueError, psutil.Error) as error:
             result = dict(message=str(error), error=True)
         finally:
             self.stop()
             self.last = dict(active=False, **result)
-            service.job = dict(phase="idle", progress=0, active=False, message=self.last["message"])
-            service.engine.lock.release()
-            service.job_lock.release()
+            if action != "prepare":
+                service.job = dict(phase="idle", progress=0, active=False, message=self.last["message"])
+                service.engine.lock.release()
+                service.job_lock.release()
+            self.preparing = False
+            if self.prepare_lock.locked():
+                self.prepare_lock.release()

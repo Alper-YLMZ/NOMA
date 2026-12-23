@@ -1,5 +1,11 @@
 # Web, Documents et Studio
 
+## Discussion et niveaux de réflexion
+
+Dans la zone de saisie, **Automatique** tient compte de la demande et du calibrage. Pour choisir vous-même, ouvrez le sélecteur. Utilisez les flèches pour naviguer, Entrée pour valider et Échap pour fermer sans modifier la sélection. Le brouillon reste en place. Les réglages permettent de consulter les modèles associés aux niveaux et de revenir aux recommandations.
+
+<img src="images/noma-reasoning-0.8.3.png" width="370" alt="Automatique, Instantané, Confort, Réfléchi et Approfondi, avec Réfléchi sélectionné">
+
 ## Web
 
 Le bouton Web active la recherche pour le prochain message. Seule la question est utilisée pour interroger des fournisseurs connus. L’historique, les pièces jointes et le profil ne sont pas inclus dans la recherche. Les résultats retenus affichent leur URL et l’extrait reçu. Une recherche peut échouer ou donner une couverture insuffisante. Les réponses se fondent sur les extraits retenus et l’inférence s’effectue localement.
@@ -18,7 +24,7 @@ La lecture locale d’un PDF ou DOCX est accessible depuis Documents et depuis l
 
 ## Studio
 
-Créez un projet ou importez des fichiers UTF-8 ou un dossier. Le Studio conserve les chemins relatifs dans sa copie et écarte notamment les caches, les répertoires de dépendances et les fichiers cachés. Pour un dépôt qui dépasse la capacité de la copie de travail (160 fichiers, 2 Mo de texte), filtrez les chemins à importer. Le choix se fait avant lecture du contenu. Le filtre de fichiers dans l’atelier porte aussi sur les chemins. Dans l’éditeur, Ctrl+S enregistre le fichier courant.
+Cliquez sur le logo, choisissez **NOMA Studio** et décrivez votre idée dans **Nouvelle discussion**. Une copie de travail locale est créée au premier envoi. Vous pouvez ensuite la nommer, y retrouver la discussion ou importer des fichiers UTF-8 et des dossiers dans un projet. Le Studio conserve les chemins relatifs dans sa copie et écarte notamment les caches, les répertoires de dépendances et les fichiers cachés. Pour un dépôt qui dépasse la capacité de la copie de travail (160 fichiers, 2 Mo de texte), filtrez les chemins à importer. Le choix se fait avant lecture du contenu. Le filtre de fichiers dans l’atelier porte aussi sur les chemins. Dans l’éditeur, Ctrl+S enregistre le fichier courant.
 
 Cochez les fichiers que le modèle peut lire et décrivez la tâche. Si les sources sélectionnées dépassent le budget de contexte, Studio recherche des extraits liés aux termes de la demande. Pour un extrait, le modèle doit proposer un remplacement dont le texte d’origine est unique dans le fichier. Le reste du fichier est conservé dans la révision. **Analyser** produit un plan consultable dans Revue. Vous pouvez joindre ce plan à une demande de modification. **Modifier** propose des changements et affiche un diff par fichier. Appliquez seulement les fichiers choisis. Les changements restants restent en revue jusqu’à la prochaine opération sur les fichiers. L’Historique conserve jusqu’à 12 révisions par projet, et une restauration préserve la version qu’elle remplace. L’export ZIP contient la copie de travail active.
 
@@ -28,7 +34,7 @@ Les fichiers et les propositions sont stockés dans une base locale distincte. U
 
 ### Créer et lancer un jeu 2D
 
-Créez un projet vide, puis ouvrez **Discussion → Créer des fichiers** pour partir d’une idée. Cette action ajoute des fichiers et protège les noms existants. Pour améliorer ensuite un fichier, sélectionnez-le dans **Atelier**, puis choisissez **Modifier**.
+Ouvrez une discussion dans Studio, puis choisissez **Créer un jeu sur grille** pour partir d’une idée. Cette action ajoute des fichiers et protège les noms existants. Pour améliorer ensuite un fichier, sélectionnez-le dans **Atelier**, puis choisissez **Modifier**.
 
 Pour un Snake ou un autre jeu sur grille, choisissez **Créer un jeu 2D**, relisez la proposition et appliquez le fichier `.game.js`. Ouvrez **Jeu 2D → Jouer**. Le clavier et les boutons de l’interface transmettent uniquement cinq commandes. Le jeu tourne dans QuickJS isolé. Le navigateur dessine les cellules reçues. L’accès étendu conserve la relecture indépendante, et la lecture seule bloque le lancement.
 
@@ -77,3 +83,11 @@ L’onglet Extensions contient trois procédures intégrées. Pour ajouter une p
 ```
 
 `mode` vaut `plan` pour une analyse ou `edit` pour préparer des modifications. Un manifeste ne charge aucun code, outil réseau ni exécutable. Les champs inconnus sont refusés.
+
+### Sites et applications Flask
+
+Après avoir appliqué les fichiers, ouvrez **Terminal**, sélectionnez le point d’entrée et cliquez sur **Lancer le serveur**. **Ouvrir dans le navigateur** affiche l’application et **Arrêter le serveur** libère son port. Chaque lancement utilise la révision confirmée. Après une modification, arrêtez et relancez le serveur pour tester les nouveaux fichiers.
+
+Pour un site statique, utilisez des liens relatifs entre vos fichiers HTML, CSS et JavaScript. Pour Flask, exposez une instance de Flask au niveau du module choisi. L’installation facultative du pack s’effectue depuis le terminal. Son volume est indiqué avant le téléchargement. Le relais HTTP écoute sur la boucle locale et appelle les routes WSGI dans un environnement Python WebAssembly. Le code du projet ne peut lancer ni le serveur Werkzeug ni un processus Windows. Les bibliothèques natives, extensions téléchargées par pip, WebSockets et serveurs Node arbitraires restent hors de ce périmètre.
+
+La lecture seule interdit le lancement. L’accès étendu exige une revue indépendante avant exécution. Le journal garde le résultat des opérations. Révoquer les permissions arrête le serveur. Une seule prévisualisation peut fonctionner sur le poste à un instant donné.

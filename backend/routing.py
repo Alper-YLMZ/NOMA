@@ -24,6 +24,12 @@ MECHANICS = re.compile(
     re.I,
 )
 GREETING = re.compile(r"(?:bonjour|salut|hello|merci|bonsoir|coucou)[\s!?.]*", re.I)
+ACKNOWLEDGMENT = re.compile(
+    r"(?:^|[.!?\n]\s*)(?:(?:r[ée]ponds?|r[ée]pondez)\s+(?:uniquement|juste|seulement)"
+    r"(?:\s+par)?|(?:respond|reply)\s+(?:only|just)(?:\s+with)?)\s*[:：]?\s*"
+    r"[«\"“']?\s*(?:ok|bien reçu|reçu|compris|noté|entendu|understood|noted|received)"
+    r"\s*[»\"”']?[.!]?\s*$", re.I
+)
 UNSPECIFIED_HELP = re.compile(
     r"(?:(?:salut|bonjour)[, !]+)?(?:aide[ -]moi|(?:est-ce que )?(?:peux[- ]tu|tu (?:peux|pourrais)) m['’]aider|j['’]ai besoin d['’]aide)"
     r"\s+(?:en|(?:avec|pour) (?:les?|la|mes?|mon|ma|un exercice de))\s+"
@@ -78,6 +84,10 @@ def estimate_effort(question):
     text = question.lower().strip()
     if GREETING.fullmatch(text):
         return "instant", "Un échange court ne nécessite pas de calcul approfondi."
+    if ACKNOWLEDGMENT.search(text) and not re.search(
+        r"\b(?:si|vérifie|calcule|démontre|prouve|compare\s+ces|if|verify|calculate)\b", text
+    ):
+        return "instant", "Seul un accusé de réception est demandé pour ce tour."
     if UNSPECIFIED_HELP.fullmatch(text):
         return "comfort", "Cette demande générale ne nécessite pas de raisonnement approfondi."
     if (
