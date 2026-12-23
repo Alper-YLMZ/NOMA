@@ -20,8 +20,16 @@ class Controls(HTMLParser):
     def handle_starttag(self, tag, attrs):
         info = dict(attrs)
         ident = info.get("id") or ""
-        if NAME.fullmatch(ident) and len(self.fields) < 40:
-            self.fields.append(tag[:20] + "#" + ident)
+        name = info.get("name") or ""
+        # Field names identify what a form submits; values are never exposed.
+        named = tag in {"input", "select", "textarea", "button"} and NAME.fullmatch(name)
+        if len(self.fields) < 40 and (NAME.fullmatch(ident) or named):
+            entry = tag[:20]
+            if NAME.fullmatch(ident):
+                entry += "#" + ident
+            if named:
+                entry += "[name=" + name + "]"
+            self.fields.append(entry)
 
 
 def protocol(method):
