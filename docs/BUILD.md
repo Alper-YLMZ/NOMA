@@ -26,7 +26,7 @@ The test instance opens its local interface in a browser window. First-run calib
 3. Choose Quick calibration (**Rapide · préparer la discussion**). The first calibration needs internet access to download the runtime and selected models.
 4. When calibration finishes, start a conversation in **Automatic** (**Automatique**) and send a short question to get your first local reply.
 
-By default, the portable launcher stores its data in the `data` folder next to `NOMA.exe`.
+By default, the portable launcher stores its data in the `data` folder next to `NOMA.exe`. When updating the portable edition, close NOMA, back up the `data` folder, extract the new ZIP into a fresh directory, and copy only the backed-up `data` folder into the new `NOMA` folder to avoid keeping files from the old program.
 
 ## Run the checks
 
