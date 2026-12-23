@@ -64,6 +64,8 @@ $setup = "release/v$version/NOMA-Setup.exe"
 .\scripts\check_windows_release.ps1 -SetupPath $setup -PurgeData
 ```
 
+For a dependency review, use an isolated Python environment with `pip-audit==2.10.1` and run `python scripts/audit_python.py` and `npm audit`. The Python check reports the upstream ImageMath advisory and verifies exclusion of the affected component from the pinned Windows wheel. [Scope and source environment](../SECURITY.md#traitement-des-images-dans-la-083).
+
 The local build produces an unsigned installer. The SHA-256 manifest verifies the downloaded bytes. An Authenticode publisher identity requires a maintainer-controlled code-signing certificate and timestamp, followed by another installation test on the signed binary. Private signing material belongs outside the source tree. Windows security protections should stay enabled during testing and installation.
 
 ## Public releases

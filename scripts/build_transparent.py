@@ -10,6 +10,7 @@ import urllib.request
 import zipfile
 import argparse
 
+from image_boundary import check_image_modules, is_image_math
 from package_source import source_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,14 +54,20 @@ def archive_bytes(name, spec):
     return content
 
 
-def extract(content, target):
+def extract(content, target, *, pillow=False):
     target = target.resolve()
     target.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         for item in archive.infolist():
             if not (target / item.filename).resolve().is_relative_to(target):
                 raise ValueError("Chemin interdit dans une archive")
-        archive.extractall(target)
+        # Select members from the original, hash-verified wheel. Do not patch
+        # binaries or remove the upstream license and provenance information.
+        members = [member for member in archive.infolist()
+                   if not pillow or not is_image_math(member.filename)]
+        if pillow:
+            check_image_modules(member.filename for member in members)
+        archive.extractall(target, members=members)
 
 
 def main(destination=None):
@@ -78,6 +85,7 @@ def main(destination=None):
         extract(
             archive_bytes(name, spec),
             app / "app/studio-python" if "wasi_sdk" in name else runtime if name.endswith(".zip") else runtime / "Lib/site-packages",
+            pillow=name.startswith("pillow-"),
         )
     (runtime / "python313._pth").write_text(
         "python313.zip\n.\nLib/site-packages\n../app\n", encoding="utf-8"
@@ -154,6 +162,8 @@ def main(destination=None):
         for file in sorted(app.rglob("*")):
             if file.is_file():
                 archive.write(file, file.relative_to(destination))
+    with zipfile.ZipFile(portable) as package:
+        check_image_modules(package.namelist())
     hash_path = destination / "payload.sha256"
     hash_path.write_text(hashlib.sha256(portable.read_bytes()).hexdigest(), encoding="ascii")
     subprocess.run(

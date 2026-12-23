@@ -140,7 +140,8 @@ def printed_text(image):
 
 
 def image_evidence(normalized, *, ocr=False):
-    with Image.open(io.BytesIO(base64.b64decode(normalized.partition(",")[2],validate=True))) as image:
+    data = base64.b64decode(normalized.partition(",")[2], validate=True)
+    with Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as image:
         shapes=geometric_shapes(image)
         text=printed_text(_without_solids(image, shapes)) if ocr else ""
     result={}

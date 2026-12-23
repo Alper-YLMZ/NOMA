@@ -263,9 +263,17 @@ internal static class InstallSupport {
         }
     }
 
-    // Only retire bundled Vite chunks from the previous installer manifest.
+    // Retire only old Vite chunks and the explicitly excluded Pillow modules.
+    // These are considered only when the previous installer listed them.
     // Unknown files and all user content remain outside this transaction.
-    internal static bool GeneratedAsset(string relative) {
+    internal static bool RetirableFile(string relative) {
+        const string pil = @"runtime\Lib\site-packages\PIL\";
+        if (relative.StartsWith(pil, StringComparison.OrdinalIgnoreCase)) {
+            string file = relative.Substring(pil.Length);
+            return System.Text.RegularExpressions.Regex.IsMatch(file,
+                @"\A(ImageMath\.pyi?|_imagingmath(\.cp[0-9]+-win_amd64)?\.(pyd|pyi))\z",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
         return System.Text.RegularExpressions.Regex.IsMatch(relative,
             @"\Aapp\\dist\\client\\assets\\[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.(js|css)\z",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -289,7 +297,7 @@ internal static class InstallSupport {
         var next = new HashSet<string>(owned, StringComparer.OrdinalIgnoreCase);
         if (obsolete != null) {
             foreach (string relative in obsolete) {
-                if (!GeneratedAsset(relative) || next.Contains(relative)) continue;
+                if (!RetirableFile(relative) || next.Contains(relative)) continue;
                 if (File.Exists(OwnedPath(root, relative))) retired.Add(relative);
             }
         }

@@ -5,6 +5,7 @@
 - L’installateur distingue une première installation d’une mise à jour. Il reprend le dossier existant et détaille la préparation, la copie et la création des raccourcis.
 - Quatre vues redessinées avec le ruban violet de NOMA. Le contenu se réorganise avec la largeur et l’échelle de Windows.
 - Les anciens fichiers JavaScript et CSS générés, identifiés dans le manifeste précédent, sont retirés pendant la mise à jour et restaurés si elle échoue.
+- L’installateur et le ZIP écartent le composant ImageMath concerné par CVE-2026-137940. Les contrôles vérifient son absence après migration et la lecture des photos.
 - Cette publication inclut les changements 0.8.0 à 0.8.2 décrits ci-dessous.
 
 ## 0.8.2 · Version locale

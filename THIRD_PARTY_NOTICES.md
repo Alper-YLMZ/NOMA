@@ -11,7 +11,7 @@ NOMA est sous licence MIT. Cette licence ne remplace pas celles des composants e
 | llama.cpp / ggml | MIT | https://github.com/ggml-org/llama.cpp |
 | Python | PSF | https://www.python.org/psf/license/ |
 | psutil | BSD-3-Clause | https://github.com/giampaolo/psutil |
-| Pillow | HPND | https://github.com/python-pillow/Pillow |
+| Pillow (Windows package excludes the unused ImageMath module and native extension) | HPND | https://github.com/python-pillow/Pillow |
 | highlight.js | BSD-3-Clause | https://github.com/highlightjs/highlight.js |
 | React / React DOM | MIT | https://github.com/facebook/react |
 | Vite (construction) | MIT | https://github.com/vitejs/vite |

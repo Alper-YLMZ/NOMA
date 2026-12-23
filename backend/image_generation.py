@@ -317,7 +317,7 @@ class LocalImages:
                 raise RuntimeError("Rendu interrompu par le gouverneur. " + governor.reason)
             if code or not rendered.is_file():
                 raise RenderFailure(f"Le moteur {self.backend} a quitté le rendu (code {code}).")
-            with Image.open(rendered) as image:
+            with Image.open(rendered, formats=("PNG",)) as image:
                 if image.format != "PNG" or image.size != (512, 512):
                     raise ValueError("Image produite invalide.")
                 # Re-encode without the native engine's private prompt metadata.
