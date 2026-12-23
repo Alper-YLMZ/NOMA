@@ -34,6 +34,8 @@ Setup detects a registered installation. Keep the existing directory to retain y
 2. Install NOMA, choose a theme, then start calibration. **Quick** prepares a smaller selection. **Full** shows the estimated download and tests every model and engine your PC can accommodate.
 3. Start a conversation in **Automatic**. Open Settings to see measured performance, try a compatible alternative for a response level, or restore the recommendations.
 
+Using the ZIP instead? See the [Windows portable edition checklist](docs/BUILD.md#try-the-windows-portable-edition).
+
 ## Inside NOMA
 
 | Workspace | What you can do |
