@@ -1,0 +1,21 @@
+#rows {min-width:0}
+#rows td:first-child {white-space:nowrap}
+#rows td .actions {gap:3px;flex-wrap:wrap}
+#rows td button {padding:8px;min-height:36px;font-size:.88rem}
+#rows .remove {color:var(--bad)}
+#rows .remove:hover {background:#fff0eb;border-color:#ffc6be}
+.toolbar .toolbar {flex:2 1 420px}
+.toggle {display:flex;align-items:center;gap:8px;font-size:.95rem;min-height:44px;cursor:pointer}
+.views {border-bottom:1px solid var(--line);padding-bottom:14px}
+#panel {gap:21px}
+#stats .stat small {font-size:.875rem}
+.intro {max-width:680px}
+header .actions {flex-wrap:wrap}
+@media(max-width:680px){
+  header {flex-wrap:wrap;gap:10px}
+  header .actions button {padding:8px;font-size:.9rem}
+  #rows td {min-width:118px}
+  .actions {gap:5px}
+  .actions button {font-size:.9rem}
+  .toolbar>.field {flex-basis:100%}
+}

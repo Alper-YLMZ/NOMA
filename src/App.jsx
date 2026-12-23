@@ -8,21 +8,21 @@ import {
   Copy,
   FileText,
   FileDoc,
-  Leaf,
-  Lightning,
   LockSimple,
   Paperclip,
   PencilSimpleLine,
   Scales,
   Square,
-  Stack,
   X,
   List,
   WarningCircle,
-  Sparkle,
   Globe,
 } from "@phosphor-icons/react";
+import { ReasoningPicker } from "./components/ReasoningPicker.jsx";
+import { MODES } from "./lib/reasoningModes.js";
 import { api } from "./lib/api.js";
+import { organizationRequest } from "./lib/chatIntent.js";
+import { appearance, paintAppearance } from "./lib/appearance.js";
 import { isDarkTheme, watchTheme } from "./lib/theme.js";
 import { BrandMark } from "./components/BrandMark.jsx";
 import { isImageFile, prepareImage } from "./lib/images.js";
@@ -45,24 +45,6 @@ import { DocumentsWorkspace } from "./components/DocumentsWorkspace.jsx";
 import { StudioWorkspace } from "./components/StudioWorkspace.jsx";
 import { WebSources } from "./components/WebSources.jsx";
 import { draftFromAnswer } from "./lib/documentDraft.js";
-
-const MODES = [
-  {
-    id: "auto",
-    name: "Automatique",
-    detail: "NOMA choisit pour vous",
-    icon: Sparkle,
-  },
-  {
-    id: "instant",
-    name: "Instantané",
-    detail: "Aller à l’essentiel",
-    icon: Lightning,
-  },
-  { id: "comfort", name: "Confort", detail: "Le bon équilibre", icon: Scales },
-  { id: "reflect", name: "Réfléchi", detail: "Prendre du recul", icon: Leaf },
-  { id: "deep", name: "Approfondi", detail: "Explorer en détail", icon: Stack },
-];
 
 const STARTERS = [
   {
@@ -150,13 +132,17 @@ export function App() {
   const [visibleCount, setVisibleCount] = useState(80);
   const follow = useRef(true);
   const scrollArea = useRef(null);
+  const [studioVisited, setStudioVisited] = useState(false);
+  useEffect(() => {
+    if (panel === "studio") setStudioVisited(true);
+  }, [panel]);
   const bottom = useRef(null);
   const textarea = useRef(null);
   const fileInput = useRef(null);
   const active = useRef(false);
   const firstStatus = useRef(true);
 
-  const preferredTheme = themeDraft ?? status?.preferences?.theme ?? "system";
+  const preferredTheme = themeDraft ?? status?.preferences?.theme ?? "violet";
   useEffect(
     () =>
       watchTheme(
@@ -220,13 +206,18 @@ export function App() {
       scrollArea.current.scrollTop = scrollArea.current.scrollHeight;
   }, [messages, phase]);
   useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.density = status?.preferences?.density || "comfortable";
-    root.dataset.textSize = status?.preferences?.text_size || "normal";
-    root.dataset.motion = status?.preferences?.motion || "system";
+    paintAppearance(appearance(status?.preferences));
     if (themeDraft && status?.preferences?.theme === themeDraft)
       setThemeDraft(null);
-  }, [status?.preferences, themeDraft]);
+  }, [
+    status?.preferences?.density_percent,
+    status?.preferences?.density,
+    status?.preferences?.response_px,
+    status?.preferences?.text_size,
+    status?.preferences?.motion,
+    status?.preferences?.theme,
+    themeDraft,
+  ]);
   useEffect(() => {
     const shortcut = (e) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") {
@@ -305,6 +296,7 @@ export function App() {
       const plan = await api("organize", {});
       setOrganization(plan);
       setPanel("organization");
+      return true;
     } catch (e) {
       setError(e.message);
     } finally {
@@ -326,12 +318,13 @@ export function App() {
       return;
     }
     if (
-      /(rang|organis|class).*(discussion|conversation|historique)|(discussion|conversation|historique).*(rang|organis|class)/i.test(
-        requestText,
-      )
+      !draft &&
+      !requestAttachment &&
+      !webEnabled &&
+      organizationRequest(requestText)
     ) {
-      setInput("");
-      await organize();
+      if (await organize())
+        setInput((value) => (value === requestText ? "" : value));
       return;
     }
     active.current = true;
@@ -422,6 +415,10 @@ export function App() {
               setMessages([...outgoing, { ...answer }]);
             }
           }
+          if (eventName === "revision") {
+            answer.content = payload.text;
+            setMessages([...outgoing, { ...answer }]);
+          }
           if (eventName === "done") {
             answer.stats = payload;
             answer.incomplete =
@@ -450,11 +447,7 @@ export function App() {
       setPhase("");
       try {
         await save(id, final);
-        if (
-          answer.stats &&
-          final.filter((item) => item.role === "user").length >= 3
-        )
-          await api("generate-title", { id });
+        if (answer.stats) await api("generate-title", { id });
       } catch (e) {
         setError(`Sauvegarde impossible : ${e.message}`);
       }
@@ -549,7 +542,6 @@ export function App() {
   }
 
   const ready = !!status?.profile;
-  const ModeIcon = MODES.find((item) => item.id === mode)?.icon || Sparkle;
   const job = status?.job;
   const hasMessages = messages.length > 0;
   if (!status)
@@ -624,6 +616,14 @@ export function App() {
   }
   return (
     <div className="app-shell">
+      {(studioVisited || panel === "studio") && (
+        <div className="studio-host" hidden={panel !== "studio"}>
+          <StudioWorkspace
+            canGenerate={ready && !busy && !job?.active}
+            onClose={() => setPanel(null)}
+          />
+        </div>
+      )}
       {sidebar && panel !== "studio" && (
         <button
           className="sidebar-scrim"
@@ -692,12 +692,7 @@ export function App() {
             );
           }}
         />
-      ) : panel === "studio" ? (
-        <StudioWorkspace
-          canGenerate={ready && !busy && !job?.active}
-          onClose={() => setPanel(null)}
-        />
-      ) : (
+      ) : panel === "studio" ? null : (
         <main className={hasMessages ? "main conversation" : "main"}>
           <header className="topbar">
             <div>
@@ -896,10 +891,13 @@ export function App() {
                             </button>
                           )}
                           {message.model && <small>{message.model}</small>}
-                          {message.stats && (
+                          {Number.isFinite(message.stats?.seconds) && (
                             <small>
                               {message.stats.seconds.toLocaleString("fr-FR")} s
-                              {message.stats.tokens_per_second > 0 &&
+                              {Number.isFinite(
+                                message.stats.tokens_per_second,
+                              ) &&
+                                message.stats.tokens_per_second > 0 &&
                                 ` · ${message.stats.tokens_per_second.toLocaleString("fr-FR")} tokens/s`}
                             </small>
                           )}
@@ -1072,21 +1070,11 @@ export function App() {
                       <Globe size={18} />
                       <span>Web</span>
                     </button>
-                    <label className="mode-select">
-                      <ModeIcon size={16} />
-                      <select
-                        aria-label="Niveau de réflexion"
-                        value={mode}
-                        disabled={busy}
-                        onChange={(e) => setMode(e.target.value)}
-                      >
-                        {MODES.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <ReasoningPicker
+                      value={mode}
+                      disabled={busy}
+                      onChange={setMode}
+                    />
                     {busy && (
                       <button
                         type="button"

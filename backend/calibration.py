@@ -50,7 +50,7 @@ def plan(hardware, catalogue, data):
         max_test_seconds=count
         * (
             240
-            + (len(benchmarks.CASES) + 1) * 40
+            + (len(benchmarks.CASES) + 2) * 40
             + (exercises - 1) * benchmarks.EXTENDED_CASE_TIMEOUT
         ),
     )
@@ -132,6 +132,14 @@ def ranking(rows, level):
         ttft = row.get("first_token")
         latency = 0 if ttft is None else 1 / (1 + ttft + row["load_seconds"] / 4)
         duration = 1 / (1 + row["elapsed_seconds"] / (5 * max(1, row["quality"]["total"])))
+        # A cold launch is paid once, whereas every generated token has a cost.
+        # Compare actual duration and a sustained response of comparable length.
+        rate = row.get("tokens_per_second")
+        if rate and rate > 0:
+            tokens = {"instant": 48, "comfort": 256, "reflect": 512, "deep": 1024}[level]
+            sustained = (ttft or 0) + tokens / rate + row["load_seconds"] / 4
+            duration = 0.35 * duration + 0.65 / (1 + sustained / (tokens / 15))
+            latency = 0 if ttft is None else 1 / (1 + ttft + row["load_seconds"] / 8)
         headroom = row.get("resources", {}).get("available_min_bytes")
         margin = 0 if headroom is None else min(1, headroom / (4 * GIB))
         return (
@@ -141,12 +149,63 @@ def ranking(rows, level):
             + (1 - quality_weight - latency_weight - duration_weight) * margin
         )
 
+    if level in ("instant", "comfort"):
+        qualified = [
+            row for row in rows
+            if row.get("short_turn") and row["short_turn"]["all_visible"]
+            and row["short_turn"]["complete"] and row["short_turn"]["visible_seconds"] is not None
+            and row["short_turn"].get("passed", 0) == row["short_turn"].get("total", -1)
+            and row["quality"]["passed"] >= max(1, row["quality"]["total"] // 2)
+        ]
+        if qualified:
+            if level == "instant":
+                def wait(row):
+                    short = row["short_turn"]
+                    rate = row.get("tokens_per_second")
+                    tail = 32 / rate if rate and rate > 0 else 0
+                    return short["seconds"] + short["visible_seconds"] + row["load_seconds"] / 5 + tail
+                return sorted(qualified, key=wait)
+            rows = qualified
+        elif any(row.get("short_turn") for row in rows):
+            # Below the quality floor, keep the strongest measured correctness first.
+            return sorted(rows, key=lambda row: (
+                row["quality"]["passed"] / max(1, row["quality"]["total"]),
+                value(row)), reverse=True)
     return sorted(rows, key=value, reverse=True)
+
+
+def refresh_engines(profile, catalogue, hardware):
+    """Update old quick rankings in memory without touching model overrides or user history."""
+    if not profile or profile.get("calibration_signature") != hardware.get("calibration_signature"):
+        return
+    for level in ("instant", "comfort"):
+        current = profile.get("levels", {}).get(level)
+        if not current:
+            continue
+        model = catalogue.get("models", {}).get(current.get("model_id"))
+        if not model:
+            continue
+        rows = [r for r in profile.get("measurements", [])
+                if r.get("depth") == "quick" and r.get("model_id") == model["id"]
+                and r.get("runtime") == catalogue["runtime_version"]
+                and r.get("model_sha256") == model["sha256"]
+                and r.get("calibration_signature") == hardware.get("calibration_signature")
+                and r.get("backend") in catalogue["runtimes"]
+                and r.get("quality", {}).get("categories")
+                and all(r.get(field) is not None for field in ("load_seconds", "elapsed_seconds", "tokens_per_second"))]
+        if len(rows) < 2:
+            continue
+        winner = ranking(rows, level)[0]
+        if winner["backend"] != current.get("backend"):
+            for name in ("backend", "id", "first_token", "quality", "elapsed_seconds",
+                         "tokens_per_second", "suite", "depth", "short_turn"):
+                current[name] = winner.get(name)
 
 
 def complete(service):
     """Commit a profile only after traversing the plan. Each completed pair is durable."""
-    from .downloads import Cancelled, download
+    from .downloads import Cancelled
+    from .calibration_progress import CalibrationProgress
     from .hardware import memory_ok
 
     hardware = service.hardware
@@ -158,7 +217,10 @@ def complete(service):
     records = service.store.benchmark_summaries(hardware["fingerprint"], 500)
     successful, failures = [], []
     finished = 0
-    for key in schedule["models"]:
+    steps_per_model = 1 + 2 * len(schedule["backends"])
+    service.calibrating = CalibrationProgress(steps_per_model * len(schedule["models"]))
+    for index, key in enumerate(schedule["models"]):
+        service.calibrating.index = index * steps_per_model
         model = service.catalogue["models"][key]
         if service.cancel.is_set():
             raise Cancelled("Calibrage interrompu. Les essais terminés sont conservés.")
@@ -167,22 +229,24 @@ def complete(service):
             finished += len(schedule["backends"])
             continue
         try:
-            download(
-                model, service.data / "models" / model["file"], service._progress, service.cancel
-            )
+            service.fetch_model(model)
         except Cancelled:
             raise
         except (OSError, ValueError) as error:
             failures.append(dict(model=key, message=str(error)))
             finished += len(schedule["backends"])
             continue
-        for backend in schedule["backends"]:
+        for engine_index, backend in enumerate(schedule["backends"]):
             if service.cancel.is_set():
                 raise Cancelled("Calibrage interrompu. Les essais terminés sont conservés.")
             service.update(
                 "benchmark", f"{finished + 1}/{schedule['pairs']} · {model['name']} · {backend}"
             )
-            for depth in ("quick", "extended"):
+            for offset, depth in enumerate(("quick", "extended")):
+                service.calibration_step(
+                    f"{model['name']} · {backend} · {'rapide' if not offset else 'approfondi'}",
+                    index * steps_per_model + 2 + 2 * engine_index + offset,
+                )
                 if service.cancel.is_set():
                     raise Cancelled("Calibrage interrompu. Les essais terminés sont conservés.")
                 try:
@@ -224,6 +288,7 @@ def complete(service):
                 "depth",
             )
         }
+        levels[level]["short_turn"] = row.get("short_turn")
     best = levels["deep"]
     models = service.catalogue["models"]
     profile = dict(service.profile or {})

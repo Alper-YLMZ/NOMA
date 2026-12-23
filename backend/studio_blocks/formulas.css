@@ -1,0 +1,18 @@
+.workspace {display:grid;grid-template-columns:minmax(265px,.83fr) minmax(0,1.8fr);gap:22px;align-items:start}
+.metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.metrics .stat:only-child {grid-column:1/-1}
+.metrics .stat {display:flex;flex-direction:column;justify-content:center;gap:6px;padding:17px 20px}
+.metrics .stat strong {font-size:clamp(1.3rem,2vw,1.82rem)}
+.metrics strong span {font-size:.77em}
+.plot h3 {margin-bottom:14px}
+.plot svg {display:block;width:100%;height:auto;overflow:visible}
+form h2 {max-width:19ch}
+form .spread {gap:6px}
+form .quiet {padding:4px 0;min-height:0;font-size:.88rem;color:var(--primary)}
+form details p {font-size:.94rem;margin-top:8px}
+form summary {cursor:pointer;font-weight:600}
+.outputs {gap:16px}
+.explanation {font-size:.96rem;line-height:1.55}
+.views {border-bottom:1px solid var(--line);padding-bottom:12px}
+@media (max-width:800px){.workspace{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.metrics {gap:8px}.metrics .stat{padding:14px}.metrics .stat strong{font-size:1.13rem}.plot svg text{font-size:18px}}

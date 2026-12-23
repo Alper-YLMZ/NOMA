@@ -67,6 +67,48 @@ class PythonTerminal:
                 target=self._collect, args=(row, directory, completed), daemon=True
             ).start()
 
+    def start_flask_tests(self, key, operation, cache, files, tests, completed):
+        """Run the same WebAssembly pack as a Flask preview, with no preview state."""
+        from .studio_web import FlaskGuest
+
+        with self.lock:
+            if any(row["outcome"] is None for row in self.jobs.values()):
+                raise ValueError("Un interpréteur Studio est déjà en cours.")
+            self.jobs = {k:v for k,v in self.jobs.items() if time.monotonic()-v["start"]<120}
+            logs = deque(maxlen=150)
+            row = self.jobs[operation] = {"key":key, "process":None,"start":time.monotonic(), "outcome":None,
+                                          "lines":logs, "count":0, "stopping":False}
+
+        def attach(process):
+            with self.lock:
+                row["process"] = process
+                if row["stopping"]:
+                    process.kill()
+                    raise ValueError("Tests arrêtés.")
+
+        def run():
+            outcome = "Erreur"
+            sample = None
+            try:
+                sample = FlaskGuest(cache,files,None,logs,tests=tests,attach=attach)
+                result = sample.test_result or {}
+                if result.get("passed") is True and result.get("count",0)>0:
+                    outcome = "Terminé"
+                logs.append(f"{result.get('count',0)} test(s) · {result.get('skipped',0)} ignoré(s)")
+            except Exception as exc:
+                logs.append(str(exc)[-500:])
+            finally:
+                if sample:
+                    sample.close()
+                with self.lock:
+                    row["count"] = len(logs)
+                    if row["stopping"]:
+                        outcome = "Arrêté"
+                    row["outcome"] = outcome
+                completed(outcome,"\n".join(logs)[-4000:])
+
+        threading.Thread(target=run, daemon=True).start()
+
     def _collect(self, row, directory, completed):
         process = row["process"]
 
@@ -107,7 +149,7 @@ class PythonTerminal:
             return {
                 "outcome": row["outcome"],
                 "lines": list(row["lines"]),
-                "first": row["count"] - len(row["lines"]),
+                "first": max(0, row["count"] - len(row["lines"])),
             }
 
     def stop(self, key=None, operation=None):
@@ -120,9 +162,11 @@ class PythonTerminal:
                     and token != operation
                 ):
                     continue
-                if row["process"].poll() is None:
+                process = row["process"]
+                if row["outcome"] is None and (not process or process.poll() is None):
                     row["stopping"] = True
-                    row["process"].kill()
+                    if process:
+                        process.kill()
 
     def close(self):
         self.stop()

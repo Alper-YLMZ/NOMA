@@ -38,6 +38,7 @@ SUFFIXES = {
     "rs",
     "java",
     "sql",
+    "csv",
 }
 RESERVED = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)", re.I)
 PRIVATE_NAMES = {"node_modules", "vendor", "credentials", "secrets", "auth", "token", "tokens"}
@@ -103,7 +104,7 @@ def change_preview(before, changes, validate=True, limit=12):
             raise ValueError("Deux chemins ne peuvent différer que par la casse.")
         seen.add(key)
         old = before.get(path)
-        if old == content:
+        if old == content or (validate and old is not None and old.rstrip("\n") == content.rstrip("\n")):
             continue
         check = static_check(path, content) if validate else ""
         diff = "\n".join(
@@ -157,7 +158,12 @@ class Studio:
             db.execute(
                 "CREATE INDEX IF NOT EXISTS studio_threads_recent ON studio_threads(workspace, updated DESC)"
             )
+            db.execute("CREATE TABLE IF NOT EXISTS studio_drafts (workspace TEXT PRIMARY KEY, payload TEXT NOT NULL)")
             columns = {row[1] for row in db.execute("PRAGMA table_info(workspaces)")}
+            if "last_author" not in columns:
+                db.execute("ALTER TABLE workspaces ADD COLUMN last_author TEXT")
+            if "unfiled" not in columns:
+                db.execute("ALTER TABLE workspaces ADD COLUMN unfiled INTEGER NOT NULL DEFAULT 0")
             if "task_checkpoint" not in columns:
                 db.execute("ALTER TABLE workspaces ADD COLUMN task_checkpoint TEXT")
             if "access" not in columns:
@@ -182,26 +188,40 @@ class Studio:
         finally:
             connection.close()
 
+    def recent(self):
+        with self.db() as db:
+            return [dict(row) for row in db.execute("SELECT id,workspace,title,updated FROM studio_threads ORDER BY updated DESC LIMIT 100")]
+
     def list(self):
         with self.db() as db:
             return [
                 dict(row)
                 for row in db.execute(
-                    "SELECT id, title, revision FROM workspaces ORDER BY updated DESC"
+                    "SELECT id, title, revision, unfiled, "
+                    "EXISTS(SELECT 1 FROM studio_drafts d WHERE d.workspace=workspaces.id) AS has_draft "
+                    "FROM workspaces ORDER BY updated DESC"
                 )
             ]
 
-    def create(self, title):
+    def organize(self, key, revision, title):
+        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
+            raise ValueError("Donnez un nom de 1 à 80 caractères au projet.")
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, key)
+            self.require_revision(row, revision)
+            db.execute("UPDATE workspaces SET title=?,unfiled=0,updated=? WHERE id=?", (title.strip(), time.time(), key))
+        return self.state(key)
+
+    def create(self, title, unfiled=False):
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
             raise ValueError("Donnez un nom de 1 à 80 caractères au projet.")
         key = uuid.uuid4().hex
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] >= 24:
-                raise ValueError("La limite de 24 projets est atteinte.")
             db.execute(
-                "INSERT INTO workspaces(id,title,revision,files,previous,proposal,updated) VALUES (?, ?, 0, '{}', NULL, NULL, ?)",
-                (key, title.strip(), time.time()),
+                "INSERT INTO workspaces(id,title,revision,files,previous,proposal,updated,unfiled) VALUES (?, ?, 0, '{}', NULL, NULL, ?, ?)",
+                (key, title.strip(), time.time(), int(unfiled)),
             )
         return self.state(key)
 
@@ -215,6 +235,7 @@ class Studio:
     def state(self, key):
         with self.db() as db:
             row = self.row(db, key)
+            draft = self._draft(db, key)
             operations = [dict(item) for item in db.execute("SELECT id,command,outcome,at,output,review FROM studio_operations WHERE workspace=? ORDER BY at DESC LIMIT 50", (key,))]
             threads = [
                 dict(entry)
@@ -234,6 +255,8 @@ class Studio:
         return {
             "id": row["id"],
             "title": row["title"],
+            "unfiled": bool(row["unfiled"]),
+            "last_author": row["last_author"],
             "revision": row["revision"],
             "files": json.loads(row["files"]),
             "can_undo": row["previous"] is not None,
@@ -242,8 +265,38 @@ class Studio:
             "threads": threads,
             "access": row["access"],
             "operations": operations,
+            "draft": draft,
             "checkpoint": json.loads(row["task_checkpoint"] or "null"),
         }
+
+    @staticmethod
+    def _draft(db, key):
+        entry = db.execute("SELECT payload FROM studio_drafts WHERE workspace=?", (key,)).fetchone()
+        return json.loads(entry["payload"]) if entry else None
+
+    def write_draft(self, key, draft, *, create=False):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, key)
+            self.require_revision(row, draft["revision"])
+            if row["access"] == "read" or json.loads(row["proposal"] or "{}").get("id") != draft["previous"]:
+                raise ValueError("Le projet ou la proposition a changé pendant la création.")
+            current = self._draft(db, key)
+            if create and current:
+                raise ValueError("Reprenez ou écartez le brouillon en attente avant une nouvelle création.")
+            if not create and (current or {}).get("id") != draft["id"]:
+                raise ValueError("Le brouillon a changé.")
+            draft["at"] = time.time()
+            db.execute("INSERT OR REPLACE INTO studio_drafts VALUES (?, ?)", (key, json.dumps(draft, ensure_ascii=False)))
+
+    def discard_draft(self, key, revision, draft_id):
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self.require_revision(self.row(db, key), revision)
+            if not draft_id or (self._draft(db, key) or {}).get("id") != draft_id:
+                raise ValueError("Le brouillon a changé.")
+            db.execute("DELETE FROM studio_drafts WHERE workspace=?", (key,))
+        return self.state(key)
 
     def task_checkpoint(self, key, revision, checkpoint):
         with self.db() as db:
@@ -292,7 +345,7 @@ class Studio:
             files = json.loads(row["files"])
             if proposal_id:
                 proposal = json.loads(row["proposal"] or "{}")
-                if proposal.get("id") != proposal_id or text not in ("test","test-python") or row["access"] not in ("workspace", "extended"):
+                if proposal.get("id") != proposal_id or text not in ("test","test-python","test-flask") or row["access"] not in ("workspace", "extended"):
                     raise ValueError("Le test de proposition exige un projet autorisé et une révision actuelle.")
                 if row["access"] == "extended" and proposal.get("review", {}).get("verdict") != "accept":
                     raise ValueError("Le vérificateur doit approuver la proposition avant ses tests.")
@@ -314,12 +367,13 @@ class Studio:
             token = uuid.uuid4().hex
             outcome = "Autorisé · résultat en attente" if "entries" in result or "python_argv" in result else "Terminé"
             db.execute("INSERT INTO studio_operations(id,workspace,command,outcome,at,output,native_guest) VALUES(?,?,?,?,?,?,?)",
-                       (token, key, text, outcome, time.time(), "\n".join(result.get("lines", []))[-4000:], int("python_argv" in result)))
+                       (token, key, text, outcome, time.time(), "\n".join(result.get("lines", []))[-4000:], int("python_argv" in result or "web_entry" in result or "flask_tests" in result)))
             db.execute("DELETE FROM studio_operations WHERE workspace=? AND id NOT IN (SELECT id FROM studio_operations WHERE workspace=? ORDER BY at DESC LIMIT 100)", (key,key))
         return {**result, "id": token}
 
     def command_review(self, key, token, review):
-        note = review["name"] + " · " + review["verdict"] + " · " + review["reason"]
+        votes = review.get("votes") or [review]
+        note = "\n".join(vote["name"] + " · " + vote["verdict"] + " · " + vote["reason"] for vote in votes)
         with self.db() as db:
             db.execute("UPDATE studio_operations SET review=? WHERE workspace=? AND id=?", (note,key,token))
 
@@ -400,7 +454,7 @@ class Studio:
             raise ValueError("Le projet a changé. Rechargez-le avant de continuer.")
 
     def stage(self, key, revision, summary, changes, selected, *, kind="edit", expected=None,
-              task=None, thread=None, author=None, create_only=False):
+              task=None, thread=None, author=None, create_only=False, draft_id=None, checks=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = self.row(db, key)
@@ -411,6 +465,10 @@ class Studio:
             current = json.loads(row["proposal"] or "{}")
             if current.get("id") != expected:
                 raise ValueError("La proposition a changé pendant la génération.")
+            if draft_id:
+                if (self._draft(db, key) or {}).get("id") != draft_id:
+                    raise ValueError("Le brouillon n’est plus disponible.")
+                db.execute("DELETE FROM studio_drafts WHERE workspace=?", (key,))
             preview = change_preview(files, changes)[1] if kind == "edit" else []
             if create_only and (len(preview) != len(changes) or any(x["path"] in files for x in preview)):
                 raise ValueError("La création doit ajouter des fichiers avec de nouveaux noms.")
@@ -419,6 +477,9 @@ class Studio:
                     "Le modèle a proposé de modifier un fichier absent du contexte choisi."
                 )
             proposal = {"id": uuid.uuid4().hex, "summary": summary, "changes": preview, "kind": kind}
+            if preview:
+                from .studio_checks import review_findings
+                proposal["checks"] = {**(checks or {}), "executed": False, **review_findings(files,preview)}
             if author:
                 proposal["author"] = author
                 proposal["selected"] = list(selected)
@@ -504,6 +565,8 @@ class Studio:
                     deferred = [change for change in proposal["changes"] if change["path"] not in paths]
                     if deferred:
                         remaining = {**proposal, "id": uuid.uuid4().hex, "changes": deferred}
+                        remaining.pop("review", None)
+                        remaining.pop("checks", None)
                 label = proposal["summary"][:120]
             if action == "import":
                 label = "Import de fichiers"
@@ -525,9 +588,9 @@ class Studio:
         )
         db.execute(
             "UPDATE workspaces SET files = ?, previous = ?, proposal = ?, task_checkpoint=NULL,"
-            " revision = revision + 1, updated = ? WHERE id = ?",
+            " revision = revision + 1, updated = ?, last_author = ? WHERE id = ?",
             (payload, None if action == "undo" else row["files"],
-             json.dumps(remaining) if remaining else None, now, key),
+             json.dumps(remaining) if remaining else None, now, proposal.get("author") if action=="apply" else row["last_author"], key),
         )
 
     def git_bundle(self, key):
@@ -552,7 +615,7 @@ class Studio:
 
 
 def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, conversation=None,
-                create_only=False, game_path=None):
+                create_only=False, game_path=None, focus=None):
     if not isinstance(task, str) or not 1 <= len(task.strip()) <= 2500:
         raise ValueError("Décrivez la tâche en 2 500 caractères au maximum.")
     if (
@@ -563,7 +626,7 @@ def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, c
         raise ValueError("Choisissez jusqu’à 8 fichiers du projet.")
     for path in selected:
         file_text(state["files"][path])
-    context = working_context(state["files"], selected, task)
+    context = working_context(state["files"], selected, task, focus=focus)
     request = {"task": task.strip(), "files": context}
     if recipe:
         request["recipe"] = recipe["instructions"]
@@ -584,7 +647,7 @@ def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, c
             "sans HTML, imports ni bibliothèques. Aucune API de navigateur. Définis "
             "globalThis.studioGame = (keys) => { ... }; Studio appelle cette fonction toutes les "
             "120 ms, avec keys un tableau de touches : up, down, left, right, start. "
-            "Déclare l’état mutable (serpent, direction, nourriture, score, partie en cours) HORS de "
+            "Déclare l’état mutable (position du joueur, direction, score, partie en cours) HORS de "
             "studioGame, au niveau du module. N’initialise ces variables que lors de start. "
             "Exemple d’état persistant : let x = 1; globalThis.studioGame = keys => { "
             "if (keys.includes('start')) x = 1; else if (keys.includes('right')) x = (x + 1) % 24; "
@@ -597,8 +660,9 @@ def make_prompt(state, task, selected, *, kind="edit", recipe=None, plan=None, c
             "même après une collision. Pour Snake, réserve la couleur 1 au serpent et 2 à la nourriture. "
             "Dans studioGame, traite explicitement keys.includes('up'), keys.includes('down'), "
             "keys.includes('left') et keys.includes('right') pour changer de direction AVANT le déplacement. "
-            "Vérifie que la touche down change réellement la ligne de la tête. Fais grandir le serpent "
-            "et augmente le score quand il mange. Arrête le déplacement à la collision jusqu’à start. "
+            "Assure un départ jouable (au moins une direction libre) et des cibles accessibles. "
+            "Utilise toujours des objets {x, y} pour les positions, jamais un tableau étalé dans un objet. "
+            "Respecte les règles et les objectifs propres au jeu demandé. "
             "Écris un code compact, sans documentation ni fonctions inutilisées. "
         )
     if kind == "plan":

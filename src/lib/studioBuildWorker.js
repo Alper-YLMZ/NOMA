@@ -1,4 +1,4 @@
-import { initialize, build } from "esbuild-wasm/esm/browser.js";
+import { initialize, build, transform } from "esbuild-wasm/esm/browser.js";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 
 const extensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".json"];
@@ -34,6 +34,29 @@ self.onmessage = async ({ data }) => {
       wasmURL: new URL(wasmUrl, self.location.href).href,
       worker: false,
     });
+    if (data.units) {
+      const issues = [];
+      for (const { path, content, loader, offset } of data.units) {
+        try {
+          await transform(content, {
+            sourcefile: path,
+            loader,
+            logLevel: "silent",
+          });
+        } catch (error) {
+          if (!error.errors?.length) throw error;
+          for (const problem of error.errors.slice(0, 3)) {
+            issues.push({
+              path,
+              line: (problem.location?.line || 1) + offset,
+              message: problem.text.slice(0, 240),
+            });
+          }
+        }
+      }
+      self.postMessage({ done: true, success: true, issues });
+      return;
+    }
     const result = await build({
       entryPoints: [data.entries[0]],
       bundle: true,

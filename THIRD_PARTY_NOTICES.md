@@ -38,3 +38,9 @@ Le nom et le symbole NOMA sont une identité de travail pour ce projet. Le symbo
 PyInstaller n’est plus utilisé dans la construction ni dans les distributions actuelles. Les archives de moteurs téléchargées facultativement peuvent contenir des bibliothèques CUDA, ROCm ou SYCL : celles-ci conservent leurs licences d’éditeur et les notices de leurs archives officielles. NOMA ne redistribue pas le pilote AMD utilisé pour lire les capteurs, ni LibreHardwareMonitor/OpenHardwareMonitor.
 
 Century Gothic est une police propriétaire. NOMA la demande lorsqu’elle est installée et utilise une police de secours sinon ; aucun fichier de police Century Gothic n’est inclus. Les déclarations d’interface AMD ADL adaptées sont créditées sous licence MIT dans `docs/licenses/AMD-ADL-SDK.txt`. Le symbole est désormais conservé en master SVG et exporté en PNG/ICO par une géométrie native ; le crédit historique de sa conception initiale reste ci-dessus.
+
+## Windows window and optional Flask pack
+
+The distribution includes the Microsoft WebView2 SDK 1.0.4370.26 managed bindings and x64 loader. Its redistribution terms ship in licenses/WebView2-SDK.txt. The desktop window uses the Microsoft Evergreen runtime installed on the computer. [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26)
+
+At the user's request Studio downloads Deno (MIT), Pyodide (MPL-2.0, with its bundled runtimes and notices), Flask, Werkzeug, Jinja2, MarkupSafe, itsdangerous, Click, Blinker and Colorama (BSD-family licenses). The application records pinned source URLs, versions, byte sizes and SHA-256 digests in backend/studio_flask_pack.json. Downloaded archives are retained locally with their upstream notices. No pack executable or Flask wheel is bundled in the setup. [Deno](https://github.com/denoland/deno) · [Pyodide](https://github.com/pyodide/pyodide) · [Pallets](https://palletsprojects.com/)

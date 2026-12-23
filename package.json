@@ -1,6 +1,6 @@
 {
   "name": "noma",
-  "version": "0.7.0",
+  "version": "0.8.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "format": "prettier --write src index.html package.json vite.config.mjs",
     "format:check": "prettier --check src index.html package.json vite.config.mjs",
-    "test:ui": "node --test tests/theme.test.mjs tests/math.test.mjs tests/theme-palettes.test.mjs tests/documents.test.mjs tests/studio-runtime.test.mjs"
+    "test:ui": "node --test tests/chat-intent.test.mjs tests/theme.test.mjs tests/math.test.mjs tests/theme-palettes.test.mjs tests/documents.test.mjs tests/studio-runtime.test.mjs"
   },
   "dependencies": {
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",

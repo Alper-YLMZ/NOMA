@@ -25,11 +25,25 @@ def candidates(hardware, catalogue, data):
 
 def capabilities(hardware, catalogue, data):
     planned = candidates(hardware, catalogue, data)
+    names = " ".join(gpu["name"].casefold() for gpu in hardware.get("gpu", []))
+    def explanation(key):
+        if key in planned:
+            return "Admis pour essai. La compatibilité effective dépend du résultat de génération."
+        if hardware.get("os") != "Windows":
+            return "Ce moteur accéléré est distribué pour Windows x64."
+        vendors = {"cuda": ("nvidia",), "rocm": ("amd", "radeon"), "sycl": ("intel",)}
+        if key in vendors and not any(tag in names for tag in vendors[key]):
+            return "Aucun adaptateur du constructeur correspondant détecté."
+        if key in ("rocm", "sycl"):
+            return "Moteur expérimental local vérifié indisponible."
+        return "Aucun adaptateur graphique compatible identifié."
+
     rows = [
         {
             "id": key,
             "name": name,
             "status": "Essai automatique" if key in planned else "Option expérimentale",
+            "reason": explanation(key),
             "integrated": True,
             "can_test": key in planned,
         }

@@ -119,8 +119,13 @@ export function openGame(module, source) {
             60,
           ),
         );
+        const width = scene?.width ?? 24;
+        const height = scene?.height ?? 24;
         if (
           !scene ||
+          ![width, height].every(
+            (n) => Number.isInteger(n) && n >= 1 && n <= 24,
+          ) ||
           !Array.isArray(scene.cells) ||
           scene.cells.length > 576 ||
           !scene.cells.every(
@@ -129,9 +134,9 @@ export function openGame(module, source) {
               cell.length === 3 &&
               cell.every(Number.isInteger) &&
               cell[0] >= 0 &&
-              cell[0] < 24 &&
+              cell[0] < width &&
               cell[1] >= 0 &&
-              cell[1] < 24 &&
+              cell[1] < height &&
               cell[2] >= 0 &&
               cell[2] < 6,
           )
@@ -139,6 +144,9 @@ export function openGame(module, source) {
           throw new Error("Le jeu a renvoyé une grille invalide.");
         return {
           cells: scene.cells,
+          width,
+          height,
+          next: scene.next === true,
           score: Number.isSafeInteger(scene.score) ? scene.score : 0,
           message:
             typeof scene.message === "string"

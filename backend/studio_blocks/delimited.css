@@ -1,0 +1,17 @@
+.upload {
+  display:grid;grid-template-columns:1fr minmax(270px,.82fr);align-items:center;gap:14px;
+  background:linear-gradient(115deg,var(--surface),var(--tint));border:1px solid var(--line)
+}
+.upload p {margin:8px 0}
+#current{display:block;font-size:.86rem;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}
+.upload button {width:100%}
+.report{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.8fr);gap:18px;align-items:start}
+.track {background:var(--bg);height:12px;border-radius:4px;margin-top:8px;overflow:hidden}
+.bar{background:var(--primary);height:100%;border-radius:4px}
+.negative{background:var(--bad)}
+.series{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#results td:last-child,#results th:last-child{text-align:right}
+#results td:first-child {white-space:nowrap}
+#results th{text-transform:capitalize}
+@media(max-width:950px){.report{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.upload{grid-template-columns:minmax(0,1fr)}}

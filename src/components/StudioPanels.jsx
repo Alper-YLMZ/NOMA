@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { checkSyntax, scriptUnits } from "../lib/studioSyntax.js";
 import {
   ArrowCounterClockwise,
   Check,
@@ -37,6 +38,7 @@ export function StudioConversation({ thread, proposal, onReview }) {
 export function StudioReview({
   proposal,
   unavailable,
+  needsReview,
   onApply,
   onDismiss,
   onEditPlan,
@@ -46,6 +48,29 @@ export function StudioReview({
   );
   const [active, setActive] = useState(() => proposal?.changes[0]?.path);
   const change = proposal?.changes.find(({ path }) => path === active);
+  const scripts = useMemo(
+    () => scriptUnits(proposal?.changes),
+    [proposal?.changes],
+  );
+  const [parsed, setParsed] = useState(null);
+  const syntax =
+    scripts.length > 0 && parsed?.scripts === scripts ? parsed : null;
+  const waiting = scripts.length > 0 && !syntax;
+  const failed = syntax?.issues?.some((item) => picked.includes(item.path));
+  useEffect(() => {
+    if (!scripts.length) return;
+    const controller = new AbortController();
+    checkSyntax(scripts, controller.signal).then(
+      (issues) => {
+        if (!controller.signal.aborted) setParsed({ scripts, issues });
+      },
+      (error) => {
+        if (!controller.signal.aborted)
+          setParsed({ scripts, error: error.message });
+      },
+    );
+    return () => controller.abort();
+  }, [scripts]);
   return (
     <section
       className="studio-review studio-panel"
@@ -63,6 +88,28 @@ export function StudioReview({
           {change ? (
             <>
               <p>{proposal.summary}</p>
+              {scripts.length > 0 && (
+                <div className="batch-checks studio-syntax" role="status">
+                  <strong>
+                    {waiting
+                      ? "Analyse des scripts…"
+                      : syntax.error
+                        ? "Vérification JavaScript indisponible"
+                        : syntax.issues.length
+                          ? "Erreurs de syntaxe"
+                          : "Syntaxe vérifiée · " +
+                            scripts.length +
+                            " script" +
+                            (scripts.length > 1 ? "s" : "")}
+                  </strong>
+                  {syntax?.error && <small>{syntax.error}</small>}
+                  {syntax?.issues?.map(({ path, line, message }, i) => (
+                    <p key={i} className="error">
+                      {path} · ligne {line} · {message}
+                    </p>
+                  ))}
+                </div>
+              )}
               <div className="studio-diff-layout">
                 <ul
                   className="studio-diff-files"
@@ -127,13 +174,41 @@ export function StudioReview({
           ) : (
             <Markdown text={proposal.summary} />
           )}
+          {change && needsReview && (
+            <p>
+              L’application de ces fichiers nécessite un avis favorable du
+              vérificateur indépendant.
+            </p>
+          )}
           <div className="workbench-actions">
             {change ? (
               <button
                 className="primary"
                 type="button"
-                disabled={unavailable || !picked.length}
-                onClick={() => onApply(picked)}
+                disabled={
+                  unavailable || !picked.length || needsReview || waiting
+                }
+                onClick={() => {
+                  if (
+                    picked.length !== proposal.changes.length &&
+                    !window.confirm(
+                      "Seuls les fichiers cochés seront inclus dans la copie et dans l’export. Continuer ?",
+                    )
+                  )
+                    return;
+                  if (
+                    (failed ||
+                      syntax?.error ||
+                      proposal.checks?.findings?.some(
+                        (item) => item.severity === "error",
+                      )) &&
+                    !window.confirm(
+                      "Des incohérences subsistent. Conserver cette copie pour la corriger avant tout lancement ?",
+                    )
+                  )
+                    return;
+                  onApply(picked);
+                }}
               >
                 <Check size={17} /> Appliquer la sélection ({picked.length})
               </button>

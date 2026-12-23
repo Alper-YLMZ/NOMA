@@ -330,6 +330,11 @@ export function ResourceMonitorView({ status }) {
       </details>
       <details>
         <summary>Sources et validité des capteurs</summary>
+        {Object.entries(state.probe_status || {}).map(([name, value]) => (
+          <p key={name}>
+            {name} · {value}
+          </p>
+        ))}
         <div className="benchmark-table">
           <table>
             <thead>

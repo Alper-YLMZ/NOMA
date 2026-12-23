@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-const LABELS = [
-  ["instant", "Instantané"],
-  ["comfort", "Confort"],
-  ["reflect", "Réfléchi"],
-  ["deep", "Approfondi"],
-];
+import { MODES } from "../lib/reasoningModes.js";
+
+const LABELS = MODES.filter((item) => item.id !== "auto").map(
+  ({ id, name }) => [id, name],
+);
 const gb = (bytes) =>
   `${(bytes / 1024 ** 3).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
 
@@ -88,6 +87,14 @@ export function ModelDetails({ status, act, busy }) {
                   {id === "instant" || id === "comfort"
                     ? "Réponse directe · raisonnement interne désactivé si pris en charge."
                     : "Raisonnement interne activé si l’architecture le permet, sans plafond artificiel de sortie."}{" "}
+                  {measured?.short_turn && (
+                    <span>
+                      Échange court · {measured.short_turn.seconds.toFixed(2)} s
+                      jusqu’à la fin · premier texte en{" "}
+                      {measured.short_turn.visible_seconds?.toFixed(2) ?? "—"}{" "}
+                      s.{" "}
+                    </span>
+                  )}
                   {measured &&
                     `Essai sur ${measured.backend.toUpperCase()} · ${measured.elapsed_seconds} s pour le protocole ${measured.depth === "quick" ? "direct" : "approfondi"}.`}
                 </small>
@@ -145,7 +152,7 @@ export function ModelDetails({ status, act, busy }) {
                     : `${gb(selected.size)} à télécharger`}{" "}
                   · RAM estimée : {gb(selected.memory_estimate)}
                   {observed
-                    ? ` · ${observed.quality.passed}/${observed.quality.total} contrôles (${observed.depth === "extended" ? "approfondi" : "rapide"}) · ${observed.elapsed_seconds} s au total · premier texte ${observed.first_token?.toFixed(2) ?? "indisponible"} s (${observed.backend})`
+                    ? ` · ${observed.quality.passed}/${observed.quality.total} contrôles (${{ extended: "approfondi", reasoning: "raisonnement", window: "contexte", quick: "rapide" }[observed.depth] || "rapide"}) · ${observed.elapsed_seconds} s au total · premier texte ${observed.first_token?.toFixed(2) ?? "indisponible"} s (${observed.backend})`
                     : " · Mesure indisponible"}
                 </small>
               )}

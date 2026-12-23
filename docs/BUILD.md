@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Windows 10 or 11 x64 for the desktop app and installer.
+- Windows 10 or 11 x64 for the desktop app and installer. The embedded desktop window uses Microsoft Edge WebView2 Evergreen. If it is unavailable you can open the same local UI in your browser. [Microsoft distribution guide](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
 - Python 3.13 and Node.js 22 with npm for development.
 - The Windows .NET Framework C# compiler for the launcher and installer. Packaging checks vendor downloads against pinned SHA-256 values.
 
@@ -16,6 +16,8 @@ python scripts/prepare_studio.py
 npm run build
 .\.venv\Scripts\python.exe noma.py --data-dir validation/dev
 ```
+
+Windows icon exports use the common ribbon vector at 16, 20, 24, 32, 40, 48, 64, 128 and 256 pixels. The launcher and the shortcuts share the same application identity. [Microsoft icon construction guidance](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction)
 
 The test instance opens its local interface in a browser window. First-run calibration downloads the inference runtime and selected models. The automated test suite runs without model weights.
 
@@ -31,7 +33,7 @@ npm run test:sites
 .\scripts\test_windows.ps1
 ```
 
-Run `npm run build` before `npm run test:sites`. GitHub Actions also checks the Python service and frontend on Linux. The Windows runner verifies the installer update rollback.
+Run `npm run build` before `npm run test:sites`. GitHub Actions also checks the Python service and frontend on Linux. The Windows runner verifies the installer update rollback, including retired web assets. Windows setup layout checks also exercise both first installation and update screens at four simulated display scales.
 
 ## Build the Windows distribution
 
@@ -50,6 +52,17 @@ The files are written to `release/v<version>/`, where the version comes from `pa
 Use `--destination` with a fresh directory to rebuild the same version. The setup includes the Python runtime and downloads models during calibration. To export the reviewed source allowlist separately, run `python scripts/package_source.py`.
 
 ## Windows publisher signature
+
+### Verify the installer on Windows
+
+Run these commands from a disposable checkout under a standard Windows account. The checks use a unique new test folder and a temporary Start menu entry. The second command removes only the fixture data in its own test installation. To exercise migration, add `-PreviousSetupPath` with the path to a verified older NOMA installer.
+
+```powershell
+$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+$setup = "release/v$version/NOMA-Setup.exe"
+.\scripts\check_windows_release.ps1 -SetupPath $setup
+.\scripts\check_windows_release.ps1 -SetupPath $setup -PurgeData
+```
 
 The local build produces an unsigned installer. The SHA-256 manifest verifies the downloaded bytes. An Authenticode publisher identity requires a maintainer-controlled code-signing certificate and timestamp, followed by another installation test on the signed binary. Private signing material belongs outside the source tree. Windows security protections should stay enabled during testing and installation.
 

@@ -55,3 +55,15 @@ Dans les essais comparatifs, **Contexte** mesure la restitution d’un renseigne
 ## Partage communautaire
 
 Aucun envoi automatique ni serveur communautaire n’est livré. Le JSON exclut discussions, profil personnel, chemins, clés et empreinte machine. Il contient les caractéristiques CPU/GPU/RAM et les résultats des prompts publics du protocole. Relisez-le avant de le publier volontairement via le modèle d’issue Benchmark. Une future base devra traiter consentement, retrait des données, normalisation et reproductibilité.
+
+## Protocole de la candidate 0.8.0
+
+Deux consignes quotidiennes à correction objective (heure et accord grammatical) accompagnent les exercices de raisonnement. Pour Instantané, le classement vérifie la présence d’une réponse terminée et correcte aux deux consignes et un plancher d’exactitude globale. Il départage ensuite les candidats par le temps total de ces réponses, le délai avant le premier texte visible et une fraction du coût de chargement. Si aucun candidat n’atteint le plancher, l’exactitude mesurée devient prioritaire. Les anciennes mesures restent consultables. Un changement de version de la suite invalide leur réutilisation pour un nouvel essai.
+
+Sur Ryzen 7 5800X et RX 6700 XT, trois lancements par version, en alternant l’ordre, ont donné une médiane de 8,11 s (0.7.0) et 2,39 s (candidate avec préchargement) avant le premier texte. La même question arithmétique a été envoyée huit secondes après le démarrage, avec le même profil et les mêmes poids locaux. Les six réponses ont donné 12. Il s’agit d’une observation sur cette configuration, avec un temps d’attente permettant le préchargement.
+
+Le calibrage rapide mesure ensuite deux problèmes de mécanique (réducteur et pompe) et une probabilité conditionnelle, sur le moteur retenu pour chaque modèle préparé. Ces essais utilisent la politique de raisonnement du modèle. Réfléchi et Approfondi exploitent ces résultats. Si aucun essai de raisonnement n’aboutit, le profil conserve les résultats du protocole direct et les échecs figurent dans le rapport. Le calibrage complet utilise la suite étendue.
+
+Sur ce poste, Qwen3.5 2B et 4B ont réussi les deux tâches quotidiennes et quatre des cinq contrôles directs. Le 2B sous Vulkan a pris 0,102 s en médiane pour terminer ces deux tâches à chaud, le 4B 0,188 s. Les candidats de 0,8 et 1,7 milliard de paramètres ont échoué aux deux tâches. Ces résultats motivent l’essai du candidat 2B aux côtés du 4B sur les portables admissibles. La décision sur le portable dépend de ses propres essais.
+
+Sur les trois contrôles de raisonnement en Vulkan, le 2B a réussi 1/3 et le 4B 2/3. Avec ces deux candidats, les mesures du poste ont retenu le 2B en Instantané et Confort, et le 4B en Réfléchi et Approfondi.

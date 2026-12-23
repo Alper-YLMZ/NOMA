@@ -1,29 +1,41 @@
 import { useId } from "react";
 import artwork from "../../public/assets/noma-mark.svg?raw";
 
-// Keep the app, favicon and Windows exports on the same vector geometry.
-const mark = new DOMParser().parseFromString(
-  artwork,
-  "image/svg+xml",
-).documentElement;
-const gradients = [...mark.querySelectorAll("linearGradient")].map(
-  (gradient) => ({
-    name: gradient.id,
-    coordinates: Object.fromEntries(
-      ["x1", "x2", "y1", "y2"].map((key) => [key, gradient.getAttribute(key)]),
-    ),
-    stops: [...gradient.querySelectorAll("stop")].map((stop) => ({
-      offset: stop.getAttribute("offset"),
-      color: stop.getAttribute("stop-color"),
-    })),
-  }),
-);
-const paths = [...mark.querySelectorAll("path")].map((path) => ({
-  geometry: path.getAttribute("d"),
-  gradient: path.getAttribute("fill").slice(5, -1),
-}));
+import studioArtwork from "../../public/assets/noma-studio-mark.svg?raw";
 
-export function BrandMark({ className = "", title = "" }) {
+// Both variants use the source SVG directly and scope gradients to the React instance.
+function parseArtwork(source) {
+  const mark = new DOMParser().parseFromString(
+    source,
+    "image/svg+xml",
+  ).documentElement;
+  const gradients = [...mark.querySelectorAll("linearGradient")].map(
+    (gradient) => ({
+      name: gradient.id,
+      coordinates: Object.fromEntries(
+        ["x1", "x2", "y1", "y2"].map((key) => [
+          key,
+          gradient.getAttribute(key),
+        ]),
+      ),
+      stops: [...gradient.querySelectorAll("stop")].map((stop) => ({
+        offset: stop.getAttribute("offset"),
+        color: stop.getAttribute("stop-color"),
+      })),
+    }),
+  );
+  const paths = [...mark.querySelectorAll("path")].map((path) => ({
+    geometry: path.getAttribute("d"),
+    gradient: path.getAttribute("fill").slice(5, -1),
+  }));
+
+  return { mark, gradients, paths };
+}
+const assistantLogo = parseArtwork(artwork);
+const studioLogo = parseArtwork(studioArtwork);
+
+export function BrandMark({ className = "", title = "", studio = false }) {
+  const { mark, gradients, paths } = studio ? studioLogo : assistantLogo;
   const instance = useId();
   const id = (name) => `${instance}-${name}`;
   return (
@@ -43,7 +55,17 @@ export function BrandMark({ className = "", title = "" }) {
               <stop
                 key={offset}
                 offset={offset}
-                style={{ stopColor: `var(--logo-${name}-${index}, ${color})` }}
+                stopColor={
+                  "var(--" +
+                  (studio ? "studio" : "logo") +
+                  "-" +
+                  name +
+                  "-" +
+                  index +
+                  ", " +
+                  color +
+                  ")"
+                }
               />
             ))}
           </linearGradient>

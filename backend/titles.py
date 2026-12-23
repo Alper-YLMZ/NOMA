@@ -23,6 +23,29 @@ def clean_title(raw):
     return text
 
 
+def provisional_title(messages):
+    """Distinguish short chats without loading another model or copying attachment contents."""
+    for message in messages:
+        if message.get("role") != "user":
+            continue
+        text = str(message.get("content") or "").strip().split("\n",1)[0][:200]
+        if (len(text)<4 or re.search(r"https?://|[/\\@]|\x60|[<>{}]|"
+                r"\b(?:mot de passe|clé|secret|token|password|identifiant)\b|\w{24,}",text,re.I)):
+            continue
+        cleaned = re.sub(
+            r"^(?:(?:bonjour|salut|noma|stp|s.il te plaît|est.ce que|peux.tu|tu peux|j.aimerais que tu)[\s,!:]+)+",
+            "",text,flags=re.I,
+        )
+        words = cleaned.split()
+        candidate = " ".join(words[:7])
+        while len(candidate)>62 and " " in candidate:
+            candidate = candidate.rsplit(" ",1)[0]
+        if candidate and clean_title(candidate):
+            label = clean_title(candidate)
+            return label[0].upper()+label[1:]
+    return None
+
+
 def title_prompt(messages):
     excerpts = []
     for item in messages:

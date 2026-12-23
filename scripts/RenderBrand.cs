@@ -45,7 +45,7 @@ internal static class RenderBrand {
         foreach(int size in new[]{128,256,512,1024,2048,4096}) File.WriteAllBytes(Path.Combine(assets,"noma-mark-"+size+".png"),Render(Path.Combine(assets,"noma-mark.svg"),size));
         File.WriteAllBytes(Path.Combine(assets,"noma-mark.png"),Render(Path.Combine(assets,"noma-mark.svg"),256));
         int[] sizes={16,20,24,32,40,48,64,128,256};
-        var frames=sizes.Select(size=>Render(Path.Combine(assets,size<=32?"noma-symbol-small.svg":"noma-mark.svg"),size)).ToArray();
+        var frames=sizes.Select(size=>Render(Path.Combine(assets,"noma-mark.svg"),size)).ToArray();
         using(var writer=new BinaryWriter(File.Create(Path.Combine(assets,"noma.ico")))) {
             writer.Write((ushort)0);writer.Write((ushort)1);writer.Write((ushort)sizes.Length);
             int offset=6+16*sizes.Length;

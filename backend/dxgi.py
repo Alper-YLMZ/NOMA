@@ -7,8 +7,12 @@ import uuid
 
 
 class _Guid(ctypes.Structure):
-    _fields_ = [("data1", wintypes.DWORD), ("data2", wintypes.WORD),
-                ("data3", wintypes.WORD), ("data4", ctypes.c_ubyte * 8)]
+    _fields_ = [
+        ("data1", wintypes.DWORD),
+        ("data2", wintypes.WORD),
+        ("data3", wintypes.WORD),
+        ("data4", ctypes.c_ubyte * 8),
+    ]
 
     @classmethod
     def parse(cls, value):
@@ -61,9 +65,7 @@ def adapters():
                 break
             try:
                 description = _AdapterDesc1()
-                get_description = _method(
-                    adapter, 10, wintypes.LONG, ctypes.POINTER(_AdapterDesc1)
-                )
+                get_description = _method(adapter, 10, wintypes.LONG, ctypes.POINTER(_AdapterDesc1))
                 if get_description(adapter, ctypes.byref(description)) != 0:
                     continue
                 if description.flags & 2:  # DXGI_ADAPTER_FLAG_SOFTWARE
@@ -85,3 +87,71 @@ def adapters():
     finally:
         _method(factory, 2, wintypes.ULONG)(factory)
     return found
+
+
+class _OpenAdapter(ctypes.Structure):
+    _fields_ = [("luid", _Luid), ("handle", wintypes.UINT)]
+
+
+class _Performance(ctypes.Structure):
+    _fields_ = [
+        ("index", wintypes.UINT),
+        *[(key, ctypes.c_uint64) for key in ("clock", "maximum", "overclock", "bandwidth", "pcie")],
+        ("fan", wintypes.ULONG),
+        ("power", wintypes.ULONG),
+        ("temperature", wintypes.ULONG),
+        ("override", ctypes.c_ubyte),
+    ]
+
+
+class _Query(ctypes.Structure):
+    _fields_ = [
+        ("handle", wintypes.UINT),
+        ("kind", ctypes.c_int),
+        ("payload", ctypes.c_void_p),
+        ("size", wintypes.UINT),
+    ]
+
+
+def driver_temperatures():
+    """Read WDDM adapter performance data. Temperatures are in tenths of a degree."""
+    import time
+
+    lib = ctypes.WinDLL("gdi32", winmode=0x800)
+    readings = []
+    reasons = {}
+    for adapter in adapters():
+        high, low = (int(part, 16) for part in adapter["luid"].split(":"))
+        target = _OpenAdapter(_Luid(low, high), 0)
+        code = lib.D3DKMTOpenAdapterFromLuid(ctypes.byref(target))
+        if code:
+            reasons[adapter["name"]] = "Ouverture indisponible (0x%08x)" % (code & 0xFFFFFFFF)
+            continue
+        try:
+            perf = _Performance()
+            query = _Query(target.handle, 62, ctypes.addressof(perf), ctypes.sizeof(perf))
+            code = lib.D3DKMTQueryAdapterInfo(ctypes.byref(query))
+            value = perf.temperature / 10
+            if code or not 5 < value < 130:
+                reasons[adapter["name"]] = (
+                    "Mesure indisponible (0x%08x)" % (code & 0xFFFFFFFF)
+                    if code
+                    else "Température non renseignée par le pilote"
+                )
+                continue
+            reasons[adapter["name"]] = "Disponible"
+            readings.append(
+                dict(
+                    id="wddm:" + adapter["luid"] + ":gpu_c",
+                    kind="gpu_c",
+                    value=value,
+                    component=adapter["name"],
+                    source="Pilote Windows · WDDM",
+                    at=time.time(),
+                    identity_scope="DXGI adapter",
+                )
+            )
+        finally:
+            handle = wintypes.UINT(target.handle)
+            lib.D3DKMTCloseAdapter(ctypes.byref(handle))
+    return readings, reasons

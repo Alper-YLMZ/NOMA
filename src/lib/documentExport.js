@@ -1,6 +1,6 @@
 import { Marked } from "marked";
 import { mathExtensions } from "./math.js";
-import { documentFormula, wordFormula } from "./documentMath.js";
+import { documentFormula, wordFormula, linear } from "./documentMath.js";
 import { documentFonts, documentStyle } from "./documentDraft.js";
 
 const lexer = new Marked({ gfm: true, extensions: mathExtensions });
@@ -38,7 +38,13 @@ function inline(tokens, inherited = {}) {
           link: safeLink(token.href),
         });
       case "inlineMath":
-        return [{ ...inherited, ...documentFormula(token.formula) }];
+        return [
+          {
+            ...inherited,
+            ...documentFormula(token.formula),
+            display: token.display,
+          },
+        ];
       case "codespan":
         return [{ ...inherited, text: token.text, code: true }];
       case "br":
@@ -61,7 +67,12 @@ function blocks(tokens, depth = 0) {
   return tokens.flatMap((token) => {
     switch (token.type) {
       case "blockMath":
-        return [{ kind: "body", runs: [documentFormula(token.formula)] }];
+        return [
+          {
+            kind: "body",
+            runs: [{ ...documentFormula(token.formula), display: true }],
+          },
+        ];
       case "heading":
         return [
           {
@@ -254,6 +265,9 @@ export async function makeWord(model) {
       return [
         new Paragraph({
           children: colorRuns(block.runs),
+          ...(block.runs.length === 1 && block.runs[0].display
+            ? { alignment: AlignmentType.CENTER }
+            : {}),
           ...(block.kind === "heading"
             ? { heading: headings[block.level - 1], keepNext: true }
             : {}),
@@ -322,16 +336,122 @@ export async function makeWord(model) {
   return Packer.toBlob(document);
 }
 
+// Load the local KaTeX symbols only when an export needs glyphs missing from Roboto.
+// Use one embedded subset for the entire document, even across nested fractions.
+const mathSymbols =
+  /([ℏℑℓ℘ℜℵ←↑→↓↔↕↖↗↘↙↦↩↪↼↽⇀⇁⇌⇐⇑⇒⇓⇔⇕∀∂∃∅∇∈∋−∓∕∖∗∘∙√∝∞∠∣∥∧∨∩∪∫∼≀≃≅≈≍≐≡≤≥≪≫≺≻⊂⊃⊆⊇⊎⊑⊒⊓⊔⊕⊖⊗⊘⊙⊢⊣⊤⊥⊨⋄⋅⋆⋈⋮⋯⋱⌈⌉⌊⌋⌢⌣⎰⎱△▹▽◃◯♠♡♢♣♭♮♯⟨⟩⟮⟯⟵⟶⟷⟸⟹⟺⟼⨿⪯⪰]+)/u;
+
+async function embedMathFont(pdfMake) {
+  const url = new URL(
+    "../../node_modules/katex/dist/fonts/KaTeX_Main-Regular.ttf",
+    import.meta.url,
+  );
+  let bytes;
+  if (url.protocol === "file:") {
+    const module = "node:fs/promises";
+    bytes = await (await import(/* @vite-ignore */ module)).readFile(url);
+  } else {
+    const response = await fetch(url);
+    if (!response.ok)
+      throw new Error("Police mathématique locale indisponible.");
+    bytes = new Uint8Array(await response.arrayBuffer());
+  }
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  const file = "KaTeX_Main-Regular.ttf";
+  pdfMake.addVirtualFileSystem({ [file]: btoa(binary) });
+  pdfMake.addFonts({
+    MathSymbols: { normal: file, bold: file, italics: file, bolditalics: file },
+  });
+}
+
+function glyphRuns(text, style = {}) {
+  const parts = text.split(mathSymbols);
+  if (parts.length === 1) return [{ text, ...style }];
+  return parts.flatMap((part, i) =>
+    part
+      ? [{ ...style, text: part, ...(i % 2 ? { font: "MathSymbols" } : {}) }]
+      : [],
+  );
+}
+
+function mathText(text) {
+  // The bundled Roboto subset has a vertical bar but lacks U+2223 (math "divides").
+  return text.replaceAll("∣", "|").replaceAll("\u00a0", " ");
+}
+
+// Keep equations searchable and put a real rule between numerator and denominator.
+// Group adjacent leaves before layout so accented words are never split into cells.
+function displayEquation(formula, size) {
+  const segments = [];
+  function visit(node) {
+    if (node.kind === "mfrac") {
+      segments.push({
+        fraction: node.children.map((part) => mathText(linear(part))),
+      });
+    } else if (
+      node.children?.length &&
+      ["span", "math", "semantics", "mrow", "mstyle"].includes(node.kind)
+    ) {
+      node.children.forEach(visit);
+    } else {
+      if (!segments.length || segments.at(-1).fraction)
+        segments.push({ text: "" });
+      segments.at(-1).text += mathText(linear(node));
+    }
+  }
+  visit(formula);
+  if (!segments.some((part) => part.fraction)) return null;
+  const width = segments.reduce(
+    (n, part) =>
+      n +
+      (part.fraction
+        ? Math.max(...part.fraction.map((s) => s.length)) + 3
+        : part.text.length + 1),
+    0,
+  );
+  const fontSize = Math.max(9, Math.min(size, 745 / Math.max(1, width)));
+  const parts = segments.map((part) => {
+    if (!part.fraction)
+      return { text: glyphRuns(part.text), margin: [0, fontSize * 0.8, 0, 0] };
+    return {
+      table: {
+        widths: ["auto"],
+        body: part.fraction.map((text) => [
+          { text: glyphRuns(text), alignment: "center" },
+        ]),
+      },
+      layout: { hLineWidth: (i) => (i === 1 ? 0.75 : 0), vLineWidth: () => 0 },
+    };
+  });
+  if (width * fontSize > 800 || segments.length > 24) return null;
+  return {
+    columns: [
+      { text: "", width: "*" },
+      ...parts.map((part) => ({ ...part, width: "auto" })),
+      { text: "", width: "*" },
+    ],
+    columnGap: 3,
+    font: "Roboto",
+    fontSize,
+    unbreakable: true,
+    margin: [0, 5, 0, 10],
+  };
+}
+
 function pdfRuns(runs, font) {
-  return runs.map(({ text, bold, italics, strike, link, code }) => ({
-    text,
-    bold,
-    italics,
-    ...pdfGlyphFont(text, font),
-    ...(strike ? { decoration: "lineThrough" } : {}),
-    ...(link ? { link, color: "#205745", decoration: "underline" } : {}),
-    ...(code ? { color: "#205745" } : {}),
-  }));
+  return runs.flatMap(({ text, bold, italics, strike, link, code, formula }) =>
+    glyphRuns(formula ? mathText(text) : text, {
+      bold,
+      italics,
+      ...pdfGlyphFont(text, font),
+      ...(strike ? { decoration: "lineThrough" } : {}),
+      ...(link ? { link, color: "#205745", decoration: "underline" } : {}),
+      ...(code ? { color: "#205745" } : {}),
+    }),
+  );
 }
 
 function pdfGlyphFont(text, font) {
@@ -340,7 +460,7 @@ function pdfGlyphFont(text, font) {
     : {};
 }
 
-function pdfBlocks(items, font) {
+function pdfBlocks(items, font, size) {
   return items.map((block) => {
     if (block.kind === "table") {
       return {
@@ -363,7 +483,7 @@ function pdfBlocks(items, font) {
     if (block.kind === "list") {
       return {
         [block.ordered ? "ol" : "ul"]: block.items.map((item) => ({
-          stack: pdfBlocks(item, font),
+          stack: pdfBlocks(item, font, size),
         })),
         ...(block.ordered ? { start: block.start } : {}),
         margin: [0, 0, 0, 4],
@@ -371,7 +491,7 @@ function pdfBlocks(items, font) {
     }
     if (block.kind === "code") {
       return {
-        text: block.text,
+        text: glyphRuns(block.text),
         ...pdfGlyphFont(block.text, font),
         fontSize: 9,
         preserveLeadingSpaces: true,
@@ -379,6 +499,14 @@ function pdfBlocks(items, font) {
       };
     }
     if (block.kind === "rule") return { text: "", margin: [0, 0, 0, 5] };
+    if (
+      block.runs.length === 1 &&
+      block.runs[0].display &&
+      block.runs[0].formula
+    ) {
+      const display = displayEquation(block.runs[0].formula, size);
+      if (display) return display;
+    }
     return {
       text: pdfRuns(block.runs, font),
       ...(block.kind === "heading"
@@ -400,6 +528,7 @@ export async function makePdf(model) {
     import("pdfmake/build/vfs_fonts.js"),
   ]);
   pdfMake.addVirtualFileSystem(fonts);
+  if (mathSymbols.test(JSON.stringify(model))) await embedMathFont(pdfMake);
   const standardFont = {
     Helvetica: () => import("pdfmake/build/standard-fonts/Helvetica.js"),
     Times: () => import("pdfmake/build/standard-fonts/Times.js"),
@@ -444,11 +573,11 @@ export async function makePdf(model) {
       }),
       content: [
         {
-          text: model.title,
+          text: glyphRuns(model.title),
           style: "title",
           ...pdfGlyphFont(model.title, font),
         },
-        ...pdfBlocks(model.blocks, font),
+        ...pdfBlocks(model.blocks, font, style.size),
       ],
     })
     .getBlob();

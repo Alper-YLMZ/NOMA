@@ -168,7 +168,24 @@ if __name__ == "__main__":
 
     def sample():
         try:
-            print(json.dumps(amd_temperature()), flush=True)
+            try:
+                result = amd_temperature()
+            except (OSError,ValueError,AttributeError):
+                result = {}
+            try:
+                from backend.dxgi import driver_temperatures
+            except ModuleNotFoundError:
+                from dxgi import driver_temperatures
+            try:
+                readings, reasons = driver_temperatures()
+                result["driver_status"] = reasons
+                result.setdefault("device_temperatures",[]).extend(readings)
+                for reading in readings:
+                    if reading["value"] > result.get("gpu_c",0):
+                        result.update(gpu_c=reading["value"],gpu_source=reading["source"])
+            except (OSError,ValueError,AttributeError):
+                result["driver_status"] = {"WDDM":"Interface indisponible"}
+            print(json.dumps(result), flush=True)
         except Exception:
             print("{}", flush=True)
 

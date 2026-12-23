@@ -94,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(preview(self.server.service))
             if route == "/api/studio":
                 studio = self.server.service.studio
-                return self.reply({"projects": studio.list(), "extensions": studio.extensions()})
+                return self.reply({"projects": studio.list(), "recent": studio.recent(), "extensions": studio.extensions()})
             if route == "/api/document-draft":
                 return self.reply({"draft": self.server.service.store.get("document_draft")})
             if route == "/api/resources":
@@ -198,6 +198,15 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Requête invalide.")
             route = urlparse(self.path).path
             service = self.server.service
+            if route == "/api/disk-usage":
+                from .space import manage
+                return self.reply(manage(service, data))
+            if route == "/api/open-hardware-reports":
+                import os
+                directory = service.data / "hardware-reports"
+                directory.mkdir(exist_ok=True)
+                os.startfile(str(directory))
+                return self.reply({"ok": True})
             if route == "/api/document-draft":
                 title, body = data.get("title"), data.get("text")
                 if not isinstance(title, str) or not 1 <= len(title.strip()) <= 100:
@@ -221,8 +230,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"ok": True})
             if route == "/api/studio":
                 action = data.get("action")
+                if action == "progress":
+                    return self.reply({"activity": service.studio_activity.snapshot(data["id"])})
+                if action == "stop-task":
+                    return self.reply({"stopping": service.studio_activity.cancel(data["id"], data.get("run"))})
+                if action == "discard-draft":
+                    if service.studio_activity.snapshot(data["id"]):
+                        raise ValueError("Arrêtez la tâche en cours avant d’écarter ce brouillon.")
+                    return self.reply(service.studio.discard_draft(data["id"], data.get("revision"), data.get("draft_id")))
+                if action == "web-status":
+                    return self.reply(service.web_projects.status(data["id"]))
+                if action == "web-pack":
+                    return self.reply(service.web_projects.prepare(data["id"],data.get("revision"),data.get("confirmed")))
+                if action == "web-start":
+                    return self.reply(service.web_projects.start(data["id"],data.get("revision"),data.get("entry"),data.get("confirmed")))
+                if action == "web-open":
+                    return self.reply(service.web_projects.open(data["id"]))
+                if action == "web-stop":
+                    service.web_projects.stop(data["id"])
+                    return self.reply(service.web_projects.status(data["id"]))
                 if action == "create":
-                    return self.reply(service.studio.create(data.get("title")))
+                    return self.reply(service.studio.create(data.get("title"), data.get("unfiled") is True))
+                if action == "organize":
+                    return self.reply(service.studio.organize(data["id"], data.get("revision"), data.get("title")))
                 if action == "open":
                     return self.reply(service.studio.state(data["id"]))
                 if action == "thread":
@@ -236,9 +266,13 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "permissions":
                     with service.python_terminal.lock:
                         state = service.studio.permissions(data["id"], data.get("revision"), data.get("level"))
+                        service.studio_activity.cancel(data["id"], None, revoke=True)
                         service.python_terminal.stop(data["id"])
+                        service.web_projects.stop(data["id"])
                     return self.reply(state)
                 if action == "terminal":
+                    if str(data.get("command","")).strip().split(" ",1)[0]=="serve":
+                        raise ValueError("Lancez le serveur depuis la rubrique Aperçu du terminal.")
                     key = data["id"]
                     revision = data.get("revision")
                     state = service.studio.state(key)
@@ -258,11 +292,18 @@ class Handler(BaseHTTPRequestHandler):
                                (current.get("proposal") or {}).get("id") != data["proposal_id"]):
                             service.studio.terminal_result(key,result["id"],"Arrêté")
                             raise ValueError("Le projet ou la proposition a changé pendant la vérification.")
-                        if "python_argv" in result:
+                        if "python_argv" in result or "flask_tests" in result:
                             token = result["id"]
+
+                            def finish_run(outcome,output):
+                                service.studio.terminal_result(key,token,outcome,output)
+
                             try:
-                                service.python_terminal.start(key, token, result["files"], result["python_argv"],
-                                    lambda outcome, output: service.studio.terminal_result(key, token, outcome, output))
+                                if "flask_tests" in result:
+                                    service.python_terminal.start_flask_tests(
+                                        key,token,service.web_projects.cache,result["files"],result["entries"],finish_run)
+                                else:
+                                    service.python_terminal.start(key,token,result["files"],result["python_argv"],finish_run)
                             except Exception:
                                 service.studio.terminal_result(key,token,"Erreur")
                                 raise
@@ -342,6 +383,10 @@ class Handler(BaseHTTPRequestHandler):
                 # must never erase the optional profile.
                 profile = sanitize_profile(data["profile"]) if "profile" in data else None
                 service.store.set("preferences", preferences)
+                if "motion" in data.get("preferences", {}):
+                    (service.data/"startup-motion.txt").write_text(preferences["motion"],encoding="ascii")
+                if data.get("preferences",{}).get("preload") is False:
+                    service.preload_cancel.set()
                 if profile is not None:
                     service.store.set("user_profile", profile)
                     service.engine.user_profile = profile

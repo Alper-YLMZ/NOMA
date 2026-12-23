@@ -64,7 +64,14 @@ LOCAL_DOCS = {
     "PORTFOLIO.md",
     "REFONTE_AUDIT.md",
 }
-PUBLIC_SCREENSHOTS = {"docs/images/noma-chat-0.5.0.jpg", "docs/images/noma-studio-0.6.0.webp"}
+PUBLIC_SCREENSHOTS = {
+    "docs/images/noma-chat-0.5.0.jpg",
+    "docs/images/noma-studio-0.6.0.webp",
+    "docs/images/noma-studio-0.8.0.png",
+    "docs/images/noma-chat-0.8.3.png",
+    "docs/images/noma-reasoning-0.8.3.png",
+    "docs/images/noma-setup-0.8.3.png",
+}
 PRIVATE_SUFFIXES = {
     ".exe",
     ".dll",

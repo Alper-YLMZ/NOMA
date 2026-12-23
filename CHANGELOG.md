@@ -1,5 +1,32 @@
 # Historique des versions
 
+## 0.8.3 · Préversion Windows
+
+- L’installateur distingue une première installation d’une mise à jour. Il reprend le dossier existant et détaille la préparation, la copie et la création des raccourcis.
+- Quatre vues redessinées avec le ruban violet de NOMA. Le contenu se réorganise avec la largeur et l’échelle de Windows.
+- Les anciens fichiers JavaScript et CSS générés, identifiés dans le manifeste précédent, sont retirés pendant la mise à jour et restaurés si elle échoue.
+- Cette publication inclut les changements 0.8.0 à 0.8.2 décrits ci-dessous.
+
+## 0.8.2 · Version locale
+
+- Choix du niveau de réflexion dans le chat avec icônes, indications d’usage et navigation au clavier.
+- Les libellés de niveaux dans le chat et les réglages partagent la même définition.
+- Une réponse dont les statistiques de durée sont absentes reste lisible.
+
+## 0.8.1 · Version locale
+
+- Suivi des générations Studio, reprise des brouillons, vérifications des fichiers, composants locaux et tests Flask.
+- Sélecteur d’espace, logo Studio, suivi du stockage, progression du calibrage et corrections des exports mathématiques.
+
+## 0.8.0 · Candidate locale
+
+- Fenêtre Windows WebView2, identité commune à la fenêtre et aux raccourcis, démarrage animé et accès depuis la zone de notification.
+- Préchargement facultatif du modèle Instantané et classement fondé sur la correction et la durée de courtes tâches quotidiennes.
+- Diagnostic matériel JSON privé après un essai, sonde GPU WDDM et état des fournisseurs de températures.
+- Thème violet adaptatif au premier lancement, galerie de thèmes, réglages progressifs de densité et de taille de texte.
+- Sélecteur NOMA / Studio, création depuis une discussion, prévisualisation HTML et Flask sur la boucle locale, journal et arrêt du serveur.
+- Revue séquentielle des opérations à risque par des poids de modèles distincts, selon les modèles préparés et les ressources disponibles.
+
 ## 0.7.0 · Atelier de rédaction et création dans Studio
 
 - Trois raccourcis alignés vers Rédaction, Images et Studio.

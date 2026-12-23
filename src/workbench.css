@@ -45,6 +45,62 @@
   margin: 0 auto;
   padding: clamp(16px, 3vw, 36px);
 }
+.workbench-content.document-scroll {
+  flex: 1 1 0;
+  container-type: inline-size;
+}
+.document-footer {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 10px clamp(12px, 2.5vw, 32px);
+  border-top: 1px solid var(--quiet-line);
+  container: exports / inline-size;
+}
+.document-footer .workbench-actions {
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.document-footer .workbench-actions button:first-child {
+  margin-right: auto;
+}
+.document-footer p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  max-height: 4.5em;
+  overflow: auto;
+}
+@container exports (max-width: 680px) {
+  .document-long {
+    display: none;
+  }
+  .document-footer .workbench-actions button {
+    min-height: 38px;
+    padding: 7px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+@container exports (max-width: 355px) {
+  .document-footer .workbench-actions button {
+    padding: 7px 8px;
+  }
+  .document-footer .workbench-actions button svg {
+    display: none;
+  }
+}
+@container (max-width: 715px) {
+  .document-scroll .document-columns,
+  .document-scroll .document-suggestion .workbench-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-scroll .document-preview.document-page {
+    padding: 14px;
+  }
+}
 .workbench-heading {
   display: flex;
   justify-content: space-between;
@@ -741,6 +797,31 @@
 .images-grid form {
   display: grid;
   gap: 14px;
+}
+.image-adapt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+.image-adapt small {
+  display: block;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.image-adapt input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.16rem 0 0;
+  accent-color: var(--accent);
+}
+.image-caption {
+  overflow-wrap: anywhere;
+  margin-block: 1rem;
+}
+.image-caption summary {
+  cursor: pointer;
 }
 .images-grid textarea {
   width: 100%;

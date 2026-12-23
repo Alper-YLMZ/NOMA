@@ -15,7 +15,7 @@ import {
   ImageSquare,
   Code,
 } from "@phosphor-icons/react";
-import { BrandMark } from "./BrandMark.jsx";
+import { SpaceSwitcher } from "./SpaceSwitcher.jsx";
 
 export function Sidebar({
   status,
@@ -82,18 +82,9 @@ export function Sidebar({
       className={`sidebar ${visible ? "visible" : ""} ${collapsed ? "collapsed" : ""}`}
     >
       <div className="brand-row">
-        <a
-          href="/"
-          className="brand"
-          aria-label="NOMA, accueil"
-          onClick={(e) => {
-            e.preventDefault();
-            newChat();
-          }}
-        >
-          <BrandMark />
-          <span>NOMA</span>
-        </a>
+        <SpaceSwitcher
+          onSelect={(space) => setPanel(space === "studio" ? "studio" : null)}
+        />
         <button
           className="collapse-button icon-button"
           aria-label={
@@ -139,15 +130,6 @@ export function Sidebar({
         >
           <ImageSquare size={19} />
           <span>Images</span>
-        </button>
-        <button
-          className="text-button"
-          aria-label="Studio de développement"
-          title="Studio de développement"
-          onClick={() => setPanel("studio")}
-        >
-          <Code size={19} />
-          <span>Studio</span>
         </button>
       </nav>
       <div

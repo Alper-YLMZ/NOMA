@@ -14,8 +14,8 @@ from .context_benchmark import retrieval_cases
 from .engine import MODES
 from .hardware import discover, safe_threads
 
-SUITE = "noma-quick-v4"
-EXTENDED_SUITE = "noma-extended-v4"
+SUITE = "noma-quick-v6"
+EXTENDED_SUITE = "noma-extended-v6"
 EXTENDED_CASE_TIMEOUT = 150
 CASES = (
     (
@@ -23,6 +23,8 @@ CASES = (
         "En français, explique en trois phrases pourquoi il est utile de sauvegarder ses documents.",
         None,
     ),
+    ("daily_time", "Mon rendez-vous commence à neuf heures et demie. Écris seulement l’heure au format HH:MM.", "09:30"),
+    ("daily_edit", "Corrige l’accord, sans commentaire : Les portes sont fermé.", "Les portes sont fermées."),
     ("arithmetic", "Calcule 17 multiplié par 23. Réponds uniquement par le nombre.", 391),
     (
         "force",
@@ -167,11 +169,11 @@ class Measurements:
 
 
 def suite_for(depth):
-    return {"extended": EXTENDED_SUITE, "window": "noma-window-v1", "quick": SUITE}[depth]
+    return {"extended": EXTENDED_SUITE, "window": "noma-window-v1", "quick": SUITE, "reasoning":"noma-reasoning-v1"}[depth]
 
 
 def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
-    extended = depth == "extended"
+    extended = depth in ("extended", "reasoning")
     mode = "reflect" if extended else "comfort"
     output_limit = 384 if extended else 48
     uses_thinking = extended and bool(model.get("thinking"))
@@ -191,6 +193,8 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
     started = time.monotonic()
     try:
         exercises = (*CASES, *(EXTENDED_CASES if extended else ()))
+        if depth == "reasoning":
+            exercises = tuple(case for case in EXTENDED_CASES if case[0] in ("speed_reducer", "math_conditional", "complex_pump"))
         probes = (
             retrieval_cases(engine, cancel)
             if depth == "window"
@@ -204,6 +208,7 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
 
                 raise Cancelled("Mesure interrompue.")
             chunks = []
+            case_start = time.monotonic()
             stats = engine.stream(
                 [{"role": "user", "content": prompt}],
                 # The prose probe always has the same short, non-thinking policy.
@@ -237,6 +242,7 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
                     "correct": score(answer, expected, correct),
                     "numeric_result": numeric_result(answer, expected, correct),
                     "stats": stats,
+                    "wall_seconds": time.monotonic() - case_start,
                 }
             )
     finally:
@@ -252,6 +258,7 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
         value = categories.setdefault(row["category"], {"passed": 0, "total": 0})
         value["passed"] += int(row["correct"])
         value["total"] += 1
+    daily = [row for row in results if row["case"].startswith("daily_")]
     return {
         "id": uuid.uuid4().hex,
         "at": time.time(),
@@ -271,7 +278,7 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
             "prose_timeout_seconds": 40,
             "temperature": 0,
             "seed": 42,
-            "application_version": "0.6.0",
+            "application_version": "0.8.3",
             "thinking": uses_thinking,
             "reasoning_budget": policy["budget"],
             "personalized": False,
@@ -280,6 +287,14 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
         "load_seconds": loading,
         "resources": resources,
         "cases": results,
+        "short_turn": {
+            "seconds": statistics.median(row["wall_seconds"] for row in daily),
+            "visible_seconds": statistics.median(row["stats"]["first_token"] for row in daily)
+                if all(row["stats"]["first_token"] is not None for row in daily) else None,
+            "all_visible": all(row["answer"].strip() for row in daily),
+            "complete": all(row["stats"].get("finish") == "stop" for row in daily),
+            "passed": sum(bool(row["correct"]) for row in daily), "total": len(daily),
+        } if daily else None,
         "tokens": sum(row["stats"]["tokens"] for row in results),
         "seconds": sum(row["stats"]["seconds"] for row in results),
         "tokens_per_second": results[0]["stats"]["tokens_per_second"],

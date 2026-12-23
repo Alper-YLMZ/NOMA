@@ -83,6 +83,8 @@ def main(destination=None):
         "python313.zip\n.\nLib/site-packages\n../app\n", encoding="utf-8"
     )
     sources = app / "app"
+    from build_ocr import build_ocr
+    build_ocr(sources / "Noma.Ocr.exe")
     sources.mkdir(exist_ok=True)
     shutil.copy2(ROOT / "noma.py", sources / "noma.py")
     shutil.copytree(
@@ -110,7 +112,6 @@ def main(destination=None):
     from license_bundle import license_files
 
     license_files(app / "licenses", runtime / "Lib/site-packages")
-    (app / "vendor-manifest.json").write_text(json.dumps(ARTIFACTS, indent=2), encoding="utf-8")
     compiler = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
     common = [
         str(compiler),
@@ -121,11 +122,21 @@ def main(destination=None):
         "/win32manifest:" + str(ROOT / "setup/app.manifest"),
         "/reference:System.Windows.Forms.dll",
     ]
+    sdk = dict(url="https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg",
+               sha256="1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4")
+    with zipfile.ZipFile(io.BytesIO(archive_bytes("webview2-1.0.4370.26.nupkg",sdk))) as package:
+        for lib in ("Core","WinForms"):
+            name = "Microsoft.Web.WebView2." + lib + ".dll"
+            (app/name).write_bytes(package.read("lib/net462/"+name))
+        (app/"WebView2Loader.dll").write_bytes(package.read("runtimes/win-x64/native/WebView2Loader.dll"))
+        (app/"licenses"/"WebView2-SDK.txt").write_bytes(package.read("LICENSE.txt"))
+    (app/"vendor-manifest.json").write_text(json.dumps({**ARTIFACTS,"webview2-1.0.4370.26.nupkg":sdk},indent=2),encoding="utf-8")
     subprocess.run(
-        common + ["/out:" + str(app / "NOMA.exe"), str(ROOT / "setup/Launcher.cs")],
-        cwd=ROOT,
-        check=True,
-    )
+        common + ["/platform:x64","/reference:System.Drawing.dll","/reference:System.Web.Extensions.dll",
+                  "/reference:"+str(app/"Microsoft.Web.WebView2.Core.dll"),
+                  "/reference:"+str(app/"Microsoft.Web.WebView2.WinForms.dll"),
+                  "/out:" + str(app / "NOMA.exe"), str(ROOT / "setup/Launcher.cs"),str(ROOT/"setup/DesktopWindow.cs")],
+        cwd=ROOT,check=True)
     subprocess.run(
         common
         + [
@@ -155,7 +166,9 @@ def main(destination=None):
             "/reference:System.Web.Extensions.dll",
             "/resource:" + str(portable) + ",NomaPayload",
             "/resource:" + str(hash_path) + ",NomaPayloadHash",
+            "/resource:" + str(ROOT / "public/assets/noma-mark.png") + ",NomaMark",
             str(ROOT / "setup/Installer.cs"),
+            str(ROOT / "setup/SetupView.cs"),
             str(ROOT / "setup/InstallSupport.cs"),
         ],
         cwd=ROOT,

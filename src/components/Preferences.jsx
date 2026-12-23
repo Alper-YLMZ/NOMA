@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { THEMES } from "../lib/theme.js";
+import { ThemeGallery } from "./ThemeGallery.jsx";
 
 export function Preferences({ status, act, onComplete, onThemeChange }) {
-  const [theme, setTheme] = useState(status.preferences?.theme || "natural");
+  const [theme, setTheme] = useState(status.preferences?.theme || "violet");
   const [profile, setProfile] = useState(status.user_profile || {});
   function field(key, value) {
     setProfile({ ...profile, [key]: value });
@@ -26,18 +26,7 @@ export function Preferences({ status, act, onComplete, onThemeChange }) {
         Un espace à votre goût. Ces choix restent sur cet ordinateur ; toutes
         les informations personnelles sont facultatives.
       </p>
-      <label className="field-label">Ambiance</label>
-      <select
-        className="api-input"
-        value={theme}
-        onChange={(event) => choose(event.target.value)}
-      >
-        {THEMES.map(([value, label]) => (
-          <option value={value} key={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+      <ThemeGallery value={theme} onChange={choose} />
       <label className="field-label" htmlFor="profile-name">
         Comment vous appeler ?
       </label>

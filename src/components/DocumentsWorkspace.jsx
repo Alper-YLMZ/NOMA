@@ -159,9 +159,7 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
       const model = documentModel(document.title, document.text, style);
       const file = await (format === "docx" ? makeWord(model) : makePdf(model));
       downloadBlob(file, docFileName(model.title, format));
-      setNotice(
-        `${format === "docx" ? "Word" : "PDF"} prêt. Consultez les téléchargements de cette fenêtre.`,
-      );
+      setNotice(`${format === "docx" ? "Word" : "PDF"} prêt à enregistrer.`);
     } catch (e) {
       setError(`Export impossible. ${e.message}`);
     } finally {
@@ -191,7 +189,7 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
         </button>
         <h1>Rédaction</h1>
       </header>
-      <div className="workbench-content">
+      <div className="workbench-content document-scroll">
         <div className="workbench-heading">
           <div>
             <h2>Atelier de rédaction</h2>
@@ -446,27 +444,41 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
             </div>
           )}
         </section>
+      </div>
+      <footer className="document-footer" aria-label="Enregistrement et export">
         <div className="workbench-actions">
           <button
             className="secondary"
             disabled={loading || !!busy || !valid}
+            aria-label="Enregistrer le brouillon"
             onClick={save}
           >
-            <FloppyDisk size={17} /> Enregistrer le brouillon
+            <FloppyDisk size={17} />{" "}
+            <span>
+              Enregistrer<span className="document-long"> le brouillon</span>
+            </span>
           </button>
           <button
             className="secondary"
             disabled={loading || !!busy || !valid}
+            aria-label="Exporter en Word"
             onClick={() => exportDocument("docx")}
           >
-            <FileDoc size={18} /> Exporter en Word
+            <FileDoc size={18} />{" "}
+            <span>
+              <span className="document-long">Exporter en </span>Word
+            </span>
           </button>
           <button
             className="primary"
             disabled={loading || !!busy || !valid}
+            aria-label="Exporter en PDF"
             onClick={() => exportDocument("pdf")}
           >
-            <FilePdf size={18} /> Exporter en PDF
+            <FilePdf size={18} />{" "}
+            <span>
+              <span className="document-long">Exporter en </span>PDF
+            </span>
           </button>
         </div>
         {busy && busy !== "rewrite" && (
@@ -478,7 +490,7 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
             {error}
           </p>
         )}
-      </div>
+      </footer>
     </main>
   );
 }

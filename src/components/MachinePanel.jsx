@@ -107,8 +107,27 @@ export function MachinePanel({
             · {status.profile.tokens_per_second.toLocaleString("fr-FR")}{" "}
             tokens/s sur le court essai
           </p>
+          {status.profile.levels && (
+            <dl className="calibrated-modes">
+              {Object.entries(status.profile.levels).map(([level, row]) => (
+                <div key={level}>
+                  <dt>{status.modes[level]?.label ?? level}</dt>
+                  <dd>
+                    {status.alternatives.find(
+                      (item) => item.id === row.model_id,
+                    )?.name ?? row.model_id}
+                    {" · "}
+                    {row.backend.toUpperCase()}
+                    {row.tokens_per_second != null &&
+                      ` · ${row.tokens_per_second.toLocaleString("fr-FR")} t/s`}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <small>
-            Les détails des modèles sont consultables dans Réglages.
+            Studio compare aussi le débit sur un projet et le temps de
+            chargement.
           </small>
         </div>
       )}
@@ -178,9 +197,9 @@ export function MachinePanel({
             maximum, plus le moteur.
           </p>
           <small>
-            Les fichiers déjà vérifiés sont réutilisés. Aucun catalogue à
-            parcourir : NOMA choisit selon cet ordinateur, puis mesure sa
-            sélection.
+            Les fichiers vérifiés sont réutilisés. NOMA chronomètre les réponses
+            courtes puis compare les modèles sur trois problèmes de
+            raisonnement.
           </small>
         </div>
       )}
@@ -196,14 +215,46 @@ export function MachinePanel({
             <span className="pulse" />
             <strong>{job.message}</strong>
           </div>
+          {job.overall != null && (
+            <div className="calibration-progress">
+              <strong>
+                Étape {job.step} sur {job.steps} · {job.step_label}
+              </strong>
+              <progress
+                aria-label="Progression globale"
+                value={job.overall}
+                max={100}
+              />
+              <small>
+                Ensemble du protocole · {job.overall.toLocaleString("fr-FR")} %
+              </small>
+            </div>
+          )}
           {job.phase === "download" ? (
             <>
-              <progress value={job.progress} max={100} />
+              {job.model_file && (
+                <small className="transfer-name">{job.model_file}</small>
+              )}
+              <progress
+                aria-label="Fichier en cours"
+                value={job.progress}
+                max={100}
+              />
               <small>
                 {job.downloaded
                   ? `${gib(job.downloaded)} / ${gib(job.total)} · `
                   : ""}
                 {job.progress.toLocaleString("fr-FR")} %
+                {job.remaining_seconds != null && (
+                  <>
+                    {" "}
+                    · environ{" "}
+                    {job.remaining_seconds > 60
+                      ? Math.ceil(job.remaining_seconds / 60) + " min"
+                      : job.remaining_seconds + " s"}{" "}
+                    pour ce fichier
+                  </>
+                )}
               </small>
             </>
           ) : job.exercise ? (

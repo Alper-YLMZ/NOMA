@@ -88,6 +88,7 @@ def discover():
     ).hexdigest()[:16]
     adapters_for_cache = sorted((gpu["name"], gpu.get("vendor_id", 0), gpu.get("device_id", 0),
                                  gpu.get("vram", 0), gpu.get("shared_memory_max", 0)) for gpu in result["gpu"])
+    result["drivers"] = [{"adapter": name, "version": version} for name,version in drivers]
     result["calibration_signature"] = hashlib.sha256(json.dumps(
         [result["fingerprint"], sorted(drivers), adapters_for_cache, platform.version()],
         sort_keys=True).encode()).hexdigest()[:20]
@@ -149,15 +150,22 @@ def fallback_models(model, catalogue):
 
 
 def companion_for(model, hw, catalogue):
-    """A second, genuinely lighter model only for a sufficiently capable GPU PC."""
+    """Select a lighter challenger for a measured quick calibration."""
     vram = max([x.get("vram", 0) for x in hw.get("gpu", [])] or [0]) / GIB
     if (
         model["size"] > 2.3 * GIB
-        and (vram >= 8 or hw["ram"] >= 22 * GIB)
+        and vram >= 8
         and hw["available"] > 9 * GIB
         and not hw.get("battery")
     ):
         return catalogue["ministral-3b"]
+    for key in ("2b", "smol-1.7b", "0.8b"):
+        lighter = catalogue.get(key)
+        if lighter and lighter["size"] <= model["size"] * 0.55 and memory_ok(lighter["size"], hw):
+            return lighter
+    lighter = catalogue.get("0.8b")
+    if lighter and lighter["size"] < model["size"] and memory_ok(lighter["size"], hw):
+        return lighter
     return None
 
 

@@ -5,6 +5,7 @@ import http.client
 import os
 from pathlib import Path
 import shutil
+import stat
 import urllib.error
 import urllib.request
 import zipfile
@@ -24,6 +25,22 @@ def sha256(path, cancel=None):
     return digest.hexdigest()
 
 
+def _partial_size(path, descriptor=None):
+    """Refuse redirects and shared files before appending, truncating or installing a partial."""
+    info = path.lstat() if descriptor is None else os.fstat(descriptor)
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & 0x400):
+        raise ValueError("Le fichier de reprise n’est pas un fichier local indépendant.")
+    return info.st_size
+
+
+def _offset(path):
+    try:
+        return _partial_size(path)
+    except FileNotFoundError:
+        return 0
+
+
 def download(spec, destination, progress, cancel):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -34,7 +51,7 @@ def download(spec, destination, progress, cancel):
     ):
         return destination
     partial = destination.with_suffix(destination.suffix + ".part")
-    offset = partial.stat().st_size if partial.exists() else 0
+    offset = _offset(partial)
     if offset > spec["size"]:
         partial.unlink()
         offset = 0
@@ -53,25 +70,29 @@ def download(spec, destination, progress, cancel):
         except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead):
             if attempt == 2:
                 raise
-        offset = partial.stat().st_size if partial.exists() else 0
+        offset = _offset(partial)
         if offset < spec["size"] and attempt < 2:
             progress(offset, spec["size"], "Connexion interrompue. Reprise du téléchargement…")
             if cancel.wait(2**attempt):
                 raise Cancelled("Téléchargement interrompu.")
     if cancel.is_set():
         raise Cancelled("Téléchargement interrompu.")
-    if offset != spec["size"]:
+    if offset != spec["size"] or _offset(partial) != spec["size"]:
         raise ValueError("Téléchargement incomplet. Réessayez pour le reprendre.")
     progress(spec["size"], spec["size"], "Vérification de l’empreinte SHA-256…")
     if sha256(partial, cancel) != spec["sha256"]:
         partial.unlink(missing_ok=True)
         raise ValueError("Empreinte invalide : le fichier a été écarté. Réessayez.")
+    if cancel.is_set():
+        raise Cancelled("Vérification interrompue.")
+    if _partial_size(partial) != spec["size"]:
+        raise ValueError("Le fichier a changé durant la vérification.")
     os.replace(partial, destination)
     return destination
 
 
 def _transfer(spec, partial, offset, progress, cancel):
-    headers = {"User-Agent": "NOMA/0.6 (local open-source assistant)"}
+    headers = {"User-Agent": "NOMA/0.8 (local open-source assistant)"}
     if offset:
         headers["Range"] = f"bytes={offset}-"
     request = urllib.request.Request(spec["url"], headers=headers)
@@ -82,17 +103,26 @@ def _transfer(spec, partial, offset, progress, cancel):
             f"bytes {offset}-"
         ):
             raise ValueError("Reprise du téléchargement refusée : plage invalide.")
-        with open(partial, "ab" if offset else "wb") as stream:
+        # Opening with "wb" directly would truncate before checking the actual file handle.
+        flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        _offset(partial)
+        with os.fdopen(os.open(partial, flags, 0o600), "wb") as stream:
+            size = _partial_size(partial, stream.fileno())
+            if offset and offset != size:
+                raise ValueError("Le téléchargement partiel a changé. Relancez la reprise.")
+            if not offset:
+                stream.truncate(0)
+            stream.seek(offset)
             while True:
                 if cancel.is_set():
                     raise Cancelled("Téléchargement interrompu. Il pourra reprendre plus tard.")
                 block = response.read(1024 * 1024)
                 if not block:
                     break
+                if offset + len(block) > spec["size"]:
+                    raise ValueError("La taille du téléchargement ne correspond pas au catalogue.")
                 stream.write(block)
                 offset += len(block)
-                if offset > spec["size"]:
-                    raise ValueError("La taille du téléchargement ne correspond pas au catalogue.")
                 progress(offset, spec["size"])
 
 

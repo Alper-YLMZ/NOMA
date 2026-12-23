@@ -5,6 +5,8 @@ export default defineConfig({
   worker: { format: "es" },
   build: {
     outDir: "dist/client",
+    // Serve even small KaTeX fonts as local files to keep font-src restricted to self.
+    assetsInlineLimit: 0,
     rollupOptions: {
       output: {
         manualChunks(id) {

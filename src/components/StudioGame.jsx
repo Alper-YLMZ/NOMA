@@ -64,9 +64,25 @@ export function StudioGame({ project, path }) {
     const context = canvas.current.getContext("2d");
     context.fillStyle = colors[0];
     context.fillRect(0, 0, 384, 384);
+    const side = Math.floor(384 / Math.max(scene.width, scene.height));
+    const dx = Math.floor((384 - scene.width * side) / 2);
+    const dy = Math.floor((384 - scene.height * side) / 2);
+    if (side > 16) {
+      context.fillStyle = "#342d44";
+      for (let x = 0; x < scene.width; x++)
+        for (let y = 0; y < scene.height; y++)
+          context.fillRect(dx + x * side, dy + y * side, side - 2, side - 2);
+    }
     for (const [x, y, color] of scene.cells) {
       context.fillStyle = colors[color];
-      context.fillRect(x * 16, y * 16, 15, 15);
+      const inset = side > 16 && color !== 4 ? Math.floor(side * 0.19) : 0;
+      const size = side - (side > 16 ? 2 : 1) - 2 * inset;
+      context.fillRect(
+        dx + x * side + inset,
+        dy + y * side + inset,
+        size,
+        size,
+      );
     }
   }, [scene]);
 
@@ -177,7 +193,8 @@ export function StudioGame({ project, path }) {
         }}
       />
       <p>
-        Flèches pour jouer, Entrée pour redémarrer. Score{" "}
+        Flèches pour jouer, Entrée pour{" "}
+        {scene?.next ? "continuer" : "redémarrer"}. Score{" "}
         <output>{scene?.score ?? 0}</output>
       </p>
       {scene?.message && <p role="status">{scene.message}</p>}
@@ -194,7 +211,7 @@ export function StudioGame({ project, path }) {
             disabled={!active}
             onClick={() => keys.current.add(key)}
           >
-            {text}
+            {key === "start" && scene?.next ? "Niveau suivant" : text}
           </button>
         ))}
       </div>
