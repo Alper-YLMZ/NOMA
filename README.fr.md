@@ -32,6 +32,8 @@ Après cette étape, le chat et Studio fonctionnent en local, sans compte ni té
 
 </details>
 
+Vous utilisez le ZIP plutôt que l’installateur ? Consultez les [étapes pour la version portable sous Windows](docs/BUILD.md#try-the-windows-portable-edition) (en anglais).
+
 ## Les espaces de travail
 
 | Espace | Utilisation |

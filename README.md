@@ -32,6 +32,8 @@ After setup, chat and Studio run locally without an account or automatic telemet
 
 </details>
 
+Using the ZIP instead? See the [Windows portable edition checklist](docs/BUILD.md#try-the-windows-portable-edition).
+
 ## Inside NOMA
 
 | Workspace | What you can do |
