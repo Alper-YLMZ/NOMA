@@ -43,7 +43,7 @@ def save(service, purpose, outcome, started, error_kind=None, reuse_ids=()):
     measured = {row["id"]: row for row in [*current, *reused]}
     report = {
         "schema": "noma-hardware-v1",
-        "version": "0.8.3",
+        "version": "0.8.5",
         "created": time.time(),
         "started": started,
         "operation": purpose,

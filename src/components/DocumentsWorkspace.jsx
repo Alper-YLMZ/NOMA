@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -71,7 +72,7 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
     }
     const original = text.slice(start, end);
     const replacement = mark
-      ? mark + (original || "texte") + mark
+      ? mark + (original || tr("texte", "text")) + mark
       : original
           .split("\n")
           .map((line) => (type === "heading" ? "## " : "- ") + line)
@@ -97,7 +98,10 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
     const original = document.text.slice(start, end);
     if (original.length > 6000) {
       setError(
-        "Sélectionnez un passage de 6 000 caractères maximum pour une proposition.",
+        tr(
+          "Sélectionnez un passage de 6 000 caractères maximum pour une proposition.",
+          "Select up to 6,000 characters for a suggestion.",
+        ),
       );
       return;
     }
@@ -106,7 +110,9 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
     setBusy("rewrite");
     setError("");
     setSuggestion(null);
-    setNotice("NOMA prépare la proposition…");
+    setNotice(
+      tr("NOMA prépare la proposition…", "NOMA is preparing a suggestion…"),
+    );
     try {
       const text = await suggestPassage(
         document.title,
@@ -131,7 +137,10 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
       update("text", replaceDocumentPassage(document.text, start, end, text));
       setSelection([start, start + text.length]);
       setNotice(
-        "Proposition appliquée. Enregistrez le brouillon pour la conserver.",
+        tr(
+          "Proposition appliquée. Enregistrez le brouillon pour la conserver.",
+          "Suggestion applied. Save the draft to keep it.",
+        ),
       );
     } catch (e) {
       setError(e.message);
@@ -142,7 +151,12 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
     setError("");
     try {
       await api("document-draft", { ...document, style });
-      setNotice("Brouillon enregistré sur cet appareil.");
+      setNotice(
+        tr(
+          "Brouillon enregistré sur cet appareil.",
+          "Draft saved on this device.",
+        ),
+      );
     } catch (e) {
       setError(e.message);
     } finally {
@@ -159,9 +173,11 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
       const model = documentModel(document.title, document.text, style);
       const file = await (format === "docx" ? makeWord(model) : makePdf(model));
       downloadBlob(file, docFileName(model.title, format));
-      setNotice(`${format === "docx" ? "Word" : "PDF"} prêt à enregistrer.`);
+      setNotice(
+        `${format === "docx" ? "Word" : "PDF"} ${tr("prêt à enregistrer.", "ready to save.")}`,
+      );
     } catch (e) {
-      setError(`Export impossible. ${e.message}`);
+      setError(`${tr("Export impossible.", "Export failed.")} ${e.message}`);
     } finally {
       setBusy("");
     }
@@ -182,20 +198,26 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
     }
   }
   return (
-    <main className="workbench" aria-label="Rédaction de documents">
+    <main
+      className="workbench"
+      aria-label={tr("Rédaction de documents", "Document editor")}
+    >
       <header className="settings-header">
         <button className="text-button" onClick={onClose}>
-          <ArrowLeft size={18} /> Revenir au chat
+          <ArrowLeft size={18} />
+          {tr(" Revenir au chat", " Back to chat")}
         </button>
-        <h1>Rédaction</h1>
+        <h1>{tr("Rédaction", "Writing")}</h1>
       </header>
       <div className="workbench-content document-scroll">
         <div className="workbench-heading">
           <div>
-            <h2>Atelier de rédaction</h2>
+            <h2>{tr("Atelier de rédaction", "Writing workspace")}</h2>
             <p>
-              Mettez votre texte en forme et comparez les propositions de NOMA
-              directement dans le brouillon.
+              {tr(
+                "Mettez votre texte en forme et comparez les propositions de NOMA directement dans le brouillon.",
+                "Format your text and compare NOMA’s suggestions right in your draft.",
+              )}
             </p>
           </div>
           <div className="workbench-actions">
@@ -204,7 +226,8 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
               disabled={!!busy}
               onClick={() => fileInput.current.click()}
             >
-              <FolderOpen size={17} /> Lire un PDF ou Word
+              <FolderOpen size={17} />
+              {tr(" Lire un PDF ou Word", " Open a PDF or Word file")}
             </button>
             <input
               ref={fileInput}
@@ -218,32 +241,35 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
         {imported && (
           <section
             className="document-preview imported-document"
-            aria-label="Document lu"
+            aria-label={tr("Document lu", "Imported document")}
           >
             <h3>{imported.name}</h3>
             <p>{imported.detail}</p>
             <pre>{imported.text}</pre>
             <button className="primary" onClick={() => onAnalyze(imported)}>
-              Analyser dans le chat
+              {tr("Analyser dans le chat", "Analyze in chat")}
             </button>
           </section>
         )}
         <label className="workbench-field">
-          Titre
+          {tr("Titre", "Title")}
           <input
             value={document.title}
             maxLength={100}
             disabled={loading || !!busy}
-            placeholder="Titre du document"
+            placeholder={tr("Titre du document", "Document title")}
             onChange={(e) => update("title", e.target.value)}
           />
         </label>
-        <div className="document-toolbar" aria-label="Mise en forme">
+        <div
+          className="document-toolbar"
+          aria-label={tr("Mise en forme", "Formatting")}
+        >
           <label className="workbench-field">
-            Police
+            {tr("Police", "Font")}
             <select
               value={style.font}
-              aria-label="Police"
+              aria-label={tr("Police", "Font")}
               disabled={loading || !!busy}
               onChange={(e) =>
                 update("style", { ...style, font: e.target.value })
@@ -257,10 +283,10 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
             </select>
           </label>
           <label className="workbench-field">
-            Taille
+            {tr("Taille", "Size")}
             <select
               value={style.size}
-              aria-label="Taille"
+              aria-label={tr("Taille", "Size")}
               disabled={loading || !!busy}
               onChange={(e) =>
                 update("style", { ...style, size: Number(e.target.value) })
@@ -276,20 +302,20 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
             </select>
           </label>
           <label className="workbench-field">
-            Alignement
+            {tr("Alignement", "Alignment")}
             <select
               value={style.align}
-              aria-label="Alignement"
+              aria-label={tr("Alignement", "Alignment")}
               disabled={loading || !!busy}
               onChange={(e) =>
                 update("style", { ...style, align: e.target.value })
               }
             >
               {Object.entries({
-                left: "Gauche",
-                center: "Centré",
-                right: "Droite",
-                justify: "Justifié",
+                left: tr("Gauche", "Left"),
+                center: tr("Centré", "Center"),
+                right: tr("Droite", "Right"),
+                justify: tr("Justifié", "Justify"),
               }).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -300,13 +326,13 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
           <div
             className="workbench-actions"
             role="group"
-            aria-label="Styles du passage"
+            aria-label={tr("Styles du passage", "Text styles")}
           >
             {Object.entries({
-              bold: "Gras",
-              italic: "Italique",
-              heading: "Intertitre",
-              list: "Liste",
+              bold: tr("Gras", "Bold"),
+              italic: tr("Italique", "Italic"),
+              heading: tr("Intertitre", "Heading"),
+              list: tr("Liste", "List"),
             }).map(([type, label]) => (
               <button
                 type="button"
@@ -322,10 +348,10 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
         </div>
         <div className="workbench-columns document-columns">
           <label className="workbench-field">
-            Brouillon
+            {tr("Brouillon", "Draft")}
             <textarea
               ref={editor}
-              aria-label="Brouillon"
+              aria-label={tr("Brouillon", "Draft")}
               value={document.text}
               disabled={loading || !!busy}
               rows={13}
@@ -341,39 +367,62 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
                 fontFamily: documentFonts[style.font].css,
                 fontSize: `${style.size}pt`,
               }}
-              placeholder="Ajoutez du texte, des titres, des listes ou un tableau."
+              placeholder={tr(
+                "Ajoutez du texte, des titres, des listes ou un tableau.",
+                "Add text, headings, lists or a table.",
+              )}
             />
           </label>
           <section
             className="document-preview document-page"
-            aria-label="Aperçu du document"
+            aria-label={tr("Aperçu du document", "Document preview")}
             style={{
               fontFamily: documentFonts[style.font].css,
               fontSize: `${style.size}pt`,
               textAlign: style.align,
             }}
           >
-            <h3>{document.title || "Aperçu"}</h3>
+            <h3>{document.title || tr("Aperçu", "Preview")}</h3>
             {previewBody.trim() && <Markdown text={previewBody} />}
-            {!document.text.trim() && <p>Votre texte apparaîtra ici.</p>}
+            {!document.text.trim() && (
+              <p>
+                {tr(
+                  "Votre texte apparaîtra ici.",
+                  "Your text will appear here.",
+                )}
+              </p>
+            )}
           </section>
         </div>
-        <section className="document-assistant" aria-label="Rédiger avec NOMA">
+        <section
+          className="document-assistant"
+          aria-label={tr("Rédiger avec NOMA", "Write with NOMA")}
+        >
           <h3>
-            <Sparkle size={19} /> Rédiger avec NOMA
+            <Sparkle size={19} />
+            {tr(" Rédiger avec NOMA", " Write with NOMA")}
           </h3>
           <p>
             {selected
-              ? "NOMA travaillera sur le passage sélectionné."
-              : "Sélectionnez un passage pour limiter la réécriture."}
+              ? tr(
+                  "NOMA travaillera sur le passage sélectionné.",
+                  "NOMA will work on the selected text.",
+                )
+              : tr(
+                  "Sélectionnez un passage pour limiter la réécriture.",
+                  "Select a passage to rewrite just that part.",
+                )}
           </p>
           <label className="workbench-field">
-            Consigne
+            {tr("Consigne", "Instructions")}
             <input
               maxLength={700}
               value={instruction}
               disabled={loading || !!busy}
-              placeholder="Exemple : rends ce passage plus clair pour un lecteur débutant."
+              placeholder={tr(
+                "Exemple : rends ce passage plus clair pour un lecteur débutant.",
+                "For example, make this passage clearer for a beginner.",
+              )}
               onChange={(e) => setInstruction(e.target.value)}
             />
           </label>
@@ -390,13 +439,16 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
               onClick={() =>
                 rewrite(
                   instruction.trim() ||
-                    "Clarifie la rédaction et corrige les erreurs.",
+                    tr(
+                      "Clarifie la rédaction et corrige les erreurs.",
+                      "Improve clarity and correct any errors.",
+                    ),
                 )
               }
             >
               {document.text.trim()
-                ? "Proposer une réécriture"
-                : "Proposer un brouillon"}
+                ? tr("Proposer une réécriture", "Suggest a rewrite")
+                : tr("Proposer un brouillon", "Suggest a draft")}
             </button>
             {busy === "rewrite" && (
               <button
@@ -404,23 +456,23 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
                 className="secondary"
                 onClick={() => pendingRewrite.current?.abort()}
               >
-                Annuler
+                {tr("Annuler", "Cancel")}
               </button>
             )}
           </div>
           {suggestion && (
             <div className="document-suggestion">
               <div className="workbench-columns">
-                <section aria-label="Texte d’origine">
+                <section aria-label={tr("Texte d’origine", "Original text")}>
                   <h4>Original</h4>
                   {suggestion.original ? (
                     <Markdown text={suggestion.original} />
                   ) : (
-                    <p>Brouillon vide</p>
+                    <p>{tr("Brouillon vide", "Empty draft")}</p>
                   )}
                 </section>
-                <section aria-label="Texte proposé">
-                  <h4>Proposition NOMA</h4>
+                <section aria-label={tr("Texte proposé", "Suggested text")}>
+                  <h4>{tr("Proposition NOMA", "NOMA’s suggestion")}</h4>
                   <Markdown text={suggestion.text} />
                 </section>
               </div>
@@ -431,58 +483,70 @@ export function DocumentsWorkspace({ seed, onClose, canGenerate, onAnalyze }) {
                   disabled={!!busy}
                   onClick={acceptSuggestion}
                 >
-                  Appliquer la proposition
+                  {tr("Appliquer la proposition", "Apply suggestion")}
                 </button>
                 <button
                   type="button"
                   className="secondary"
                   onClick={() => setSuggestion(null)}
                 >
-                  Écarter
+                  {tr("Écarter", "Discard")}
                 </button>
               </div>
             </div>
           )}
         </section>
       </div>
-      <footer className="document-footer" aria-label="Enregistrement et export">
+      <footer
+        className="document-footer"
+        aria-label={tr("Enregistrement et export", "Save and export")}
+      >
         <div className="workbench-actions">
           <button
             className="secondary"
             disabled={loading || !!busy || !valid}
-            aria-label="Enregistrer le brouillon"
+            aria-label={tr("Enregistrer le brouillon", "Save draft")}
             onClick={save}
           >
             <FloppyDisk size={17} />{" "}
             <span>
-              Enregistrer<span className="document-long"> le brouillon</span>
+              {tr("Enregistrer", "Save")}
+              <span className="document-long">
+                {tr(" le brouillon", " draft")}
+              </span>
             </span>
           </button>
           <button
             className="secondary"
             disabled={loading || !!busy || !valid}
-            aria-label="Exporter en Word"
+            aria-label={tr("Exporter en Word", "Export to Word")}
             onClick={() => exportDocument("docx")}
           >
             <FileDoc size={18} />{" "}
             <span>
-              <span className="document-long">Exporter en </span>Word
+              <span className="document-long">
+                {tr("Exporter en ", "Export to ")}
+              </span>
+              Word
             </span>
           </button>
           <button
             className="primary"
             disabled={loading || !!busy || !valid}
-            aria-label="Exporter en PDF"
+            aria-label={tr("Exporter en PDF", "Export to PDF")}
             onClick={() => exportDocument("pdf")}
           >
             <FilePdf size={18} />{" "}
             <span>
-              <span className="document-long">Exporter en </span>PDF
+              <span className="document-long">
+                {tr("Exporter en ", "Export to ")}
+              </span>
+              PDF
             </span>
           </button>
         </div>
         {busy && busy !== "rewrite" && (
-          <p role="status">Préparation en cours…</p>
+          <p role="status">{tr("Préparation en cours…", "Preparing…")}</p>
         )}
         {notice && <p role="status">{notice}</p>}
         {error && (

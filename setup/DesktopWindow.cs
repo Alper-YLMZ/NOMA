@@ -52,11 +52,18 @@ internal sealed class DesktopWindow : Form {
         StartPosition=FormStartPosition.CenterScreen;
         Size=new Size(1240,840); MinimumSize=new Size(540,480);
         BackColor=Color.FromArgb(31,28,37);
-        message=new LaunchScreen(folder){Text="Ouverture de NOMA…",Dock=DockStyle.Fill};
+        message=new LaunchScreen(folder){Text=UiLanguage.Pick("Ouverture de NOMA…","Opening NOMA…"),Dock=DockStyle.Fill};
         Controls.Add(message);
         var menu=new ContextMenuStrip();
-        menu.Items.Add("Ouvrir NOMA",null,(s,e)=>RestoreWindow());
-        menu.Items.Add("Quitter NOMA",null,async(s,e)=>await Quit());
+        var open = menu.Items.Add(UiLanguage.Pick("Ouvrir NOMA", "Open NOMA"),null,(s,e)=>RestoreWindow());
+        var quit = menu.Items.Add(UiLanguage.Pick("Quitter NOMA", "Quit NOMA"),null,async(s,e)=>await Quit());
+        // The user can change the language in the app while it is running.
+        // Refresh on demand rather than adding file I/O to the timer.
+        menu.Opening += (s,e) => {
+            UiLanguage.Load(data);
+            open.Text = UiLanguage.Pick("Ouvrir NOMA", "Open NOMA");
+            quit.Text = UiLanguage.Pick("Quitter NOMA", "Quit NOMA");
+        };
         tray=new NotifyIcon{Icon=Icon,Text="NOMA",Visible=true,ContextMenuStrip=menu};
         tray.DoubleClick+=(s,e)=>RestoreWindow();
         timer.Interval=250;
@@ -79,7 +86,9 @@ internal sealed class DesktopWindow : Form {
             }
         } catch(IOException){} catch(ArgumentException){} catch(InvalidOperationException){}
         if(origin==null && (backend.HasExited || ++attempts>=240)){
-            timer.Stop();message.Text="Le service local n’a pas démarré. Vérifiez le journal noma.log dans le dossier de données.";
+            timer.Stop();message.Text=UiLanguage.Pick(
+                "Le service local n’a pas démarré. Vérifiez le journal noma.log dans le dossier de données.",
+                "The local service did not start. Check noma.log in the data folder.");
             quitting=true;
         }
     }
@@ -111,9 +120,11 @@ internal sealed class DesktopWindow : Form {
         } catch(Exception error){
             if(!IsDisposed){
                 message.Visible=true;
-                message.Text="La fenêtre intégrée nécessite Microsoft Edge WebView2. Vous pouvez continuer dans votre navigateur.";
+                message.Text=UiLanguage.Pick(
+                    "La fenêtre intégrée nécessite Microsoft Edge WebView2. Vous pouvez continuer dans votre navigateur.",
+                    "The desktop window requires Microsoft Edge WebView2. You can continue in your browser.");
                 message.BringToFront();
-                var fallback=new Button {Text="Ouvrir NOMA dans le navigateur",Dock=DockStyle.Bottom,Height=48};
+                var fallback=new Button {Text=UiLanguage.Pick("Ouvrir NOMA dans le navigateur","Open NOMA in your browser"),Dock=DockStyle.Bottom,Height=48};
                 fallback.Click+=(s,e)=>External(origin);
                 Controls.Add(fallback);fallback.BringToFront();
                 System.Diagnostics.Trace.WriteLine(error.GetType().Name);
@@ -138,11 +149,13 @@ internal sealed class DesktopWindow : Form {
                 try {
                     if(IsDisposed || quitting || !Visible) { e.Cancel=true; return; }
                     using(var dialog=new SaveFileDialog()){
-                        dialog.Title="Enregistrer l’export de NOMA";
+                        UiLanguage.Load(data);
+                        dialog.Title=UiLanguage.Pick("Enregistrer l’export de NOMA","Save NOMA export");
                         dialog.FileName=file;
                         dialog.InitialDirectory=Path.GetDirectoryName(e.ResultFilePath);
                         dialog.DefaultExt=ext.Substring(1);
-                        dialog.Filter="Fichier "+ext.Substring(1).ToUpperInvariant()+"|*"+ext;
+                        string format = ext.Substring(1).ToUpperInvariant();
+                        dialog.Filter=UiLanguage.Pick("Fichier "+format,format+" file")+"|*"+ext;
                         dialog.RestoreDirectory=true;
                         dialog.AddExtension=true;
                         dialog.OverwritePrompt=false;
@@ -154,15 +167,17 @@ internal sealed class DesktopWindow : Form {
                                 e.ResultFilePath=Path.GetFullPath(dialog.FileName);
                                 return;
                             }
-                            MessageBox.Show(this,"Choisissez un nouveau nom en "+ext+" pour conserver les fichiers existants.",
-                                "Nom de l’export",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                            MessageBox.Show(this,UiLanguage.Pick(
+                                "Choisissez un nouveau nom en "+ext+" pour conserver les fichiers existants.",
+                                "Choose a new file name ending in "+ext+" to keep your existing files."),
+                                UiLanguage.Pick("Nom de l’export","Export file name"),MessageBoxButtons.OK,MessageBoxIcon.Information);
                         }
                         e.Cancel=true;
                     }
                 } catch(Exception error) {
                     e.Cancel=true;
                     Trace.WriteLine(error.GetType().Name);
-                    if(!IsDisposed) MessageBox.Show(this,"L’export a échoué. Vérifiez le chemin choisi.","NOMA");
+                    if(!IsDisposed) MessageBox.Show(this,UiLanguage.Pick("L’export a échoué. Vérifiez le chemin choisi.","Export failed. Check the selected path."),"NOMA");
                 } finally {deferral.Complete();}
             });
         } catch(InvalidOperationException) {e.Cancel=true;deferral.Complete();}
@@ -175,7 +190,7 @@ internal sealed class DesktopWindow : Form {
         Activate();OpenView();
     }
     async Task Quit(){
-        if(origin==null){message.Text="Démarrage en cours…";return;}
+        if(origin==null){message.Text=UiLanguage.Pick("Démarrage en cours…","Starting up…");return;}
         try{
             await Task.Run(()=>{
                 var cookies=new CookieContainer();
@@ -189,7 +204,7 @@ internal sealed class DesktopWindow : Form {
                 using(stop.GetResponse()){}
             });
             if(!IsDisposed){quitting=true;Close();}
-        }catch(WebException){if(!IsDisposed)MessageBox.Show("Le service local ne répond pas.","NOMA");}
+        }catch(WebException){if(!IsDisposed)MessageBox.Show(UiLanguage.Pick("Le service local ne répond pas.","The local service is not responding."),"NOMA");}
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         if(!quitting && (e.CloseReason==CloseReason.UserClosing || e.CloseReason==CloseReason.TaskManagerClosing || e.CloseReason==CloseReason.None)){

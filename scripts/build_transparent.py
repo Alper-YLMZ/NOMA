@@ -124,6 +124,7 @@ def main(destination=None):
     common = [
         str(compiler),
         "/nologo",
+        "/codepage:65001",
         "/target:winexe",
         "/platform:anycpu",
         "/win32icon:" + str(ROOT / "public/assets/noma.ico"),
@@ -143,7 +144,8 @@ def main(destination=None):
         common + ["/platform:x64","/reference:System.Drawing.dll","/reference:System.Web.Extensions.dll",
                   "/reference:"+str(app/"Microsoft.Web.WebView2.Core.dll"),
                   "/reference:"+str(app/"Microsoft.Web.WebView2.WinForms.dll"),
-                  "/out:" + str(app / "NOMA.exe"), str(ROOT / "setup/Launcher.cs"),str(ROOT/"setup/DesktopWindow.cs")],
+                  "/out:" + str(app / "NOMA.exe"), str(ROOT / "setup/Launcher.cs"),
+                  str(ROOT / "setup/DesktopWindow.cs"), str(ROOT / "setup/UiLanguage.cs")],
         cwd=ROOT,check=True)
     subprocess.run(
         common
@@ -153,6 +155,7 @@ def main(destination=None):
             "/reference:System.Web.Extensions.dll",
             str(ROOT / "setup/Uninstaller.cs"),
             str(ROOT / "setup/InstallSupport.cs"),
+            str(ROOT / "setup/UiLanguage.cs"),
         ],
         cwd=ROOT,
         check=True,
@@ -180,6 +183,7 @@ def main(destination=None):
             str(ROOT / "setup/Installer.cs"),
             str(ROOT / "setup/SetupView.cs"),
             str(ROOT / "setup/InstallSupport.cs"),
+            str(ROOT / "setup/UiLanguage.cs"),
         ],
         cwd=ROOT,
         check=True,

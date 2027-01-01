@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // Static parsing only. Never insert an HTML proposal into this document or evaluate its scripts.
 export function scriptUnits(changes = []) {
   const units = [];
@@ -48,7 +49,16 @@ export function checkSyntax(units, signal) {
     );
     const abort = () => finish(null, signal.reason);
     const timer = setTimeout(
-      () => finish(null, new Error("Délai d’analyse JavaScript dépassé.")),
+      () =>
+        finish(
+          null,
+          new Error(
+            tr(
+              "Délai d’analyse JavaScript dépassé.",
+              "JavaScript analysis timed out.",
+            ),
+          ),
+        ),
       20000,
     );
     function finish(issues, error) {
@@ -60,11 +70,17 @@ export function checkSyntax(units, signal) {
     }
     signal.addEventListener("abort", abort, { once: true });
     parser.onerror = (event) =>
-      finish(null, new Error(event.message || "Analyse locale indisponible."));
+      finish(
+        null,
+        new Error(
+          event.message ||
+            tr("Analyse locale indisponible.", "Local analysis unavailable."),
+        ),
+      );
     parser.onmessage = ({ data }) => {
       if (data.done)
         finish(data.issues, data.success ? null : new Error(data.line));
     };
-    parser.postMessage({ units });
+    parser.postMessage({ units, language: tr("fr", "en") });
   });
 }

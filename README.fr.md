@@ -2,48 +2,55 @@
 <h1 align="center">NOMA</h1>
 <p align="center"><strong>Une IA locale qui choisit ses modèles selon leurs performances sur votre PC.</strong></p>
 <p align="center">
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases/download/v0.8.3/NOMA-Setup.exe"><strong>Télécharger pour Windows x64</strong></a> ·
-  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.8.3">ZIP portable et empreintes</a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/download/v0.8.5/NOMA-Setup.exe"><strong>Télécharger pour Windows x64</strong></a> ·
+  <a href="https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.8.5">Version portable et empreintes</a> ·
   <a href="#contribuer">Contribuer</a> ·
   <a href="./README.md">English</a>
 </p>
+<p align="center"><sub>Windows 10 et 11 x64 · Préversion 0.8.5 · Français et anglais · MIT</sub></p>
 
-**Windows 10 et 11 · Préversion 0.8.3 · Interface en français · MIT**
+NOMA teste plusieurs modèles sur votre ordinateur, puis s’appuie sur leur rapidité et la justesse de leurs réponses pour choisir celui qui convient à chaque demande. Vous pouvez aussi régler le niveau de réflexion vous-même.
 
-Demandez de l’aide en maths et NOMA vous invite à envoyer l’énoncé. Précisez la masse et l’accélération et il peut passer à un modèle de raisonnement. Le calibrage mesure les modèles compatibles sur votre matériel pour tenir compte de la vitesse et de la justesse des réponses. Vous pouvez aussi choisir vous-même parmi quatre niveaux.
+![Exemple dans NOMA 0.8.5 en français. Le chat compare la force nécessaire avec deux longueurs de clé et affiche les formules.](docs/images/noma-chat-0.8.5-fr.png)
 
-![Une discussion dans NOMA 0.8.3 passe d’une demande de précision à un calcul de mécanique](docs/images/noma-chat-0.8.3.png)
+*Conversation de démonstration dans l’application Windows. [Voir le sélecteur de réflexion](docs/images/noma-modes-0.8.5-fr.png).*
 
-Les discussions et Studio fonctionnent en local après les téléchargements initiaux. Aucun compte requis, aucune télémétrie automatique. La recherche Web facultative envoie votre question aux moteurs de recherche.
+## Premiers pas
+
+1. **Installez NOMA.** Téléchargez `NOMA-Setup.exe` et `SHA256SUMS.txt` depuis la [version 0.8.5](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.8.5). L’installateur est non signé. Comparez l’empreinte obtenue avec `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à celle du fichier publié. En cas de mise à jour, gardez le dossier existant.
+2. **Choisissez votre langue.** Le premier écran propose le français et l’anglais. NOMA suit la langue d’affichage de Windows, avec l’anglais par défaut si Windows n’est pas en français. Vous pouvez changer ce choix dans **Réglages → Général** sans perdre votre brouillon.
+3. **Lancez le calibrage.** Le mode **Rapide** prépare une sélection limitée. Le mode **Complet** estime le téléchargement et compare les modèles et moteurs compatibles. Les premiers téléchargements nécessitent une connexion.
+
+Après cette étape, le chat et Studio fonctionnent en local, sans compte ni télémétrie automatique. Si vous activez la recherche Web, votre requête est envoyée aux moteurs de recherche.
 
 <details>
-<summary>Voir le nouvel installateur Windows et le sélecteur de réflexion</summary>
+<summary>Voir l’installateur et le choix de langue dans NOMA</summary>
 
-<p>
-  <img src="docs/images/noma-setup-0.8.3.png" width="53%" alt="Installateur Windows au premier lancement">
-  <img src="docs/images/noma-reasoning-0.8.3.png" width="41%" alt="Automatique et quatre niveaux de réflexion manuels">
-</p>
+![Sélecteur de langue sur la première page de l’installateur Windows](docs/images/noma-setup-0.8.5-fr.png)
 
-Le setup détecte une installation enregistrée. Gardez son dossier pour conserver discussions, modèles et projets. Dans le chat, les flèches permettent de parcourir les niveaux et Échap ferme le menu en préservant le brouillon.
+![Réglages généraux de NOMA et langue de l’interface](docs/images/noma-settings-0.8.5-fr.png)
 
 </details>
-
-## Premier lancement
-
-1. Téléchargez l’installateur et `SHA256SUMS.txt` depuis la [version 0.8.3](https://github.com/Alper-YLMZ/NOMA/releases/tag/v0.8.3). Dans PowerShell, comparez le résultat de `Get-FileHash .\NOMA-Setup.exe -Algorithm SHA256` à l’empreinte publiée. L’installateur est non signé.
-2. Installez NOMA, choisissez votre thème et lancez le calibrage. Le parcours **rapide** prépare une sélection réduite. Le parcours **complet** annonce le téléchargement estimé et teste chaque modèle et moteur admissible sur votre PC.
-3. Posez une question en mode **Automatique**. Dans les réglages, consultez les performances mesurées, essayez une alternative par niveau de réflexion ou rétablissez les recommandations.
 
 ## Les espaces de travail
 
 | Espace | Utilisation |
 | --- | --- |
-| Assistant | Discutez en local, classez les échanges par dossier, lisez du code et des formules mis en forme. Un modèle de vision compatible peut analyser une photo. La recherche Web facultative transmet la question aux fournisseurs de recherche. |
+| Assistant | Discutez en local, classez les échanges par dossier, lisez du code et des formules mis en forme. Un modèle de vision compatible peut analyser une photo. |
 | Rédaction | Choisissez la police, la taille et l’alignement. Rédigez avec NOMA ou comparez et appliquez une réécriture du passage choisi. Exportez en Word ou PDF et extrayez le texte de fichiers existants. |
 | Studio | Créez depuis une discussion ou importez une copie du projet. Relisez les modifications, exécutez les tests Python et JavaScript en environnement isolé, compilez des modules TypeScript et restaurez une révision. L’accès étendu ajoute une relecture par un second modèle. |
 | Performances | Comparez l’exactitude des réponses, le chargement, le premier texte visible et le débit. Suivez les températures disponibles et la réaction du moteur à la charge. |
 
-[Nouveautés et vérifications de la 0.8.3](docs/VALIDATION-0.8.3.md) · [Notes de version](docs/releases/v0.8.3.md)
+<details>
+<summary>Découvrir Studio avec un exemple de projet Python</summary>
+
+Cliquez sur le logo NOMA et ouvrez **NOMA Studio**. L’éditeur ci-dessous présente un petit projet de mécanique orbitale avec son fichier de tests.
+
+![Éditeur de NOMA Studio avec le projet Python Orbit, son arborescence et les outils de révision](docs/images/noma-studio-0.8.5-fr.png)
+
+</details>
+
+[Essais et limites de la 0.8.5](docs/VALIDATION-0.8.5.md) · [Notes de version](docs/releases/v0.8.5.md)
 
 ## Mesures antérieures sur un poste fixe (0.6.0)
 
@@ -59,7 +66,7 @@ Sur un Ryzen 7 5800X et une Radeon RX 6700 XT, **13 modèles ont terminé 780 g�
 | ROCm et SYCL | Moteurs optionnels expérimentaux. |
 | NPU et Apple Silicon | L’accélération NPU et le portage Apple Silicon restent à développer. |
 
-NOMA se lance sans compte et sans télémétrie automatique. Les températures disponibles dépendent des capteurs et des pilotes. Le parcours d’installation et de mise à jour a été testé sous Windows 10. Les portables Windows 11 demandent encore des essais matériels.
+Les températures disponibles dépendent des capteurs et des pilotes. Des essais complémentaires sur des portables Windows 11 restent nécessaires.
 
 ## Contribuer
 

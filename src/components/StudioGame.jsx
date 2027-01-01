@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.js";
 
@@ -16,17 +17,17 @@ const arrows = {
   ArrowRight: "right",
   Enter: "start",
 };
-const controls = {
-  up: "Haut",
-  left: "Gauche",
-  down: "Bas",
-  right: "Droite",
-  start: "Redémarrer",
-};
 const report = (id, operation, outcome, output = "") =>
   api("studio", { action: "terminal-result", id, operation, outcome, output });
 
 export function StudioGame({ project, path }) {
+  const controls = {
+    up: tr("Haut", "Up"),
+    left: tr("Gauche", "Left"),
+    down: tr("Bas", "Down"),
+    right: tr("Droite", "Right"),
+    start: tr("Redémarrer", "Restart"),
+  };
   const [active, setActive] = useState(false);
   const [scene, setScene] = useState(null);
   const [error, setError] = useState("");
@@ -121,7 +122,11 @@ export function StudioGame({ project, path }) {
           session.timer = setTimeout(frame, 500);
           return;
         }
-        session.timer = setTimeout(() => fail("Le jeu ne répond plus."), 1500);
+        session.timer = setTimeout(
+          () =>
+            fail(tr("Le jeu ne répond plus.", "The game stopped responding.")),
+          1500,
+        );
         session.worker.postMessage({ frame: true, keys: [...keys.current] });
         keys.current.clear();
       }
@@ -136,16 +141,30 @@ export function StudioGame({ project, path }) {
           keys.current.add("start");
           frame();
         } else if (data.done) {
-          fail(data.line || "Impossible de lancer le jeu.");
+          fail(
+            data.line ||
+              tr("Impossible de lancer le jeu.", "Unable to start the game."),
+          );
         }
       };
       session.worker.onerror = () =>
-        fail("Impossible de lancer le moteur du jeu.");
+        fail(
+          tr(
+            "Impossible de lancer le moteur du jeu.",
+            "Unable to start the game engine.",
+          ),
+        );
       session.timer = setTimeout(
-        () => fail("Le moteur du jeu ne répond plus."),
+        () =>
+          fail(
+            tr(
+              "Le moteur du jeu ne répond plus.",
+              "The game engine stopped responding.",
+            ),
+          ),
         6000,
       );
-      session.worker.postMessage(snapshot);
+      session.worker.postMessage({ ...snapshot, language: tr("fr", "en") });
     } catch (e) {
       fail(e.message);
     }
@@ -160,30 +179,38 @@ export function StudioGame({ project, path }) {
           onClick={play}
           disabled={active || project.access === "read"}
         >
-          Jouer
+          {tr("Jouer", "Play")}
         </button>
         <button
           type="button"
           className="secondary"
           disabled={!active}
           onClick={() => {
-            stop("Terminé", "Jeu fermé par l’utilisateur.");
+            stop(
+              "Terminé",
+              tr("Jeu fermé par l’utilisateur.", "Game closed by the user."),
+            );
             setActive(false);
           }}
         >
-          Arrêter le jeu
+          {tr("Arrêter le jeu", "Stop game")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {project.access === "read" && (
-        <p>L’exécution est désactivée en lecture seule.</p>
+        <p>
+          {tr(
+            "L’exécution est désactivée en lecture seule.",
+            "You can’t run games in read-only mode.",
+          )}
+        </p>
       )}
       <canvas
         ref={canvas}
         width={384}
         height={384}
         tabIndex={active ? 0 : -1}
-        aria-label="Grille du jeu"
+        aria-label={tr("Grille du jeu", "Game grid")}
         onKeyDown={(event) => {
           const key = arrows[event.key];
           if (active && typeof key === "string") {
@@ -193,15 +220,20 @@ export function StudioGame({ project, path }) {
         }}
       />
       <p>
-        Flèches pour jouer, Entrée pour{" "}
-        {scene?.next ? "continuer" : "redémarrer"}. Score{" "}
-        <output>{scene?.score ?? 0}</output>
+        {tr(
+          "Flèches pour jouer, Entrée pour",
+          "Use the arrow keys to play and press Enter to",
+        )}{" "}
+        {scene?.next
+          ? tr("continuer", "continue")
+          : tr("redémarrer", "restart")}
+        . Score <output>{scene?.score ?? 0}</output>
       </p>
       {scene?.message && <p role="status">{scene.message}</p>}
       <div
         className="workbench-actions"
         role="group"
-        aria-label="Commandes du jeu"
+        aria-label={tr("Commandes du jeu", "Game controls")}
       >
         {Object.entries(controls).map(([key, text]) => (
           <button
@@ -211,7 +243,9 @@ export function StudioGame({ project, path }) {
             disabled={!active}
             onClick={() => keys.current.add(key)}
           >
-            {key === "start" && scene?.next ? "Niveau suivant" : text}
+            {key === "start" && scene?.next
+              ? tr("Niveau suivant", "Next level")
+              : text}
           </button>
         ))}
       </div>

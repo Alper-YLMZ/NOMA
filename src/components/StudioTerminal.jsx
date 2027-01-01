@@ -1,18 +1,23 @@
+import { tr } from "../lib/i18n.js";
 import { useEffect, useRef, useState } from "react";
-import { testSnapshot } from "../lib/studioTest.js";
+import { terminalStatus, testSnapshot } from "../lib/studioTest.js";
 import { WebProcesses } from "./WebProcesses.jsx";
 import { previewCommand } from "../lib/studioPreview.js";
+import { studioLabel } from "../lib/studioMessages.js";
 import { api } from "../lib/api.js";
 
-const accessNames = {
-  read: "Lecture seule",
-  manual: "Validation manuelle",
-  workspace: "Espace de travail",
-  extended: "Espace de travail avec vérification croisée",
-};
 const call = (action, data) => api("studio", { action, ...data });
 
 export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
+  const accessNames = {
+    read: tr("Lecture seule", "Read only"),
+    manual: tr("Validation manuelle", "Manual approval"),
+    workspace: tr("Espace de travail", "Workspace"),
+    extended: tr(
+      "Espace de travail avec vérification croisée",
+      "Workspace with cross-checks",
+    ),
+  };
   const [input, setInput] = useState("ls");
   const [lines, setLines] = useState([]);
   const [compiled, setCompiled] = useState(null);
@@ -35,7 +40,7 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
     return () => {
       mounted.current = false;
       generation.current++;
-      finish("Arrêté");
+      finish();
     };
   }, []);
   useEffect(() => {
@@ -46,7 +51,10 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
     if (running || busy) return;
     if (/^\s*play\b/.test(input)) {
       append(
-        "Pour lancer un fichier .game.js, ouvrez l’onglet Jeu 2D et sélectionnez Jouer.",
+        tr(
+          "Pour lancer un fichier .game.js, ouvrez l’onglet Jeu 2D et sélectionnez Jouer.",
+          "To run a .game.js file, open the 2D game tab and select Play.",
+        ),
       );
       return;
     }
@@ -86,7 +94,10 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
         return;
       }
       if (!result.entries && !result.native_guest) {
-        setLines((old) => [...old, ...result.lines].slice(-150));
+        const lines = /^\s*check\s/.test(input)
+          ? result.lines.map(studioLabel)
+          : result.lines;
+        setLines((old) => [...old, ...lines].slice(-150));
         const state = await call("open", { id: project.id });
         if (mounted.current) {
           onUpdate(state);
@@ -126,7 +137,7 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
             output: captured,
           });
         if (mounted.current && generation.current === ticket) {
-          append(outcome);
+          append(terminalStatus(outcome));
           setRunning(false);
           onUpdate(await call("open", { id: project.id }));
         }
@@ -145,19 +156,30 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
     if (!file) return;
     try {
       if (file.size > 3000000)
-        throw new Error("Choisissez une roue de 3 Mo maximum.");
+        throw new Error(
+          tr(
+            "Choisissez une roue de 3 Mo maximum.",
+            "Choose a Python wheel of up to 3 MB.",
+          ),
+        );
       if (
         !window.confirm(
-          "Importer les modules Python de " +
+          tr(
+            "Importer les modules Python de ",
+            "Import the Python modules from ",
+          ) +
             file.name +
-            " dans la copie du projet ?",
+            tr(" dans la copie du projet ?", " into the project copy?"),
         )
       )
         return;
       const wheel = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = () => reject(new Error("Lecture impossible."));
+        reader.onerror = () =>
+          reject(
+            new Error(tr("Lecture impossible.", "Unable to read the file.")),
+          );
         reader.readAsDataURL(file);
       });
       const state = await call("install-package", {
@@ -166,14 +188,17 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
         confirmed: true,
       });
       onUpdate(state);
-      append("Dépendance importée · SHA-256 " + state.package_sha256);
+      append(
+        tr("Dépendance importée · SHA-256 ", "Dependency imported · SHA-256 ") +
+          state.package_sha256,
+      );
     } catch (error) {
       append(error.message);
     }
   }
   async function permissions(level) {
     generation.current++;
-    finish("Arrêté");
+    finish();
     try {
       const state = await call("permissions", { ...target, level });
       setRunning(false);
@@ -187,7 +212,7 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
   }
   return (
     <section className="studio-panel studio-terminal">
-      <h3>Terminal du projet</h3>
+      <h3>{tr("Terminal du projet", "Project terminal")}</h3>
       <WebProcesses
         project={project}
         onInspect={onInspect}
@@ -195,7 +220,7 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
         disabled={busy}
       />
       <label className="workbench-field">
-        Autorisations
+        {tr("Autorisations", "Permissions")}
         <select
           value={project.access}
           onChange={(event) => permissions(event.target.value)}
@@ -208,15 +233,21 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
         </select>
       </label>
       <p>
-        Python et JavaScript s’exécutent dans des machines virtuelles
-        WebAssembly locales. Les scripts lisent la copie de travail autorisée.
+        {tr(
+          "Python et JavaScript s’exécutent dans des machines virtuelles WebAssembly locales. Les scripts lisent la copie de travail autorisée.",
+          "Python and JavaScript run in local WebAssembly virtual machines. Scripts can read the authorized working copy.",
+        )}
       </p>
-      <pre ref={output} role="log" aria-label="Sortie du terminal">
-        {lines.join("\n") || "Prêt."}
+      <pre
+        ref={output}
+        role="log"
+        aria-label={tr("Sortie du terminal", "Terminal output")}
+      >
+        {lines.join("\n") || tr("Prêt.", "Ready.")}
       </pre>
       <form onSubmit={submit}>
         <label className="workbench-field">
-          Commande
+          {tr("Commande", "Command")}
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -237,15 +268,15 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
                   .act("web-stop")
                   .then(append, (error) => append(error.message));
               }
-              finish("Arrêté");
+              finish();
               setRunning(false);
             }}
           >
-            Arrêter
+            {tr("Arrêter", "Stop")}
           </button>
         ) : (
           <button className="primary" disabled={busy || !input.trim()}>
-            Exécuter
+            {tr("Exécuter", "Run")}
           </button>
         )}
       </form>
@@ -261,13 +292,16 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
         disabled={busy || running || project.access === "read"}
         onClick={() => packageInput.current.click()}
       >
-        Importer une dépendance Python (.whl)
+        {tr(
+          "Importer une dépendance Python (.whl)",
+          "Import a Python dependency (.whl)",
+        )}
       </button>
       <small>
-        ls · map · cat fichier · check fichier · run fichier.js · test · python
-        fichier.py · compile fichier.py · test-python · test-flask · build
-        entrée.ts · git diff · git log · serve index.html · serve app.py · open
-        · stop
+        {tr(
+          "ls · map · cat fichier · check fichier · run fichier.js · test · python fichier.py · compile fichier.py · test-python · test-flask · build entrée.ts · git diff · git log · serve index.html · serve app.py · open · stop",
+          "ls · map · cat file · check file · run file.js · test · python file.py · compile file.py · test-python · test-flask · build entry.ts · git diff · git log · serve index.html · serve app.py · open · stop",
+        )}
       </small>
       {compiled !== null && (
         <button
@@ -280,19 +314,19 @@ export function StudioTerminal({ project, onUpdate, busy, onInspect }) {
             );
           }}
         >
-          Télécharger le module compilé
+          {tr("Télécharger le module compilé", "Download compiled module")}
         </button>
       )}
       {project.operations?.length > 0 && (
         <details>
-          <summary>Historique des commandes</summary>
+          <summary>{tr("Historique des commandes", "Command history")}</summary>
           {project.operations.map((op) => (
             <details key={op.id}>
               <summary>
-                <code>{op.command}</code> · {op.outcome}
+                <code>{op.command}</code> · {terminalStatus(op.outcome)}
               </summary>
               {op.review && <p>{op.review}</p>}
-              <pre>{op.output || "Aucune sortie."}</pre>
+              <pre>{op.output || tr("Aucune sortie.", "No output.")}</pre>
             </details>
           ))}
         </details>

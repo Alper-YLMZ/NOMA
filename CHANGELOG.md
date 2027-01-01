@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.8.5 · Préversion Windows bilingue
+
+- Choix du français ou de l’anglais dès le premier écran de l’installateur Windows. Le lanceur et la désinstallation reprennent la langue choisie.
+- Par défaut, NOMA suit la langue d’affichage de Windows, avec l’anglais pour les langues autres que le français. Ce choix reste modifiable pendant le calibrage et dans Réglages → Général.
+- Le changement de langue s’applique sans rechargement à l’assistant, aux réglages, aux documents, aux images et à Studio. Les discussions, le contenu des fichiers et les exercices d’évaluation restent dans leur langue d’origine.
+
 ## 0.8.3 · Préversion Windows
 
 - L’installateur distingue une première installation d’une mise à jour. Il reprend le dossier existant et détaille la préparation, la copie et la création des raccourcis.

@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useMemo } from "react";
 import DOMPurify from "dompurify";
 
@@ -44,9 +45,9 @@ export function StudioPreview({ source }) {
   }, [source]);
   return (
     <details>
-      <summary>Aperçu HTML statique</summary>
+      <summary>{tr("Aperçu HTML statique", "Static HTML preview")}</summary>
       <iframe
-        title="Aperçu HTML du fichier"
+        title={tr("Aperçu HTML du fichier", "HTML file preview")}
         sandbox=""
         referrerPolicy="no-referrer"
         srcDoc={page}

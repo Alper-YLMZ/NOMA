@@ -1,5 +1,11 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useEffect, useMemo, useState } from "react";
 import { checkSyntax, scriptUnits } from "../lib/studioSyntax.js";
+import {
+  historyLabel,
+  proposalSummary,
+  studioLabel,
+} from "../lib/studioMessages.js";
 import {
   ArrowCounterClockwise,
   Check,
@@ -12,20 +18,24 @@ import { Markdown } from "./Markdown.jsx";
 export function StudioConversation({ thread, proposal, onReview }) {
   return (
     <div className="studio-conversation">
-      <h3>{thread?.title || "Nouvelle discussion"}</h3>
+      <h3>{thread?.title || tr("Nouvelle discussion", "New chat")}</h3>
       {thread?.turns.map((turn) => (
         <article key={turn.proposal_id} className="studio-turn">
           <p className="studio-turn-task">{turn.task}</p>
           <div className="studio-turn-answer">
-            <strong>{turn.kind === "plan" ? "Analyse" : "Proposition"}</strong>
-            <Markdown text={turn.summary} />
+            <strong>
+              {turn.kind === "plan"
+                ? tr("Analyse", "Analysis")
+                : tr("Proposition", "Proposal")}
+            </strong>
+            <Markdown text={proposalSummary(turn)} />
             {turn.paths.length > 0 && (
               <p className="studio-turn-paths">{turn.paths.join(" · ")}</p>
             )}
             {turn === thread.turns.at(-1) &&
               proposal?.thread_id === thread.id && (
                 <button type="button" className="secondary" onClick={onReview}>
-                  <GitDiff size={17} /> Ouvrir la revue
+                  <GitDiff size={17} /> {tr("Ouvrir la revue", "Open review")}
                 </button>
               )}
           </div>
@@ -74,30 +84,42 @@ export function StudioReview({
   return (
     <section
       className="studio-review studio-panel"
-      aria-label="Revue du Studio"
+      aria-label={tr("Revue du Studio", "Studio review")}
     >
       {!proposal ? (
         <div className="studio-empty">
           <GitDiff size={26} />
-          <h3>Aucun résultat à relire</h3>
-          <p>Les analyses et les modifications proposées apparaissent ici.</p>
+          <h3>{tr("Aucun résultat à relire", "Nothing to review yet")}</h3>
+          <p>
+            {tr(
+              "Les analyses et les modifications proposées apparaissent ici.",
+              "Analysis and proposed changes will appear here.",
+            )}
+          </p>
         </div>
       ) : (
         <>
-          <h3>{change ? "Modifications à relire" : "Plan d’intervention"}</h3>
+          <h3>
+            {change
+              ? tr("Modifications à relire", "Changes to review")
+              : tr("Plan d’intervention", "Action plan")}
+          </h3>
           {change ? (
             <>
-              <p>{proposal.summary}</p>
+              <p>{proposalSummary(proposal)}</p>
               {scripts.length > 0 && (
                 <div className="batch-checks studio-syntax" role="status">
                   <strong>
                     {waiting
-                      ? "Analyse des scripts…"
+                      ? tr("Analyse des scripts…", "Checking scripts…")
                       : syntax.error
-                        ? "Vérification JavaScript indisponible"
+                        ? tr(
+                            "Vérification JavaScript indisponible",
+                            "JavaScript checks unavailable",
+                          )
                         : syntax.issues.length
-                          ? "Erreurs de syntaxe"
-                          : "Syntaxe vérifiée · " +
+                          ? tr("Erreurs de syntaxe", "Syntax errors")
+                          : tr("Syntaxe vérifiée · ", "Syntax verified · ") +
                             scripts.length +
                             " script" +
                             (scripts.length > 1 ? "s" : "")}
@@ -105,7 +127,7 @@ export function StudioReview({
                   {syntax?.error && <small>{syntax.error}</small>}
                   {syntax?.issues?.map(({ path, line, message }, i) => (
                     <p key={i} className="error">
-                      {path} · ligne {line} · {message}
+                      {path} {tr("· ligne", "· line")} {line} · {message}
                     </p>
                   ))}
                 </div>
@@ -113,13 +135,13 @@ export function StudioReview({
               <div className="studio-diff-layout">
                 <ul
                   className="studio-diff-files"
-                  aria-label="Fichiers proposés"
+                  aria-label={tr("Fichiers proposés", "Proposed files")}
                 >
                   {proposal.changes.map(({ path }) => (
                     <li key={path}>
                       <input
                         type="checkbox"
-                        aria-label={`Appliquer ${path}`}
+                        aria-label={tr(`Appliquer ${path}`, `Apply ${path}`)}
                         disabled={unavailable}
                         checked={picked.includes(path)}
                         onChange={(e) =>
@@ -143,11 +165,20 @@ export function StudioReview({
                 </ul>
                 <section
                   className="studio-diff"
-                  aria-label={`Diff de ${change.path}`}
+                  aria-label={tr(
+                    `Diff de ${change.path}`,
+                    `Diff for ${change.path}`,
+                  )}
                 >
-                  <p>{change.check}</p>
+                  <p>{studioLabel(change.check)}</p>
                   <pre tabIndex={0}>
-                    {(change.diff || "Les fins de ligne ont changé.")
+                    {(
+                      change.diff ||
+                      tr(
+                        "Les fins de ligne ont changé.",
+                        "Line endings changed.",
+                      )
+                    )
                       .split("\n")
                       .map((line, i) => (
                         <span
@@ -176,8 +207,10 @@ export function StudioReview({
           )}
           {change && needsReview && (
             <p>
-              L’application de ces fichiers nécessite un avis favorable du
-              vérificateur indépendant.
+              {tr(
+                "L’application de ces fichiers nécessite un avis favorable du vérificateur indépendant.",
+                "An independent reviewer must approve these files before you can apply them.",
+              )}
             </p>
           )}
           <div className="workbench-actions">
@@ -192,7 +225,10 @@ export function StudioReview({
                   if (
                     picked.length !== proposal.changes.length &&
                     !window.confirm(
-                      "Seuls les fichiers cochés seront inclus dans la copie et dans l’export. Continuer ?",
+                      tr(
+                        "Seuls les fichiers cochés seront inclus dans la copie et dans l’export. Continuer ?",
+                        "Only checked files will be included in the working copy and export. Continue?",
+                      ),
                     )
                   )
                     return;
@@ -203,14 +239,19 @@ export function StudioReview({
                         (item) => item.severity === "error",
                       )) &&
                     !window.confirm(
-                      "Des incohérences subsistent. Conserver cette copie pour la corriger avant tout lancement ?",
+                      tr(
+                        "Des incohérences subsistent. Conserver cette copie pour la corriger avant tout lancement ?",
+                        "Some issues remain. Keep this copy so you can fix them before running it?",
+                      ),
                     )
                   )
                     return;
                   onApply(picked);
                 }}
               >
-                <Check size={17} /> Appliquer la sélection ({picked.length})
+                <Check size={17} />{" "}
+                {tr("Appliquer la sélection (", "Apply selection (")}
+                {picked.length})
               </button>
             ) : (
               <button
@@ -219,7 +260,7 @@ export function StudioReview({
                 disabled={unavailable}
                 onClick={() => onEditPlan(proposal.id)}
               >
-                Préparer les modifications
+                {tr("Préparer les modifications", "Prepare changes")}
               </button>
             )}
             <button
@@ -228,7 +269,10 @@ export function StudioReview({
               disabled={unavailable}
               onClick={onDismiss}
             >
-              Écarter {change ? "la proposition" : "l’analyse"}
+              {tr("Écarter", "Discard")}{" "}
+              {change
+                ? tr("la proposition", "proposal")
+                : tr("l’analyse", "analysis")}
             </button>
           </div>
         </>
@@ -241,14 +285,17 @@ export function StudioHistory({ project, unavailable, onRestore, onUndo }) {
   return (
     <section
       className="studio-review studio-panel"
-      aria-label="Historique des révisions"
+      aria-label={tr("Historique des révisions", "Revision history")}
     >
       <div className="studio-section-heading">
         <div>
-          <h3>Historique des révisions</h3>
+          <h3>{tr("Historique des révisions", "Revision history")}</h3>
           <p>
-            Révision {project.revision} active. Une restauration conserve la
-            version actuelle dans l’historique.
+            {tr("Révision", "Revision")} {project.revision}{" "}
+            {tr(
+              "active. Une restauration conserve la version actuelle dans l’historique.",
+              "is active. Restoring a revision keeps the current version in your history.",
+            )}
           </p>
         </div>
         {project.can_undo && (
@@ -258,7 +305,8 @@ export function StudioHistory({ project, unavailable, onRestore, onUndo }) {
             disabled={unavailable}
             onClick={onUndo}
           >
-            <ArrowCounterClockwise size={16} /> Annuler la dernière modification
+            <ArrowCounterClockwise size={16} />{" "}
+            {tr("Annuler la dernière modification", "Undo last change")}
           </button>
         )}
       </div>
@@ -267,10 +315,17 @@ export function StudioHistory({ project, unavailable, onRestore, onUndo }) {
           {project.history.map((entry) => (
             <li key={entry.revision}>
               <div>
-                <strong>Révision {entry.revision}</strong>
-                <p>Avant « {entry.label} »</p>
+                <strong>
+                  {tr("Révision", "Revision")} {entry.revision}
+                </strong>
+                <p>
+                  {tr(
+                    "Avant « " + entry.label + " »",
+                    "Before “" + historyLabel(entry.label) + "”",
+                  )}
+                </p>
                 <time dateTime={new Date(entry.created * 1000).toISOString()}>
-                  {new Date(entry.created * 1000).toLocaleString("fr-FR", {
+                  {new Date(entry.created * 1000).toLocaleString(locale(), {
                     dateStyle: "medium",
                     timeStyle: "short",
                   })}
@@ -282,30 +337,37 @@ export function StudioHistory({ project, unavailable, onRestore, onUndo }) {
                 disabled={unavailable}
                 onClick={() => onRestore(entry.revision)}
               >
-                Restaurer
+                {tr("Restaurer", "Restore")}
               </button>
             </li>
           ))}
         </ol>
       ) : (
         <p>
-          Aucune révision sauvegardée. L’historique commencera au prochain
-          enregistrement.
+          {tr(
+            "Aucune révision sauvegardée. L’historique commencera au prochain enregistrement.",
+            "No saved revisions. History starts the next time you save.",
+          )}
         </p>
       )}
     </section>
   );
 }
 
-const EXAMPLE = {
+const example = () => ({
   schema_version: 1,
-  id: "revue-lisibilite",
-  name: "Revue de lisibilité",
-  description: "Repérer les noms ambigus et les étapes difficiles à suivre.",
+  id: tr("revue-lisibilite", "readability-review"),
+  name: tr("Revue de lisibilité", "Readability review"),
+  description: tr(
+    "Repérer les noms ambigus et les étapes difficiles à suivre.",
+    "Identify ambiguous names and hard-to-follow steps.",
+  ),
   mode: "plan",
-  instructions:
+  instructions: tr(
     "Relève au plus trois difficultés de lecture, cite les fichiers et propose des améliorations concrètes.",
-};
+    "Identify up to three readability issues. Cite the files and suggest specific improvements.",
+  ),
+});
 
 export function StudioExtensions({
   extensions,
@@ -319,14 +381,16 @@ export function StudioExtensions({
   return (
     <section
       className="studio-review studio-panel"
-      aria-label="Extensions du Studio"
+      aria-label={tr("Extensions du Studio", "Studio extensions")}
     >
       <div className="studio-section-heading">
         <div>
           <h3>Extensions</h3>
           <p>
-            Des consignes réutilisables pour les tâches du Studio. Consultez-les
-            avant de les associer à une demande.
+            {tr(
+              "Des consignes réutilisables pour les tâches du Studio. Consultez-les avant de les associer à une demande.",
+              "Reuse instructions for Studio tasks. Review them before attaching them to a request.",
+            )}
           </p>
         </div>
         <button
@@ -335,7 +399,7 @@ export function StudioExtensions({
           aria-expanded={showImport}
           onClick={() => setShowImport(!showImport)}
         >
-          <Plugs size={17} /> Importer un manifeste
+          <Plugs size={17} /> {tr("Importer un manifeste", "Import manifest")}
         </button>
       </div>
       {showImport && (
@@ -347,13 +411,18 @@ export function StudioExtensions({
               try {
                 return { manifest: JSON.parse(manifest) };
               } catch {
-                throw new Error("Vérifiez la syntaxe JSON du manifeste.");
+                throw new Error(
+                  tr(
+                    "Vérifiez la syntaxe JSON du manifeste.",
+                    "Check the JSON syntax of the manifest.",
+                  ),
+                );
               }
             });
           }}
         >
           <label className="workbench-field">
-            Manifeste JSON
+            {tr("Manifeste JSON", "JSON manifest")}
             <textarea
               rows={7}
               maxLength={7000}
@@ -366,16 +435,16 @@ export function StudioExtensions({
               type="button"
               className="secondary"
               disabled={busy}
-              onClick={() => setManifest(JSON.stringify(EXAMPLE, null, 2))}
+              onClick={() => setManifest(JSON.stringify(example(), null, 2))}
             >
-              Charger un exemple
+              {tr("Charger un exemple", "Load example")}
             </button>
             <button
               className="primary"
               type="submit"
               disabled={busy || !manifest.trim()}
             >
-              Ajouter l’extension
+              {tr("Ajouter l’extension", "Add extension")}
             </button>
           </div>
         </form>
@@ -389,7 +458,7 @@ export function StudioExtensions({
             </div>
             <p>{extension.description}</p>
             <details>
-              <summary>Voir les consignes</summary>
+              <summary>{tr("Voir les consignes", "View instructions")}</summary>
               <p>{extension.instructions}</p>
             </details>
             <div className="workbench-actions">
@@ -400,8 +469,8 @@ export function StudioExtensions({
                 onClick={() => onChoose(extension)}
               >
                 {extension.mode === "plan"
-                  ? "Utiliser pour une analyse"
-                  : "Utiliser pour une modification"}
+                  ? tr("Utiliser pour une analyse", "Use for analysis")
+                  : tr("Utiliser pour une modification", "Use for editing")}
               </button>
               {!extension.builtin && (
                 <button
@@ -412,7 +481,7 @@ export function StudioExtensions({
                     onUpdate("remove-extension", { extension: extension.id })
                   }
                 >
-                  Retirer
+                  {tr("Retirer", "Remove")}
                 </button>
               )}
             </div>

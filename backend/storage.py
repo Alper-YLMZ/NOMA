@@ -135,7 +135,7 @@ class Storage:
             else None
         )
 
-    def save_chat(self, data):
+    def save_chat(self, data, *, language="fr"):
         chat_id = str(data.get("id") or uuid.uuid4())
         messages = data.get("messages", [])
         if not isinstance(messages, list) or len(messages) > 400:
@@ -157,7 +157,7 @@ class Storage:
                 ):
                     raise ValueError("Une image au maximum par message utilisateur.")
                 item["images"] = [normalize_image(item["images"][0])]
-        title = "Nouvelle discussion"
+        title = "New chat" if language == "en" else "Nouvelle discussion"
         with self.connect() as db:
             db.execute(
                 "INSERT INTO chats (id,title,messages,updated) VALUES (?,?,?,?) "
@@ -207,8 +207,8 @@ class Storage:
     def label_temporary_chat(self, chat_id, title):
         with self.connect() as db:
             cursor = db.execute(
-                "UPDATE chats SET title=? WHERE id=? AND title_source='temporary' AND title=?",
-                (title, chat_id, "Nouvelle discussion"),
+                "UPDATE chats SET title=? WHERE id=? AND title_source='temporary' AND title IN (?,?)",
+                (title, chat_id, "Nouvelle discussion", "New chat"),
             )
         return bool(cursor.rowcount)
 

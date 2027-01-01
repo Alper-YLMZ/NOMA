@@ -1,26 +1,28 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
 
-const METRICS = [
-  ["cpu_percent", "Utilisation CPU", "%", 100],
-  ["memory_percent", "Mémoire système", "%", 100],
-  ["cpu_c", "Température CPU", "°C", 110],
-  ["gpu_c", "Température GPU", "°C", 110],
-  ["gpu_hotspot_c", "Point chaud GPU", "°C", 120],
-  ["gpu_power_w", "Puissance GPU", "W", null],
-];
 const number = (value) =>
   value == null
-    ? "Indisponible"
-    : value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+    ? tr("Indisponible", "Unavailable")
+    : value.toLocaleString(locale(), { maximumFractionDigits: 1 });
 const gb = (value) =>
   value == null
-    ? "Indisponible"
+    ? tr("Indisponible", "Unavailable")
     : value < 1024 ** 3
-      ? `${number(value / 1024 ** 2)} Mo`
-      : `${number(value / 1024 ** 3)} Go`;
+      ? `${number(value / 1024 ** 2)} ${tr("Mo", "MB")}`
+      : `${number(value / 1024 ** 3)} ${tr("Go", "GB")}`;
 
 export function ResourceMonitorView({ status }) {
+  const METRICS = [
+    ["cpu_percent", tr("Utilisation CPU", "CPU usage"), "%", 100],
+    ["memory_percent", tr("Mémoire système", "System memory"), "%", 100],
+    ["cpu_c", tr("Température CPU", "CPU temperature"), "°C", 110],
+    ["gpu_c", tr("Température GPU", "GPU temperature"), "°C", 110],
+    ["gpu_hotspot_c", tr("Point chaud GPU", "GPU hot spot"), "°C", 120],
+    ["gpu_power_w", tr("Puissance GPU", "GPU power"), "W", null],
+  ];
+
   const [data, setData] = useState(null);
   const [period, setPeriod] = useState(300);
   const [metric, setMetric] = useState("cpu_percent");
@@ -61,7 +63,7 @@ export function ResourceMonitorView({ status }) {
   ];
   const [, label, unit, fixedMax] = metrics.find((m) => m[0] === metric) || [
     metric,
-    "Capteur devenu indisponible",
+    tr("Capteur devenu indisponible", "Sensor no longer available"),
     "°C",
     120,
   ];
@@ -87,11 +89,22 @@ export function ResourceMonitorView({ status }) {
     <section className="settings-section resource-monitor">
       <div className="monitor-heading">
         <div>
-          <h3>Ce qui se passe sur votre ordinateur</h3>
-          <p>Mesures locales · historique en mémoire limité à une heure.</p>
+          <h3>
+            {tr(
+              "Ce qui se passe sur votre ordinateur",
+              "Your computer at a glance",
+            )}
+          </h3>
+          <p>
+            {tr(
+              "Mesures locales · historique en mémoire limité à une heure.",
+              "Local measurements · up to one hour of history kept in memory.",
+            )}
+          </p>
         </div>
         <span className="live-badge">
-          <i /> En direct
+          <i />
+          {tr(" En direct", " Live")}
         </span>
       </div>
       {error && (
@@ -119,7 +132,7 @@ export function ResourceMonitorView({ status }) {
       </div>
       <div className="chart-controls">
         <label>
-          Mesure
+          {tr("Mesure", "Metric")}
           <select
             value={metric}
             onChange={(e) => {
@@ -135,7 +148,7 @@ export function ResourceMonitorView({ status }) {
           </select>
         </label>
         <label>
-          Période
+          {tr("Période", "Time range")}
           <select
             value={period}
             onChange={(e) => {
@@ -146,7 +159,7 @@ export function ResourceMonitorView({ status }) {
             <option value={60}>1 minute</option>
             <option value={300}>5 minutes</option>
             <option value={900}>15 minutes</option>
-            <option value={3600}>1 heure</option>
+            <option value={3600}>{tr("1 heure", "1 hour")}</option>
           </select>
         </label>
       </div>
@@ -155,15 +168,15 @@ export function ResourceMonitorView({ status }) {
           {label}{" "}
           <span>
             {selected
-              ? new Date(selected.at * 1000).toLocaleTimeString("fr-FR")
-              : "En attente"}{" "}
+              ? new Date(selected.at * 1000).toLocaleTimeString(locale())
+              : tr("En attente", "Waiting")}{" "}
             · {number(selected?.[metric])} {selected?.[metric] != null && unit}
           </span>
         </figcaption>
         <svg
           viewBox="0 0 780 230"
           role="img"
-          aria-label={`${label} : ${values.length} mesures disponibles. Les interruptions de la courbe indiquent des valeurs indisponibles.`}
+          aria-label={`${label} · ${values.length} ${tr("mesures disponibles. Les interruptions de la courbe indiquent des valeurs indisponibles.", "readings available. Gaps indicate missing values.")}`}
           onMouseMove={(e) => {
             const bounds = e.currentTarget.getBoundingClientRect();
             const ratio = Math.max(
@@ -219,17 +232,19 @@ export function ResourceMonitorView({ status }) {
           )}
           <text x="50" y="223">
             {rows.length
-              ? new Date(start * 1000).toLocaleTimeString("fr-FR")
+              ? new Date(start * 1000).toLocaleTimeString(locale())
               : ""}
           </text>
           <text x="750" y="223" textAnchor="end">
-            Maintenant
+            {tr("Maintenant", "Now")}
           </text>
         </svg>
         {!values.length && (
           <p className="chart-empty">
-            Aucune mesure accessible pour ce capteur. Aucune valeur n’est
-            inventée.
+            {tr(
+              "Aucune mesure accessible pour ce capteur. Aucune valeur n’est inventée.",
+              "No readings available for this sensor. Missing values are left blank.",
+            )}
           </p>
         )}
         {!!rows.length && (
@@ -239,7 +254,10 @@ export function ResourceMonitorView({ status }) {
             max={rows.length - 1}
             value={Math.min(hover ?? rows.length - 1, rows.length - 1)}
             onChange={(e) => setHover(Number(e.target.value))}
-            aria-label="Parcourir les mesures du graphique au clavier"
+            aria-label={tr(
+              "Parcourir les mesures du graphique au clavier",
+              "Explore chart readings with the keyboard",
+            )}
           />
         )}
         <div className="chart-statistics">
@@ -252,7 +270,7 @@ export function ResourceMonitorView({ status }) {
             </strong>
           </span>
           <span>
-            Moy.{" "}
+            {tr("Moy.", "Avg.")}{" "}
             <strong>
               {values.length
                 ? number(
@@ -271,53 +289,69 @@ export function ResourceMonitorView({ status }) {
             </strong>
           </span>
           <span>
-            {statistics?.count ?? values.length} mesures · {unit}
+            {statistics?.count ?? values.length}
+            {tr(" mesures · ", " readings · ")}
+            {unit}
           </span>
         </div>
       </figure>
       {statistics?.peak_at && (
         <p className="safety-note">
-          Pic mesuré à{" "}
-          {new Date(statistics.peak_at * 1000).toLocaleTimeString("fr-FR")}.
+          {tr("Pic mesuré à", "Peak recorded at")}{" "}
+          {new Date(statistics.peak_at * 1000).toLocaleTimeString(locale())}.
           {data?.stride > 1 &&
-            " La courbe est réduite aux pics par intervalle ; les statistiques utilisent toutes les mesures disponibles."}
+            tr(
+              " La courbe est réduite aux pics par intervalle ; les statistiques utilisent toutes les mesures disponibles.",
+              " The chart shows peaks per interval. Statistics use all available readings.",
+            )}
         </p>
       )}
-      <h3>Mémoire et alimentation</h3>
+      <h3>{tr("Mémoire et alimentation", "Memory and power")}</h3>
       <dl className="settings-facts">
         <div>
-          <dt>RAM disponible / totale</dt>
+          <dt>{tr("RAM disponible / totale", "Free / total RAM")}</dt>
           <dd>
             {gb(state.available_bytes)} / {gb(state.total_bytes)}
           </dd>
         </div>
         <div>
-          <dt>Service NOMA · RAM résidente</dt>
+          <dt>
+            {tr("Service NOMA · RAM résidente", "NOMA service · resident RAM")}
+          </dt>
           <dd>{gb(state.application_rss_bytes)}</dd>
         </div>
         <div>
-          <dt>Moteur d’inférence · RAM résidente</dt>
+          <dt>
+            {tr(
+              "Moteur d’inférence · RAM résidente",
+              "Inference engine · resident RAM",
+            )}
+          </dt>
           <dd>{gb(state.engine_rss_bytes)}</dd>
         </div>
         <div>
-          <dt>Alimentation</dt>
+          <dt>{tr("Alimentation", "Power source")}</dt>
           <dd>
-            {state.on_battery ? "Batterie" : "Secteur / sans batterie"}
+            {state.on_battery
+              ? tr("Batterie", "Battery")
+              : tr("Secteur / sans batterie", "Plugged in / no battery")}
             {state.battery_percent != null &&
               ` · ${number(state.battery_percent)} %`}
           </dd>
         </div>
         <div>
-          <dt>Moteur chargé</dt>
+          <dt>{tr("Moteur chargé", "Loaded engine")}</dt>
           <dd>
             {status.active_model
               ? `${status.active_model.name} · ${status.active_model.backend.toUpperCase()}`
-              : "Aucun"}
+              : tr("Aucun", "None")}
           </dd>
         </div>
       </dl>
       <details>
-        <summary>Charge des processeurs logiques</summary>
+        <summary>
+          {tr("Charge des processeurs logiques", "Logical processor usage")}
+        </summary>
         <div className="core-loads">
           {state.cpu_cores_percent?.map((value, i) => (
             <label key={i}>
@@ -329,7 +363,9 @@ export function ResourceMonitorView({ status }) {
         </div>
       </details>
       <details>
-        <summary>Sources et validité des capteurs</summary>
+        <summary>
+          {tr("Sources et validité des capteurs", "Sensor sources and status")}
+        </summary>
         {Object.entries(state.probe_status || {}).map(([name, value]) => (
           <p key={name}>
             {name} · {value}
@@ -339,10 +375,10 @@ export function ResourceMonitorView({ status }) {
           <table>
             <thead>
               <tr>
-                <th>Mesure</th>
-                <th>Valeur</th>
+                <th>{tr("Mesure", "Metric")}</th>
+                <th>{tr("Valeur", "Value")}</th>
                 <th>Source</th>
-                <th>Âge / état</th>
+                <th>{tr("Âge / état", "Age / status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -354,13 +390,13 @@ export function ResourceMonitorView({ status }) {
                       ? gb(s.value)
                       : `${number(s.value)} ${s.value != null ? s.unit : ""}`}
                   </td>
-                  <td>{s.source || "Aucune"}</td>
+                  <td>{s.source || tr("Aucune", "None")}</td>
                   <td>
                     {s.validity === "valid"
                       ? `${number(s.age_seconds)} s`
                       : s.validity === "stale"
-                        ? "Périmé"
-                        : "Indisponible"}
+                        ? tr("Périmé", "Stale")
+                        : tr("Indisponible", "Unavailable")}
                   </td>
                 </tr>
               ))}
@@ -368,14 +404,16 @@ export function ResourceMonitorView({ status }) {
           </table>
         </div>
         <p>
-          Les températures GPU peuvent être agrégées entre périphériques. La
-          puissance, lorsqu’elle est accessible, concerne le périphérique
-          entier. L’absence de capteur après une surchauffe ne déclenche pas une
-          reprise.
+          {tr(
+            "Les températures GPU peuvent être agrégées entre périphériques. La puissance, lorsqu’elle est accessible, concerne le périphérique entier. L’absence de capteur après une surchauffe ne déclenche pas une reprise.",
+            "GPU temperatures may combine readings from multiple devices. Power readings cover the entire device. If a sensor becomes unavailable after overheating, NOMA stays paused.",
+          )}
         </p>
       </details>
       <details>
-        <summary>Événements de régulation</summary>
+        <summary>
+          {tr("Événements de régulation", "Performance adjustments")}
+        </summary>
         {data?.events?.length ? (
           <ul className="resource-events">
             {data.events
@@ -384,7 +422,7 @@ export function ResourceMonitorView({ status }) {
               .map((event, i) => (
                 <li key={i}>
                   <time>
-                    {new Date(event.at * 1000).toLocaleTimeString("fr-FR")}
+                    {new Date(event.at * 1000).toLocaleTimeString(locale())}
                   </time>{" "}
                   {event.message}
                   {event.duty_cycle != null &&
@@ -393,14 +431,19 @@ export function ResourceMonitorView({ status }) {
               ))}
           </ul>
         ) : (
-          <p>Aucun changement de cadence enregistré sur cette période.</p>
+          <p>
+            {tr(
+              "Aucun changement de cadence enregistré sur cette période.",
+              "No changes in speed recorded during this period.",
+            )}
+          </p>
         )}
       </details>
       <p className="safety-note">
-        La surveillance ne remplace pas les protections du matériel. Aucun
-        pilote n’est installé automatiquement. Le service mesure la RAM et les
-        charges même lorsque les températures ne sont pas accessibles. La
-        mémoire de la fenêtre Edge n’est pas incluse dans celle du service.
+        {tr(
+          "La surveillance ne remplace pas les protections du matériel. Aucun pilote n’est installé automatiquement. Le service mesure la RAM et les charges même lorsque les températures ne sont pas accessibles. La mémoire de la fenêtre Edge n’est pas incluse dans celle du service.",
+          "Monitoring complements the hardware’s own safeguards. No driver is installed automatically. The service measures memory and load even when temperature readings are unavailable. Service memory excludes the Edge window.",
+        )}
       </p>
     </section>
   );

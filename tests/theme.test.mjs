@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTheme, watchTheme } from '../src/lib/theme.js';
+import { preferredTheme, resolveTheme, watchTheme } from '../src/lib/theme.js';
+
+test('First launch and incomplete onboarding use the adaptive violet palette', () => {
+  for (const prefs of [undefined, {}, {onboarded:false, theme:"natural"}]) {
+    const theme = preferredTheme(prefs);
+    assert.equal(theme, "violet");
+    assert.equal(resolveTheme(theme,false), "violet");
+    assert.equal(resolveTheme(theme,true), "violet-night");
+  }
+  for (const theme of ["natural","dark","system","iris"]) {
+    assert.equal(preferredTheme({theme,onboarded:true}), theme);
+  }
+  assert.equal(resolveTheme("unknown",false), "violet");
+});
 
 function systemTheme(dark) {
   const listeners = new Set();

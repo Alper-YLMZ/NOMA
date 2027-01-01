@@ -71,6 +71,16 @@ PUBLIC_SCREENSHOTS = {
     "docs/images/noma-chat-0.8.3.png",
     "docs/images/noma-reasoning-0.8.3.png",
     "docs/images/noma-setup-0.8.3.png",
+    "docs/images/noma-chat-0.8.5-en.png",
+    "docs/images/noma-chat-0.8.5-fr.png",
+    "docs/images/noma-modes-0.8.5-en.png",
+    "docs/images/noma-modes-0.8.5-fr.png",
+    "docs/images/noma-settings-0.8.5-en.png",
+    "docs/images/noma-settings-0.8.5-fr.png",
+    "docs/images/noma-setup-0.8.5-en.png",
+    "docs/images/noma-setup-0.8.5-fr.png",
+    "docs/images/noma-studio-0.8.5-en.png",
+    "docs/images/noma-studio-0.8.5-fr.png",
 }
 PRIVATE_SUFFIXES = {
     ".exe",

@@ -11,12 +11,17 @@ import re
 
 def calculate_request(text):
     text = text.strip().rstrip(" ?!.")
+    if re.match(r"^(?:calculate|what is|how much is)\s+", text, re.I):
+        # A comma may denote a thousands separator. Leave ambiguous input to the model.
+        if "," in text:
+            return None
+        text = re.sub(r"^(?:calculate|what is|how much is)\s+", "", text, flags=re.I)
     text = re.sub(r"^(?:calcule|calculer|combien font|combien fait)\s+", "", text, flags=re.I)
     for words, operator in (
-        (r"multipli[ée] par|fois", "*"),
-        (r"divis[ée] par", "/"),
+        (r"multipli[ée] par|fois|times|multiplied by", "*"),
+        (r"divis[ée] par|divided by", "/"),
         (r"plus", "+"),
-        (r"moins", "-"),
+        (r"moins|minus", "-"),
     ):
         text = re.sub(r"\b(?:" + words + r")\b", operator, text, flags=re.I)
     text = (

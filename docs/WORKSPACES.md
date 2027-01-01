@@ -4,7 +4,7 @@
 
 Dans la zone de saisie, **Automatique** tient compte de la demande et du calibrage. Pour choisir vous-même, ouvrez le sélecteur. Utilisez les flèches pour naviguer, Entrée pour valider et Échap pour fermer sans modifier la sélection. Le brouillon reste en place. Les réglages permettent de consulter les modèles associés aux niveaux et de revenir aux recommandations.
 
-<img src="images/noma-reasoning-0.8.3.png" width="370" alt="Automatique, Instantané, Confort, Réfléchi et Approfondi, avec Réfléchi sélectionné">
+![Le sélecteur de réflexion dans la fenêtre de discussion de NOMA 0.8.5](images/noma-modes-0.8.5-fr.png)
 
 ## Web
 

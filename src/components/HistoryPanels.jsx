@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useState } from "react";
 import { api } from "../lib/api";
 
@@ -21,7 +22,7 @@ export function ChatEditor({ chat, folders, act, onClose, onDelete }) {
       }}
     >
       <label className="field-label" htmlFor="chat-title">
-        Nom de la discussion
+        {tr("Nom de la discussion", "Chat title")}
       </label>
       <input
         id="chat-title"
@@ -33,7 +34,7 @@ export function ChatEditor({ chat, folders, act, onClose, onDelete }) {
         autoFocus
       />
       <label className="field-label" htmlFor="chat-folder">
-        Dossier
+        {tr("Dossier", "Folder")}
       </label>
       <select
         className="api-input"
@@ -41,7 +42,7 @@ export function ChatEditor({ chat, folders, act, onClose, onDelete }) {
         value={folder}
         onChange={(e) => setFolder(e.target.value)}
       >
-        <option value="">Sans dossier</option>
+        <option value="">{tr("Sans dossier", "No folder")}</option>
         {folders.map((f) => (
           <option key={f.id} value={f.id}>
             {f.name}
@@ -54,7 +55,7 @@ export function ChatEditor({ chat, folders, act, onClose, onDelete }) {
           checked={pinned}
           onChange={(e) => setPinned(e.target.checked)}
         />
-        Épingler cette discussion
+        {tr("Épingler cette discussion", "Pin this chat")}
       </label>
       <div className="dialog-actions">
         <button
@@ -67,16 +68,16 @@ export function ChatEditor({ chat, folders, act, onClose, onDelete }) {
             })
           }
         >
-          Suggérer un titre
+          {tr("Suggérer un titre", "Suggest a title")}
         </button>
         <button type="button" className="text-button danger" onClick={onDelete}>
-          Supprimer
+          {tr("Supprimer", "Delete")}
         </button>
         <button type="button" className="secondary" onClick={onClose}>
-          Annuler
+          {tr("Annuler", "Cancel")}
         </button>
         <button className="primary" type="submit">
-          Enregistrer
+          {tr("Enregistrer", "Save")}
         </button>
       </div>
     </form>
@@ -96,7 +97,7 @@ export function FolderEditor({ folder, act, onClose }) {
       }}
     >
       <label className="field-label" htmlFor="folder-name">
-        Nom du dossier
+        {tr("Nom du dossier", "Folder name")}
       </label>
       <input
         id="folder-name"
@@ -108,7 +109,10 @@ export function FolderEditor({ folder, act, onClose }) {
         autoFocus
       />
       <p className="safety-note">
-        Supprimer un dossier laisse ses discussions dans « Sans dossier ».
+        {tr(
+          "Supprimer un dossier laisse ses discussions dans « Sans dossier ».",
+          "Chats in a deleted folder move to “No folder”.",
+        )}
       </p>
       <div className="dialog-actions">
         {folder && (
@@ -122,14 +126,14 @@ export function FolderEditor({ folder, act, onClose }) {
               })
             }
           >
-            Retirer le dossier
+            {tr("Retirer le dossier", "Remove folder")}
           </button>
         )}
         <button type="button" className="secondary" onClick={onClose}>
-          Annuler
+          {tr("Annuler", "Cancel")}
         </button>
         <button className="primary" type="submit">
-          Enregistrer
+          {tr("Enregistrer", "Save")}
         </button>
       </div>
     </form>
@@ -155,19 +159,28 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
   return (
     <>
       <p className="dialog-intro">
-        NOMA a analysé localement {plan.count} discussion
-        {plan.count > 1 ? "s" : ""}. Vous pouvez modifier sa proposition avant
-        tout déplacement.
-        {plan.unassigned > 0 && " Hors classement · " + plan.unassigned + "."}
+        {tr("NOMA a analysé localement ", "NOMA reviewed ")}
+        {plan.count}
+        {tr(" discussion", " chat")}
+        {plan.count > 1 ? "s" : ""}
+        {tr(
+          ". Vous pouvez modifier sa proposition avant tout déplacement.",
+          ". You can edit the suggestions before moving any chats.",
+        )}
+        {plan.unassigned > 0 &&
+          tr(" Hors classement · ", " Not grouped · ") + plan.unassigned + "."}
         {plan.limited
-          ? " Seules les 40 discussions les plus récentes hors dossiers manuels ont été examinées."
+          ? tr(
+              " Seules les 40 discussions les plus récentes hors dossiers manuels ont été examinées.",
+              " Only the 40 most recent chats outside manually created folders were reviewed.",
+            )
           : ""}
       </p>
       <div className="organization-groups">
         {groups.map((group, index) => (
           <section key={index}>
             <label className="field-label">
-              Nom du dossier
+              {tr("Nom du dossier", "Folder name")}
               <input
                 className="api-input"
                 maxLength={60}
@@ -178,14 +191,18 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
             <ul>
               {group.chats.map((id) => (
                 <li key={id}>
-                  {status.chats.find((c) => c.id === id)?.title || "Discussion"}
+                  {status.chats.find((c) => c.id === id)?.title ||
+                    tr("Discussion", "Chat")}
                   <button
                     type="button"
                     className="text-button"
                     onClick={() => exclude(index, id)}
-                    aria-label="Retirer cette discussion de la proposition"
+                    aria-label={tr(
+                      "Retirer cette discussion de la proposition",
+                      "Remove this chat from the suggestion",
+                    )}
                   >
-                    Retirer
+                    {tr("Retirer", "Remove")}
                   </button>
                 </li>
               ))}
@@ -195,7 +212,7 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
       </div>
       <div className="dialog-actions">
         <button className="secondary" onClick={onClose}>
-          Conserver mon rangement
+          {tr("Conserver mon rangement", "Keep current folders")}
         </button>
         <button
           className="primary"
@@ -213,11 +230,14 @@ export function OrganizationPanel({ plan, status, act, onClose }) {
             })
           }
         >
-          Appliquer ce classement
+          {tr("Appliquer ce classement", "Apply suggestions")}
         </button>
       </div>
       <p className="safety-note">
-        Vous pourrez annuler cette organisation depuis Réglages.
+        {tr(
+          "Vous pourrez annuler cette organisation depuis Réglages.",
+          "You can undo this in Settings.",
+        )}
       </p>
     </>
   );

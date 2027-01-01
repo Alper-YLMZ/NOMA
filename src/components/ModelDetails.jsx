@@ -1,21 +1,28 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { MODES } from "../lib/reasoningModes.js";
 
-const LABELS = MODES.filter((item) => item.id !== "auto").map(
-  ({ id, name }) => [id, name],
-);
 const gb = (bytes) =>
-  `${(bytes / 1024 ** 3).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
+  `${(bytes / 1024 ** 3).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${tr("Go", "GB")}`;
 
 export function ModelDetails({ status, act, busy }) {
+  const LABELS = MODES.filter((item) => item.id !== "auto").map(
+    ({ id, name }) => [id, name],
+  );
+
   const [drafts, setDrafts] = useState({});
   const profile = status.profile;
   if (!profile)
     return (
       <section className="settings-section">
-        <h3>Modèles de cet ordinateur</h3>
-        <p>Le benchmark déterminera les modèles adaptés à cette machine.</p>
+        <h3>{tr("Modèles de cet ordinateur", "Models for this computer")}</h3>
+        <p>
+          {tr(
+            "Le benchmark déterminera les modèles adaptés à cette machine.",
+            "The benchmark will identify suitable models for this computer.",
+          )}
+        </p>
       </section>
     );
   const main = profile.model;
@@ -39,30 +46,46 @@ export function ModelDetails({ status, act, busy }) {
   }
   return (
     <section className="settings-section model-details">
-      <h3>Les modèles de cet ordinateur</h3>
+      <h3>{tr("Les modèles de cet ordinateur", "Models on this computer")}</h3>
       <p>
-        Le calibrage reste le point de départ. Vous pouvez essayer un autre
-        modèle pour un niveau précis, puis revenir aux recommandations.
+        {tr(
+          "Le calibrage reste le point de départ. Vous pouvez essayer un autre modèle pour un niveau précis, puis revenir aux recommandations.",
+          "Start with the calibration results. You can try another model for any level, then restore the recommendations.",
+        )}
       </p>
       <div className="loaded-model">
         <span
           className={status.active_model ? "status-dot online" : "status-dot"}
         />
         <div>
-          <strong>{status.active_model?.name || "Aucun modèle chargé"}</strong>
+          <strong>
+            {status.active_model?.name ||
+              tr("Aucun modèle chargé", "No model loaded")}
+          </strong>
           <small>
             {status.active_model
-              ? `Actuellement en mémoire · ${status.active_model.backend.toUpperCase()}${status.active_model.vision ? " · photos" : ""}`
-              : "Chargement à votre prochaine question."}
+              ? `${tr("Actuellement en mémoire", "Currently loaded")} · ${status.active_model.backend.toUpperCase()}${status.active_model.vision ? " · photos" : ""}`
+              : tr(
+                  "Chargement à votre prochaine question.",
+                  "A model will load with your next question.",
+                )}
           </small>
         </div>
       </div>
       <dl className="mode-models">
         <div>
-          <dt>Automatique</dt>
+          <dt>{tr("Automatique", "Automatic")}</dt>
           <dd>
-            Choisit le niveau, puis son modèle
-            <small>Vos choix par niveau sont également respectés.</small>
+            {tr(
+              "Choisit le niveau, puis son modèle",
+              "Chooses a level, then a model",
+            )}
+            <small>
+              {tr(
+                "Vos choix par niveau sont également respectés.",
+                "Your choices for each level still apply.",
+              )}
+            </small>
           </dd>
         </div>
         {LABELS.map(([id, label]) => {
@@ -78,25 +101,41 @@ export function ModelDetails({ status, act, busy }) {
                 {name(key)}
                 <small>
                   {choices[id]
-                    ? "Votre choix · essai de fonctionnement terminé"
-                    : "Recommandation du calibrage"}
+                    ? tr(
+                        "Votre choix · essai de fonctionnement terminé",
+                        "Your choice · model tested successfully",
+                      )
+                    : tr(
+                        "Recommandation du calibrage",
+                        "Recommended by calibration",
+                      )}
                   {measured?.quality &&
-                    ` · ${measured.quality.passed}/${measured.quality.total} contrôles réussis`}
+                    ` · ${measured.quality.passed}/${measured.quality.total} ${tr("contrôles réussis", "checks passed")}`}
                 </small>
                 <small>
                   {id === "instant" || id === "comfort"
-                    ? "Réponse directe · raisonnement interne désactivé si pris en charge."
-                    : "Raisonnement interne activé si l’architecture le permet, sans plafond artificiel de sortie."}{" "}
+                    ? tr(
+                        "Réponse directe · raisonnement interne désactivé si pris en charge.",
+                        "Direct response · internal reasoning disabled where supported.",
+                      )
+                    : tr(
+                        "Raisonnement interne activé si l’architecture le permet, sans plafond artificiel de sortie.",
+                        "Internal reasoning enabled where supported, with no arbitrary output cap.",
+                      )}{" "}
                   {measured?.short_turn && (
                     <span>
-                      Échange court · {measured.short_turn.seconds.toFixed(2)} s
-                      jusqu’à la fin · premier texte en{" "}
+                      {tr("Échange court · ", "Short exchange · ")}
+                      {measured.short_turn.seconds.toFixed(2)}
+                      {tr(
+                        " s jusqu’à la fin · premier texte en",
+                        " s total · first text in",
+                      )}{" "}
                       {measured.short_turn.visible_seconds?.toFixed(2) ?? "—"}{" "}
                       s.{" "}
                     </span>
                   )}
                   {measured &&
-                    `Essai sur ${measured.backend.toUpperCase()} · ${measured.elapsed_seconds} s pour le protocole ${measured.depth === "quick" ? "direct" : "approfondi"}.`}
+                    `${tr("Essai sur", "Tested on")} ${measured.backend.toUpperCase()} · ${measured.elapsed_seconds} ${tr("s pour le protocole", "s ·")} ${measured.depth === "quick" ? "direct" : tr("approfondi", "extended")}.`}
                 </small>
               </dd>
             </div>
@@ -110,12 +149,17 @@ export function ModelDetails({ status, act, busy }) {
         )}
       </dl>
       <details className="model-customization">
-        <summary>Personnaliser les modèles par niveau</summary>
+        <summary>
+          {tr(
+            "Personnaliser les modèles par niveau",
+            "Customize models by level",
+          )}
+        </summary>
         <p>
-          Un fichier plus lourd peut être plus lent et ne garantit pas une
-          meilleure réponse. Seuls les modèles estimés compatibles avec la
-          mémoire disponible sont proposés. Chaque nouveau choix est téléchargé
-          si nécessaire, puis essayé avant activation.
+          {tr(
+            "Un fichier plus lourd peut être plus lent et ne garantit pas une meilleure réponse. Seuls les modèles estimés compatibles avec la mémoire disponible sont proposés. Chaque nouveau choix est téléchargé si nécessaire, puis essayé avant activation.",
+            "Larger models can be slower and may not give better answers. NOMA shows only models expected to fit in available memory. Each new selection is downloaded if needed and tested before use.",
+          )}
         </p>
         {LABELS.map(([id, label]) => {
           const value = drafts[id] ?? choices[id] ?? "";
@@ -130,17 +174,23 @@ export function ModelDetails({ status, act, busy }) {
                 disabled={blocked}
                 onChange={(e) => setDrafts({ ...drafts, [id]: e.target.value })}
               >
-                <option value="">Recommandation automatique</option>
+                <option value="">
+                  {tr("Recommandation automatique", "Automatic recommendation")}
+                </option>
                 {value && !selected && (
                   <option value={value} disabled>
-                    {name(value)} · mémoire actuellement insuffisante
+                    {name(value)}
+                    {tr(
+                      " · mémoire actuellement insuffisante",
+                      " · not enough memory right now",
+                    )}
                   </option>
                 )}
                 {options.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} · {gb(m.size)} · {m.relative}
-                    {m.thinking ? " · raisonnement" : ""}
-                    {m.installed ? " · présent" : ""}
+                    {m.thinking ? tr(" · raisonnement", " · reasoning") : ""}
+                    {m.installed ? tr(" · présent", " · installed") : ""}
                   </option>
                 ))}
               </select>
@@ -148,12 +198,16 @@ export function ModelDetails({ status, act, busy }) {
                 <small>
                   {selected.purpose} ·{" "}
                   {selected.installed
-                    ? "Fichier présent"
-                    : `${gb(selected.size)} à télécharger`}{" "}
-                  · RAM estimée : {gb(selected.memory_estimate)}
+                    ? tr("Fichier présent", "File available")
+                    : `${gb(selected.size)} ${tr("à télécharger", "to download")}`}{" "}
+                  {tr("· RAM estimée : ", "· estimated RAM ")}
+                  {gb(selected.memory_estimate)}
                   {observed
-                    ? ` · ${observed.quality.passed}/${observed.quality.total} contrôles (${{ extended: "approfondi", reasoning: "raisonnement", window: "contexte", quick: "rapide" }[observed.depth] || "rapide"}) · ${observed.elapsed_seconds} s au total · premier texte ${observed.first_token?.toFixed(2) ?? "indisponible"} s (${observed.backend})`
-                    : " · Mesure indisponible"}
+                    ? ` · ${observed.quality.passed}/${observed.quality.total} ${tr("contrôles", "checks")} (${{ extended: tr("approfondi", "extended"), reasoning: tr("raisonnement", "reasoning"), window: tr("contexte", "context"), quick: tr("rapide", "quick") }[observed.depth] || tr("rapide", "quick")}) · ${observed.elapsed_seconds} ${tr("s au total · premier texte", "s total · first text")} ${observed.first_token?.toFixed(2) ?? tr("indisponible", "unavailable")} s (${observed.backend})`
+                    : tr(
+                        " · Mesure indisponible",
+                        " · No measurement available",
+                      )}
                 </small>
               )}
               <button
@@ -165,7 +219,9 @@ export function ModelDetails({ status, act, busy }) {
                   )
                 }
               >
-                {value ? "Tester et utiliser" : "Rétablir la recommandation"}
+                {value
+                  ? tr("Tester et utiliser", "Test and use")
+                  : tr("Rétablir la recommandation", "Restore recommendation")}
               </button>
             </div>
           );
@@ -177,14 +233,18 @@ export function ModelDetails({ status, act, busy }) {
               className="text-button"
               onClick={() => act(() => api("cancel", {}))}
             >
-              Interrompre
+              {tr("Interrompre", "Stop")}
             </button>
           </div>
         )}
         {!status.job.active &&
           ["error", "cancelled"].includes(status.job.phase) && (
             <p role="alert">
-              {status.job.message} Le choix précédent est conservé.
+              {status.job.message}
+              {tr(
+                " Le choix précédent est conservé.",
+                " Your previous choice has been kept.",
+              )}
             </p>
           )}
         <button
@@ -197,14 +257,17 @@ export function ModelDetails({ status, act, busy }) {
             })
           }
         >
-          Revenir à toutes les recommandations
+          {tr(
+            "Revenir à toutes les recommandations",
+            "Restore all recommendations",
+          )}
         </button>
       </details>
       <p className="safety-note">
-        Les garde-fous de mémoire et de température restent actifs. En cas de
-        manque de mémoire, un repli annoncé peut utiliser le profil léger. Le
-        mode Approfondi ne rend pas un modèle infaillible, notamment en
-        mécanique ou en calcul.
+        {tr(
+          "Les garde-fous de mémoire et de température restent actifs. En cas de manque de mémoire, un repli annoncé peut utiliser le profil léger. Le mode Approfondi ne rend pas un modèle infaillible, notamment en mécanique ou en calcul.",
+          "Memory and temperature safeguards remain active. If memory runs low, NOMA may switch to a lighter profile and let you know. Even Deep mode can make mistakes, especially in mechanics and math.",
+        )}
       </p>
     </section>
   );

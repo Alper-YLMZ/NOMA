@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 function sourceUrl(value) {
   try {
     const url = new URL(value);
@@ -19,7 +20,10 @@ export function WebSources({ sources }) {
   return (
     <details className="web-sources">
       <summary>
-        Sources Web · {found.length} extrait{found.length === 1 ? "" : "s"}
+        {tr("Sources Web · ", "Web sources · ")}
+        {found.length}
+        {tr(" extrait", " excerpt")}
+        {found.length === 1 ? "" : "s"}
       </summary>
       <ol>
         {found.map(({ source, index, url }) => (

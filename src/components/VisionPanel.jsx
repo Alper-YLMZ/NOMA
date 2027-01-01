@@ -1,6 +1,7 @@
+import { tr, locale } from "../lib/i18n.js";
 import { api } from "../lib/api.js";
 const size = (value) =>
-  `${(value / 1024 ** 2).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} Mo`;
+  `${(value / 1024 ** 2).toLocaleString(locale(), { maximumFractionDigits: 0 })} ${tr("Mo", "MB")}`;
 
 export function VisionPanel({ status, act, busy }) {
   const storage = status.vision_storage;
@@ -8,38 +9,45 @@ export function VisionPanel({ status, act, busy }) {
   return (
     <section className="vision-panel">
       <p className="dialog-intro">
-        Décrivez une photo, lisez un schéma ou posez une question sur une image.
-        L’analyse se fait sur cet ordinateur, sans envoi à un service d’IA.
+        {tr(
+          "Décrivez une photo, lisez un schéma ou posez une question sur une image. L’analyse se fait sur cet ordinateur, sans envoi à un service d’IA.",
+          "Describe a photo, read a diagram or ask about an image. Analysis runs on this computer without sending the image to an AI service.",
+        )}
       </p>
       <div className="capability-state">
         <span className={`status-dot ${status.vision_ready ? "online" : ""}`} />
         <strong>
           {status.vision_ready
-            ? "Analyse d’images prête"
-            : "Complément visuel à préparer"}
+            ? tr("Analyse d’images prête", "Image analysis ready")
+            : tr("Complément visuel à préparer", "Vision add-on required")}
         </strong>
       </div>
       {storage ? (
         <>
           <dl className="settings-facts">
             <div>
-              <dt>Modèle adapté</dt>
+              <dt>{tr("Modèle adapté", "Compatible model")}</dt>
               <dd>{storage.model}</dd>
             </div>
             <div>
-              <dt>Complément visuel à télécharger</dt>
+              <dt>
+                {tr(
+                  "Complément visuel à télécharger",
+                  "Vision add-on download",
+                )}
+              </dt>
               <dd>{size(storage.projector_bytes)}</dd>
             </div>
             <div>
-              <dt>Modèle texte à télécharger</dt>
+              <dt>{tr("Modèle texte à télécharger", "Text model download")}</dt>
               <dd>{size(storage.model_bytes)}</dd>
             </div>
             <div>
-              <dt>Total restant à télécharger</dt>
+              <dt>{tr("Total restant à télécharger", "Remaining download")}</dt>
               <dd>{size(storage.total_bytes)}</dd>
             </div>
             <div>
-              <dt>Stockage disponible</dt>
+              <dt>{tr("Stockage disponible", "Available storage")}</dt>
               <dd>{size(storage.free_bytes)}</dd>
             </div>
           </dl>
@@ -52,7 +60,7 @@ export function VisionPanel({ status, act, busy }) {
                 className="text-button"
                 onClick={() => act(() => api("cancel", {}))}
               >
-                Interrompre la préparation
+                {tr("Interrompre la préparation", "Stop setup")}
               </button>
             </div>
           ) : (
@@ -73,29 +81,35 @@ export function VisionPanel({ status, act, busy }) {
               onClick={() => act(() => api("vision", {}))}
             >
               {job.phase === "error"
-                ? "Réessayer la préparation"
-                : "Préparer l’analyse d’images"}
+                ? tr("Réessayer la préparation", "Retry setup")
+                : tr("Préparer l’analyse d’images", "Set up image analysis")}
             </button>
           )}
           {storage.free_bytes < storage.total_bytes + 512 * 1024 ** 2 && (
             <p role="alert">
-              Libérez de l’espace pour le téléchargement et sa marge de
-              préparation de 512 Mo.
+              {tr(
+                "Libérez de l’espace pour le téléchargement et sa marge de préparation de 512 Mo.",
+                "Free up enough space for the download and a 512 MB setup buffer.",
+              )}
             </p>
           )}
           {status.vision_ready && (
             <details>
-              <summary>Retirer cette capacité</summary>
+              <summary>
+                {tr("Retirer cette capacité", "Remove image analysis")}
+              </summary>
               <p>
-                Le complément visuel sera supprimé. Les modèles texte partagés
-                et les conversations seront conservés.
+                {tr(
+                  "Le complément visuel sera supprimé. Les modèles texte partagés et les conversations seront conservés.",
+                  "The vision add-on will be removed. Shared text models and chats will be kept.",
+                )}
               </p>
               <button
                 className="text-button danger"
                 disabled={busy || job.active}
                 onClick={() => act(() => api("vision", { remove: true }))}
               >
-                Retirer le complément visuel (
+                {tr("Retirer le complément visuel (", "Remove vision add-on (")}
                 {size(storage.installed_projector_bytes)})
               </button>
             </details>
@@ -103,15 +117,17 @@ export function VisionPanel({ status, act, busy }) {
         </>
       ) : (
         <p className="notice">
-          Cette capacité demande un calibrage terminé, au moins 8 Go de RAM et
-          une marge de mémoire disponible. Elle reste facultative.
+          {tr(
+            "Cette capacité demande un calibrage terminé, au moins 8 Go de RAM et une marge de mémoire disponible. Elle reste facultative.",
+            "This optional feature needs a completed calibration, at least 8 GB of RAM and enough memory available.",
+          )}
         </p>
       )}
       <p className="safety-note">
-        PNG, JPEG et WebP · une image par message, réduite à 768 pixels. Seule
-        la plus récente est relue. L’analyse peut être lente ou erronée ; les
-        diagrammes complexes et le petit texte restent difficiles pour les
-        modèles compacts.
+        {tr(
+          "PNG, JPEG et WebP · une image par message, réduite à 768 pixels. Seule la plus récente est relue. L’analyse peut être lente ou erronée ; les diagrammes complexes et le petit texte restent difficiles pour les modèles compacts.",
+          "PNG, JPEG and WebP · one image per message, resized to 768 pixels. Only the latest image is read again. Analysis can be slow or inaccurate. Small text and complex diagrams are difficult for compact models.",
+        )}
       </p>
     </section>
   );

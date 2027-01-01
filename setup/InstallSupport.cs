@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 // Shared by the setup and uninstaller. All registrations are per Windows user.
 internal static class InstallSupport {
-    internal const string Version = "0.8.3";
+    internal const string Version = "0.8.5";
     internal const string ManifestName = "install-manifest.json";
     const uint ShellItemUpdated = 0x00002000;
     const uint ShellUnicodePath = 0x0005;
@@ -29,7 +29,7 @@ internal static class InstallSupport {
         string root = Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar);
         if (root.Length < 8 || root.Equals(Path.GetPathRoot(root).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
             || new DirectoryInfo(root).Name.Equals("Windows", StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Choisissez un sous-dossier dédié à NOMA.");
+            throw new Exception(UiLanguage.Pick("Choisissez un sous-dossier dédié à NOMA.", "Choose a dedicated subfolder for NOMA."));
         CheckLinks(root);
         return root;
     }
@@ -39,20 +39,47 @@ internal static class InstallSupport {
         for (string part = path; !String.IsNullOrEmpty(part); part = Path.GetDirectoryName(part)) {
             if ((Directory.Exists(part) || File.Exists(part))
                 && (File.GetAttributes(part) & FileAttributes.ReparsePoint) != 0)
-                throw new Exception("Ce chemin contient un lien de fichiers. Choisissez un dossier direct.");
+                throw new Exception(UiLanguage.Pick("Ce chemin contient un lien de fichiers. Choisissez un dossier direct.", "This path contains a symbolic link or junction. Choose a direct path."));
         }
     }
 
     internal static string OwnedPath(string root, string relative) {
-        if (Path.IsPathRooted(relative)) throw new Exception("Chemin de fichier interdit.");
+        if (Path.IsPathRooted(relative)) throw new Exception(UiLanguage.Pick("Chemin de fichier interdit.", "This file path is not allowed."));
         string path = Path.GetFullPath(Path.Combine(root, relative));
         if (!path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Chemin de fichier hors de l’installation.");
+            throw new Exception(UiLanguage.Pick("Chemin de fichier hors de l’installation.", "This file is outside the installation folder."));
         if (path.StartsWith(Path.Combine(root, "data") + "\\", StringComparison.OrdinalIgnoreCase)
             || path.Equals(Path.Combine(root, "data"), StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Les données personnelles ne font pas partie des fichiers du programme.");
+            throw new Exception(UiLanguage.Pick("Les données personnelles ne font pas partie des fichiers du programme.", "Personal data cannot be included in the program files."));
         CheckLinks(path);
         return path;
+    }
+
+    // The preference is not part of the payload. This runs as the final step
+    // of a successful interactive install, never while browsing or cancelling.
+    // Replacing a complete file avoids truncating an existing setting in-place.
+    internal static void SaveLanguage(string root, bool explicitlySelected) {
+        string data = Path.Combine(Root(root), "data");
+        string file = Path.Combine(data, UiLanguage.FileName);
+        CheckLinks(file);
+        if (!explicitlySelected && (UiLanguage.Choice == "system" || File.Exists(file))) return;
+        Directory.CreateDirectory(data);
+        CheckLinks(data);
+        string temp = Path.Combine(data, ".ui-language-" + Guid.NewGuid().ToString("N") + ".tmp");
+        byte[] content = Encoding.ASCII.GetBytes(UiLanguage.Choice);
+        bool created = false;
+        try {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                created = true;
+                stream.Write(content, 0, content.Length);
+            }
+            CheckLinks(file);
+            if (File.Exists(file)) File.Replace(temp, file, null);
+            else File.Move(temp, file);
+            created = false;
+        } finally {
+            if (created) File.Delete(temp);
+        }
     }
 
     internal static void RemoveData(string root) {
@@ -141,14 +168,14 @@ internal static class InstallSupport {
     internal static void EnsureStopped(string root, bool closeRunning) {
         if (!Running(root)) return;
         if (!closeRunning)
-            throw new Exception("NOMA fonctionne encore en arrière-plan. Supprimer son raccourci ne la ferme pas. Relancez le setup normalement pour lui demander de fermer NOMA.");
+            throw new Exception(UiLanguage.Pick("NOMA fonctionne encore en arrière-plan. Supprimer son raccourci ne la ferme pas. Relancez le setup normalement pour lui demander de fermer NOMA.", "NOMA is still running in the background. Removing a shortcut does not close it. Run the installer interactively to close NOMA."));
         try {
             var session = Json.Deserialize<Dictionary<string, object>>(
                 File.ReadAllText(Path.Combine(root, "data", "session.json")));
             var url = new Uri((string)session["url"]);
             if (url.Scheme != "http" || url.Host != "127.0.0.1" || url.AbsolutePath != "/"
                 || !String.IsNullOrEmpty(url.UserInfo) || !String.IsNullOrEmpty(url.Query))
-                throw new Exception("Adresse locale inattendue.");
+                throw new Exception(UiLanguage.Pick("Adresse locale inattendue.", "Unexpected local address."));
             var cookies = new CookieContainer();
             var hello = (HttpWebRequest)WebRequest.Create(url);
             hello.Proxy = null;
@@ -175,9 +202,9 @@ internal static class InstallSupport {
             // The .NET launcher exits just after Python releases its instance lock.
             Thread.Sleep(400);
         } catch (Exception exception) {
-            throw new Exception("Impossible de fermer NOMA proprement. Ouvrez NOMA puis Réglages > Quitter NOMA, et réessayez.\n\n" + exception.Message);
+            throw new Exception(UiLanguage.Pick("Impossible de fermer NOMA proprement. Ouvrez NOMA puis Réglages > Quitter NOMA, et réessayez.\n\n", "Unable to close NOMA safely. Open NOMA, choose Settings > Quit NOMA, then try again.\n\n") + exception.Message);
         }
-        if (Running(root)) throw new Exception("NOMA est encore en cours de fermeture. Réessayez dans quelques secondes.");
+        if (Running(root)) throw new Exception(UiLanguage.Pick("NOMA est encore en cours de fermeture. Réessayez dans quelques secondes.", "NOMA is still closing. Try again in a few seconds."));
     }
 
     internal static string StartMenu(string root) {
@@ -222,7 +249,7 @@ internal static class InstallSupport {
         linkType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Path.Combine(root, "NOMA.exe") + ",0" });
         linkType.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
         if (!String.Equals(ShortcutTarget(path), executable, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Le raccourci NOMA ne pointe pas vers l’installation choisie.");
+            throw new IOException(UiLanguage.Pick("Le raccourci NOMA ne pointe pas vers l’installation choisie.", "The NOMA shortcut does not point to the selected installation."));
         if(Path.GetFileName(executable).Equals("NOMA.exe",StringComparison.OrdinalIgnoreCase))SetAppIdentity(path);
         SHChangeNotify(ShellItemUpdated, ShellUnicodePath, path, IntPtr.Zero);
     }
@@ -249,7 +276,7 @@ internal static class InstallSupport {
         using (var key = Registry.CurrentUser.CreateSubKey(RegistryPath(root))) {
             key.SetValue("DisplayName", "NOMA");
             key.SetValue("DisplayVersion", Version);
-            key.SetValue("Publisher", "Projet NOMA");
+            key.SetValue("Publisher", UiLanguage.Pick("Projet NOMA", "NOMA Project"));
             key.SetValue("InstallLocation", root);
             key.SetValue("DisplayIcon", Path.Combine(root, "NOMA.exe") + ",0");
             key.SetValue("UninstallString", Quote(Path.Combine(root, "Uninstall.exe")));
@@ -291,7 +318,7 @@ internal static class InstallSupport {
         var destinations=new List<string>();
         foreach(string relative in owned) {
             destinations.Add(OwnedPath(root,relative));
-            if(!File.Exists(OwnedPath(staged,relative))) throw new Exception("Fichier de préparation absent : "+relative);
+            if(!File.Exists(OwnedPath(staged,relative))) throw new Exception(UiLanguage.Pick("Fichier de préparation absent : ", "Missing staged file: ")+relative);
         }
         var retired = new List<string>();
         var next = new HashSet<string>(owned, StringComparer.OrdinalIgnoreCase);
@@ -345,9 +372,9 @@ internal static class InstallSupport {
                 if(previousManifest!=null)File.WriteAllBytes(manifest,previousManifest);else if(File.Exists(manifest))File.Delete(manifest);
                 if(hadRegistry)using(var key=Registry.CurrentUser.CreateSubKey(RegistryPath(root))){foreach(string name in key.GetValueNames())key.DeleteValue(name);foreach(var item in registryValues)key.SetValue(item.Key,item.Value,registryKinds[item.Key]);}
                 else Registry.CurrentUser.DeleteSubKeyTree(RegistryPath(root),false);
-            }catch(Exception e){recovery.Add("Enregistrement Windows : "+e.Message);}
-            if(recovery.Count>0)throw new Exception("Échec de mise à jour. La restauration est incomplète ; conservez ce dossier : "+backup+"\n"+String.Join("\n",recovery),failure);
-            throw new RestoredException("La mise à jour a échoué. Les fichiers précédents et les données ont été conservés.\n"+failure.Message,failure);
+            }catch(Exception e){recovery.Add(UiLanguage.Pick("Enregistrement Windows : ", "Windows registration: ")+e.Message);}
+            if(recovery.Count>0)throw new Exception(UiLanguage.Pick("Échec de mise à jour. La restauration est incomplète ; conservez ce dossier : ", "The update failed and recovery is incomplete. Keep this folder: ")+backup+"\n"+String.Join("\n",recovery),failure);
+            throw new RestoredException(UiLanguage.Pick("La mise à jour a échoué. Les fichiers précédents et les données ont été conservés.\n", "The update failed. Your previous files and data have been preserved.\n")+failure.Message,failure);
         }
     }
 }

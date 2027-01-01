@@ -13,6 +13,8 @@ import psutil
 
 from .downloads import Cancelled, download
 from .calibration_progress import CalibrationProgress
+from .language import Language
+from .localization import localize_status
 from .studio_policy import sample_project, select_engine
 from .studio_activity import StudioActivity
 from .engine import Engine, EngineBusy, MODES
@@ -38,6 +40,7 @@ class Service:
     def __init__(self, data, resources):
         self.data = Path(data)
         self.data.mkdir(parents=True, exist_ok=True)
+        self.language = Language(self.data)
         self.catalogue = json.loads(
             (Path(resources) / "backend" / "catalogue.json").read_text(encoding="utf-8")
         )
@@ -172,10 +175,13 @@ class Service:
         companion = (
             companion_for(candidate, self.hardware, self.catalogue["models"]) if candidate else None
         )
-        return dict(
-            version="0.8.3",
+        language = self.language.choice
+        state = dict(
+            version="0.8.5",
             user_profile=self.engine.user_profile,
-            preferences=self.store.get("preferences", {"theme": "violet", "onboarded": False}),
+            preferences={**self.store.get("preferences", {"theme": "violet", "onboarded": False}),
+                         "language": language},
+            system_language=self.language.system,
             resources={
                 **self.monitor.state,
                 "cpu_limit": self.monitor.CPU_LIMIT,
@@ -236,6 +242,7 @@ class Service:
             ),
             vision_storage=self.vision_storage(),
         )
+        return localize_status(state)
 
     def vision_storage(self):
         candidate = (self.profile or {}).get("vision_model") or vision_candidate(
@@ -572,7 +579,7 @@ class Service:
         chat = self.store.chat(chat_id)
         if not chat:
             raise ValueError("Discussion introuvable.")
-        if not force and chat["title_source"] == "temporary" and chat["title"]=="Nouvelle discussion":
+        if not force and chat["title_source"] == "temporary" and chat["title"] in ("Nouvelle discussion", "New chat"):
             topic = provisional_title(chat["messages"])
             if topic:
                 self.store.label_temporary_chat(chat_id,topic)
@@ -604,12 +611,14 @@ class Service:
                 if not self.engine.model_spec or not self.engine.process or self.engine.process.poll() is not None:
                     return
                 answer = []
+                language = self.language.active
                 self.engine.stream(
-                    [{"role": "user", "content": title_prompt(chat["messages"])}],
+                    [{"role": "user", "content": title_prompt(chat["messages"], english=language == "en")}],
                     "instant",
                     lambda event, data: answer.append(data["text"]) if event == "token" else None,
                     benchmark=True,
                     max_tokens=48,
+                    policy=dict(MODES["instant"], language=language),
                 )
                 title = clean_title("".join(answer))
                 if title:
@@ -1232,7 +1241,8 @@ class Service:
                 stage = "web_search"
                 search_started = time.monotonic()
                 emit("status", {"message": "Recherche de sources sur le Web…"})
-                result = search(messages[-1]["content"], self.engine.cancel)
+                english = self.language.active == "en"
+                result = search(messages[-1]["content"], self.engine.cancel, english=english)
                 emit("sources", {"sources": result["sources"]})
                 if result.get("direct_answer"):
                     emit("model", {"name": result["direct_label"], "family": "Extraction Web"})
@@ -1245,7 +1255,7 @@ class Service:
                     )
                     emit("done", stats)
                     return stats
-                web_context = context(result)
+                web_context = context(result, english=english)
             mode = data["mode"]
             if mode == "auto":
                 mode, automatic_reason = conversation_effort(messages)
@@ -1339,6 +1349,9 @@ class Service:
                 {"name": model["name"], "family": model.get("family", "Qwen"), "reason": reason},
             )
             policy = limits(MODES[mode], self.monitor.state, self.hardware)
+            # Keep calibration and internal Studio protocols independent of UI preferences.
+            if not studio_model and getattr(self, "language", None):
+                policy["language"] = self.language.active
             if data["requested_mode"] == "auto" and mode == "reflect" and model.get("thinking"):
                 level_result = self.profile.get("levels", {}).get(mode, {})
                 speed = level_result.get("tokens_per_second") if level_result.get("model_id") == model["id"] else self.profile.get("tokens_per_second") if model["id"] == self.profile["model"]["id"] else None

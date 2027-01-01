@@ -1,3 +1,4 @@
+import { tr, locale } from "../lib/i18n.js";
 import {
   ArrowsClockwise,
   DownloadSimple,
@@ -7,7 +8,7 @@ import { api } from "../lib/api";
 import { ResourceReadings } from "./PerformancePanel";
 import { useEffect, useState } from "react";
 const gib = (value) =>
-  `${(value / 1024 ** 3).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
+  `${(value / 1024 ** 3).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${tr("Go", "GB")}`;
 
 export function MachinePanel({
   status,
@@ -49,40 +50,59 @@ export function MachinePanel({
           <ArrowsClockwise size={31} weight="light" />
         )}
         <div>
-          <h2>{ready ? "Votre ordinateur est prêt" : "Trouvons son rythme"}</h2>
+          <h2>
+            {ready
+              ? tr("Votre ordinateur est prêt", "Your computer is ready")
+              : tr("Trouvons son rythme", "Find the right balance")}
+          </h2>
           <p>
             {ready
-              ? "Le calibrage est terminé. Votre profil est enregistré."
-              : "Un court essai réel pour choisir le bon équilibre."}
+              ? tr(
+                  "Le calibrage est terminé. Votre profil est enregistré.",
+                  "Calibration is complete. Your profile has been saved.",
+                )
+              : tr(
+                  "Un court essai réel pour choisir le bon équilibre.",
+                  "A quick test with real prompts finds the right settings.",
+                )}
           </p>
         </div>
       </div>
       <dl className="hardware">
         <div>
-          <dt>Processeur</dt>
+          <dt>{tr("Processeur", "Processor")}</dt>
           <dd>{hw.cpu}</dd>
         </div>
         <div>
-          <dt>Mémoire vive</dt>
+          <dt>{tr("Mémoire vive", "Memory")}</dt>
           <dd>
             {gib(hw.ram)}
-            <span> · {gib(hw.available)} disponibles</span>
+            <span>
+              {" "}
+              · {gib(hw.available)}
+              {tr(" disponibles", " available")}
+            </span>
           </dd>
         </div>
         <div>
-          <dt>Carte graphique</dt>
+          <dt>{tr("Carte graphique", "Graphics card")}</dt>
           <dd>
             {hw.gpu.length
               ? hw.gpu
                   .map((g) => `${g.name}${g.vram ? ` · ${gib(g.vram)}` : ""}`)
                   .join(", ")
-              : "Profil processeur"}
+              : tr("Profil processeur", "CPU profile")}
           </dd>
         </div>
         {hw.battery && (
           <div>
-            <dt>Alimentation</dt>
-            <dd>Sur batterie · profil prudent</dd>
+            <dt>{tr("Alimentation", "Power source")}</dt>
+            <dd>
+              {tr(
+                "Sur batterie · profil prudent",
+                "On battery · conservative settings",
+              )}
+            </dd>
           </div>
         )}
       </dl>
@@ -90,22 +110,25 @@ export function MachinePanel({
       {ready && (
         <div className="profile-summary">
           <span className="eyebrow">
-            Profil validé le{" "}
+            {tr("Profil validé le", "Profile verified on")}{" "}
             {new Date(status.profile.calibrated_at * 1000).toLocaleDateString(
-              "fr-FR",
+              locale(),
             )}
           </span>
           <strong>
             {initial
-              ? "Un profil adapté à cet ordinateur"
+              ? tr(
+                  "Un profil adapté à cet ordinateur",
+                  "A profile for this computer",
+                )
               : status.profile.model.name}
           </strong>
           <p>
             {status.profile.backend !== "cpu"
-              ? "Accélération graphique"
-              : "Processeur"}{" "}
-            · {status.profile.tokens_per_second.toLocaleString("fr-FR")}{" "}
-            tokens/s sur le court essai
+              ? tr("Accélération graphique", "GPU acceleration")
+              : tr("Processeur", "Processor")}{" "}
+            · {status.profile.tokens_per_second.toLocaleString(locale())}{" "}
+            {tr("tokens/s sur le court essai", "tokens/s in the short test")}
           </p>
           {status.profile.levels && (
             <dl className="calibrated-modes">
@@ -119,21 +142,23 @@ export function MachinePanel({
                     {" · "}
                     {row.backend.toUpperCase()}
                     {row.tokens_per_second != null &&
-                      ` · ${row.tokens_per_second.toLocaleString("fr-FR")} t/s`}
+                      ` · ${row.tokens_per_second.toLocaleString(locale())} t/s`}
                   </dd>
                 </div>
               ))}
             </dl>
           )}
           <small>
-            Studio compare aussi le débit sur un projet et le temps de
-            chargement.
+            {tr(
+              "Studio compare aussi le débit sur un projet et le temps de chargement.",
+              "Studio also compares throughput on a project and model load times.",
+            )}
           </small>
         </div>
       )}
       {!job.active && (!ready || !initial) && (
         <fieldset className="calibration-selector">
-          <legend>Protocole de calibrage</legend>
+          <legend>{tr("Protocole de calibrage", "Calibration method")}</legend>
           <label>
             <input
               type="radio"
@@ -141,7 +166,7 @@ export function MachinePanel({
               checked={depth === "quick"}
               onChange={() => setDepth("quick")}
             />{" "}
-            Rapide · préparer la discussion
+            {tr("Rapide · préparer la discussion", "Quick · get ready to chat")}
           </label>
           <label>
             <input
@@ -150,7 +175,10 @@ export function MachinePanel({
               checked={depth === "full"}
               onChange={() => setDepth("full")}
             />{" "}
-            Complet · comparer les modèles admissibles
+            {tr(
+              "Complet · comparer les modèles admissibles",
+              "Full · compare compatible models",
+            )}
           </label>
           {depth === "full" && (
             <div role="status">
@@ -158,27 +186,51 @@ export function MachinePanel({
                 (plan ? (
                   <>
                     <strong>
-                      {plan.models.length} modèles · {plan.backends.join(" / ")}{" "}
-                      · {plan.exercises} exercices par couple modèle/moteur
+                      {plan.models.length}
+                      {tr(" modèles · ", " models · ")}
+                      {plan.backends.join(" / ")} · {plan.exercises}
+                      {tr(
+                        " exercices par couple modèle/moteur",
+                        " tasks per model and engine pair",
+                      )}
                     </strong>
                     <p>
-                      Téléchargements estimés {gib(plan.download_bytes)}. Espace
-                      libre {gib(plan.disk_free_bytes)} sur{" "}
-                      {gib(plan.disk_budget_bytes)} requis avec la réserve de
-                      décompression.
+                      {tr("Téléchargements estimés ", "Estimated download ")}
+                      {gib(plan.download_bytes)}
+                      {tr(". Espace libre ", ". Free space ")}
+                      {gib(plan.disk_free_bytes)}
+                      {tr(" sur", " of")} {gib(plan.disk_budget_bytes)}
+                      {tr(
+                        " requis avec la réserve de décompression.",
+                        " required, including space for extraction.",
+                      )}
                     </p>
                     <p>
                       {plan.estimated_seconds != null
-                        ? `Environ ${Math.ceil(plan.estimated_seconds / 60)} min de génération, estimation fondée sur les essais de ce PC.`
-                        : `Première mesure sur cette configuration. Budget maximal de calcul : ${Math.ceil(plan.max_test_seconds / 60)} min.`}{" "}
-                      Téléchargement et refroidissement en supplément.{" "}
-                      {plan.cached_protocols || 0} protocoles réutilisables.
-                      Relancer reprend les couples modèle et moteur déjà mesurés
-                      dans les mêmes conditions.
+                        ? tr(
+                            `Environ ${Math.ceil(plan.estimated_seconds / 60)} min de génération, estimation fondée sur les essais de ce PC.`,
+                            `About ${Math.ceil(plan.estimated_seconds / 60)} min of generation, based on tests on this computer.`,
+                          )
+                        : tr(
+                            `Première mesure sur cette configuration. Budget maximal de calcul : ${Math.ceil(plan.max_test_seconds / 60)} min.`,
+                            `First test on this configuration. Allow up to ${Math.ceil(plan.max_test_seconds / 60)} min of processing time.`,
+                          )}{" "}
+                      {tr(
+                        "Téléchargement et refroidissement en supplément.",
+                        "Downloads and cooling take extra time.",
+                      )}{" "}
+                      {plan.cached_protocols || 0}
+                      {tr(
+                        " protocoles réutilisables. Relancer reprend les couples modèle et moteur déjà mesurés dans les mêmes conditions.",
+                        " test results can be reused. Restarting keeps results measured under the same conditions for each model and engine pair.",
+                      )}
                     </p>
                   </>
                 ) : (
-                  "Lecture du catalogue et de l’espace disponible…"
+                  tr(
+                    "Lecture du catalogue et de l’espace disponible…",
+                    "Checking the catalog and free disk space…",
+                  )
                 ))}
             </div>
           )}
@@ -186,27 +238,35 @@ export function MachinePanel({
       )}
       {!ready && primary && depth === "quick" && (
         <div className="install-plan">
-          <span className="eyebrow">Préparation automatique</span>
+          <span className="eyebrow">
+            {tr("Préparation automatique", "Automatic setup")}
+          </span>
           <strong>
             {status.companion
-              ? "Deux profils complémentaires"
-              : "Un profil pour commencer"}
+              ? tr("Deux profils complémentaires", "Two complementary profiles")
+              : tr("Un profil pour commencer", "One profile to get started")}
           </strong>
           <p>
-            {gib(primary.size + (status.companion?.size || 0))} de fichiers au
-            maximum, plus le moteur.
+            {gib(primary.size + (status.companion?.size || 0))}
+            {tr(
+              " de fichiers au maximum, plus le moteur.",
+              " maximum download, plus the engine.",
+            )}
           </p>
           <small>
-            Les fichiers vérifiés sont réutilisés. NOMA chronomètre les réponses
-            courtes puis compare les modèles sur trois problèmes de
-            raisonnement.
+            {tr(
+              "Les fichiers vérifiés sont réutilisés. NOMA chronomètre les réponses courtes puis compare les modèles sur trois problèmes de raisonnement.",
+              "Verified files are reused. NOMA times short responses, then compares models on three reasoning tasks.",
+            )}
           </small>
         </div>
       )}
       {!primary && (
         <div className="error">
-          Il manque de la mémoire disponible. Fermez quelques applications puis
-          réessayez.
+          {tr(
+            "Il manque de la mémoire disponible. Fermez quelques applications puis réessayez.",
+            "There isn’t enough free memory. Close some apps and try again.",
+          )}
         </div>
       )}
       {job.active ? (
@@ -218,15 +278,19 @@ export function MachinePanel({
           {job.overall != null && (
             <div className="calibration-progress">
               <strong>
-                Étape {job.step} sur {job.steps} · {job.step_label}
+                {tr("Étape ", "Step ")}
+                {job.step}
+                {tr(" sur ", " of ")}
+                {job.steps} · {job.step_label}
               </strong>
               <progress
-                aria-label="Progression globale"
+                aria-label={tr("Progression globale", "Overall progress")}
                 value={job.overall}
                 max={100}
               />
               <small>
-                Ensemble du protocole · {job.overall.toLocaleString("fr-FR")} %
+                {tr("Ensemble du protocole · ", "Full test · ")}
+                {job.overall.toLocaleString(locale())} %
               </small>
             </div>
           )}
@@ -236,7 +300,7 @@ export function MachinePanel({
                 <small className="transfer-name">{job.model_file}</small>
               )}
               <progress
-                aria-label="Fichier en cours"
+                aria-label={tr("Fichier en cours", "Current file")}
                 value={job.progress}
                 max={100}
               />
@@ -244,22 +308,25 @@ export function MachinePanel({
                 {job.downloaded
                   ? `${gib(job.downloaded)} / ${gib(job.total)} · `
                   : ""}
-                {job.progress.toLocaleString("fr-FR")} %
+                {job.progress.toLocaleString(locale())} %
                 {job.remaining_seconds != null && (
                   <>
                     {" "}
-                    · environ{" "}
+                    {tr("· environ", "· about")}{" "}
                     {job.remaining_seconds > 60
                       ? Math.ceil(job.remaining_seconds / 60) + " min"
                       : job.remaining_seconds + " s"}{" "}
-                    pour ce fichier
+                    {tr("pour ce fichier", "for this file")}
                   </>
                 )}
               </small>
             </>
           ) : job.exercise ? (
             <progress
-              aria-label="Avancement du protocole en cours"
+              aria-label={tr(
+                "Avancement du protocole en cours",
+                "Current test progress",
+              )}
               value={job.progress}
               max={100}
             />
@@ -270,7 +337,7 @@ export function MachinePanel({
             className="secondary"
             onClick={() => act(() => api("cancel", {}))}
           >
-            Interrompre
+            {tr("Interrompre", "Stop")}
           </button>
         </div>
       ) : (
@@ -286,7 +353,7 @@ export function MachinePanel({
           <div className="dialog-actions">
             {ready && onContinue && (
               <button className="primary" onClick={onContinue}>
-                Commencer à discuter
+                {tr("Commencer à discuter", "Start chatting")}
               </button>
             )}
             {(!ready || !initial) && (
@@ -307,16 +374,19 @@ export function MachinePanel({
                 ) : (
                   <DownloadSimple size={18} />
                 )}{" "}
-                {ready ? "Recalibrer" : "Lancer le benchmark"}
+                {ready
+                  ? tr("Recalibrer", "Recalibrate")
+                  : tr("Lancer le benchmark", "Run benchmark")}
               </button>
             )}
           </div>
         </>
       )}
       <p className="safety-note">
-        Aucun pilote ni réglage système modifié. Les essais sont courts et vous
-        pouvez les arrêter. Une connexion sert au téléchargement initial ; les
-        réponses fonctionnent ensuite hors ligne.
+        {tr(
+          "Aucun pilote ni réglage système modifié. Les essais sont courts et vous pouvez les arrêter. Une connexion sert au téléchargement initial ; les réponses fonctionnent ensuite hors ligne.",
+          "No drivers or system settings are changed. You can stop the tests at any time. The initial download requires internet. After that, you can chat offline.",
+        )}
       </p>
     </>
   );

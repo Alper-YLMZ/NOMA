@@ -9,6 +9,7 @@ import threading
 from urllib.parse import parse_qs, urlparse
 
 from .downloads import Cancelled
+from .localization import localize_event, localize_reply
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -61,6 +62,9 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def reply(self, body, code=200):
+        language = getattr(self.server.service, "language", None)
+        if language and language.active == "en":
+            body = localize_reply(urlparse(self.path).path, body, code)
         encoded = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -168,6 +172,20 @@ class Handler(BaseHTTPRequestHandler):
         if not path.is_relative_to(self.server.static) or not path.is_file():
             return self.reply({"error": "Fichier introuvable."}, 404)
         content = path.read_bytes()
+        if path == self.server.static / "index.html":
+            language = getattr(self.server.service, "language", None)
+            if language:
+                # Expose only whitelisted locale codes. No inline script or CSP exception.
+                choice = language.choice
+                active = language.system if choice == "system" else choice
+                prefix = (
+                    f'<html lang="{active}" data-ui-language="{choice}" '
+                    f'data-system-language="{language.system}"'
+                ).encode("ascii")
+                for tag in (b'<html lang="fr"', b'<html lang="en"'):
+                    if tag in content:
+                        content = content.replace(tag, prefix, 1)
+                        break
         self.send_response(200)
         # Windows registry associations can report JavaScript modules as text/plain.
         content_type = (
@@ -198,6 +216,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Requête invalide.")
             route = urlparse(self.path).path
             service = self.server.service
+            if route == "/api/language":
+                if set(data) != {"language"}:
+                    raise ValueError("Langue d’interface invalide.")
+                return self.reply(service.language.save(data["language"]))
             if route == "/api/disk-usage":
                 from .space import manage
                 return self.reply(manage(service, data))
@@ -434,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
                 service.engine.cancel.set()
                 return self.reply({"ok": True})
             if route == "/api/chats":
-                return self.reply(service.store.save_chat(data))
+                return self.reply(service.store.save_chat(data, language=service.language.active))
             if route == "/api/edit-chat":
                 service.store.edit_chat(str(data["id"]), data)
                 return self.reply({"ok": True})
@@ -480,6 +502,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
 
                 def emit(event, payload):
+                    if event not in ("token", "revision") and service.language.active == "en":
+                        payload = localize_event(event, payload)
                     self.wfile.write(
                         f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
                     )

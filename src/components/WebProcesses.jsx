@@ -1,5 +1,7 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useState, useEffect, useImperativeHandle, useRef } from "react";
 import { api } from "../lib/api.js";
+import { studioLabel } from "../lib/studioMessages.js";
 export function WebProcesses({ project, onInspect, commandRef, disabled }) {
   const sequence = useRef(0);
   const entries = Object.keys(project.files)
@@ -39,7 +41,12 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
   }, [project.id]);
   async function act(action, selected = entry) {
     if (busy && !(action === "web-stop" && busy === "web-start")) {
-      throw new Error("Une opération serveur est déjà en cours.");
+      throw new Error(
+        tr(
+          "Une opération serveur est déjà en cours.",
+          "A server operation is already in progress.",
+        ),
+      );
     }
     const ticket = ++sequence.current;
     setBusy(action);
@@ -48,13 +55,24 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
       if (action === "web-start") {
         if (disabled)
           throw new Error(
-            "Terminez vos modifications avant de lancer le serveur.",
+            tr(
+              "Terminez vos modifications avant de lancer le serveur.",
+              "Finish editing before starting the server.",
+            ),
           );
         if (!selected || !entries.includes(selected))
-          throw new Error("Choisissez une application HTML ou Flask.");
+          throw new Error(
+            tr(
+              "Choisissez une application HTML ou Flask.",
+              "Choose an HTML or Flask app.",
+            ),
+          );
         if (selected.endsWith(".py") && status?.pack?.download_bytes)
           throw new Error(
-            "Téléchargez le pack Flask avec le bouton du serveur avant de lancer l’application.",
+            tr(
+              "Téléchargez le pack Flask avec le bouton du serveur avant de lancer l’application.",
+              "Use the server button to download the Flask package before starting the app.",
+            ),
           );
         setPicked(selected);
       }
@@ -65,19 +83,27 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
         entry: selected,
         confirmed: true,
       });
-      if (ticket !== sequence.current) return "Lancement annulé.";
+      if (ticket !== sequence.current)
+        return tr("Lancement annulé.", "Launch cancelled.");
       if (current.pack) setStatus(current);
       if (action === "web-start")
         return (
-          "Serveur local prêt · " +
+          tr("Serveur local prêt · ", "Local server ready · ") +
           selected +
           " · " +
           new URL(current.url).host +
-          "\nOuvrez-le avec « open » et arrêtez-le avec « stop »."
+          tr(
+            "\nOuvrez-le avec « open » et arrêtez-le avec « stop ».",
+            "\nUse “open” to launch the preview and “stop” to stop the server.",
+          )
         );
       if (action === "web-open")
-        return "Ouverture dans le navigateur demandée.";
-      if (action === "web-stop") return "Serveur arrêté.";
+        return tr(
+          "Ouverture dans le navigateur demandée.",
+          "Requested to open in your browser.",
+        );
+      if (action === "web-stop")
+        return tr("Serveur arrêté.", "Server stopped.");
     } catch (e) {
       if (ticket === sequence.current) setError(e.message);
       throw e;
@@ -95,10 +121,10 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
   const missing = status?.pack?.download_bytes;
   return (
     <section className="studio-web">
-      <h4>Serveur local</h4>
+      <h4>{tr("Serveur local", "Local server")}</h4>
       <div className="row-actions">
         <select
-          aria-label="Point d’entrée du serveur"
+          aria-label={tr("Point d’entrée du serveur", "Server entry point")}
           value={entry}
           onChange={(e) => setPicked(e.target.value)}
           disabled={!!busy || !!starting || !!status?.url}
@@ -113,7 +139,12 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
             disabled={!!busy || project.access === "read"}
             onClick={button("web-pack")}
           >
-            Télécharger le pack Flask · {(missing / 1048576).toFixed(1)} Mio
+            {tr("Télécharger le pack Flask ·", "Download Flask package ·")}{" "}
+            {(missing / 1048576).toLocaleString(locale(), {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            })}{" "}
+            {tr("Mio", "MiB")}
           </button>
         ) : (
           !status?.url &&
@@ -129,7 +160,7 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
               }
               onClick={button("web-start")}
             >
-              Lancer le serveur
+              {tr("Lancer le serveur", "Start server")}
             </button>
           )
         )}
@@ -139,7 +170,7 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
             disabled={!!busy}
             onClick={button("web-open")}
           >
-            Ouvrir dans le navigateur
+            {tr("Ouvrir dans le navigateur", "Open in browser")}
           </button>
         )}
         {(status?.url || starting) && (
@@ -148,33 +179,44 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
             disabled={busy === "web-stop"}
             onClick={button("web-stop")}
           >
-            Arrêter le serveur
+            {tr("Arrêter le serveur", "Stop server")}
           </button>
         )}
       </div>
       {busy && (
         <p role="status">
           {busy === "web-pack"
-            ? "Téléchargement et vérification…"
-            : "Opération en cours…"}
+            ? tr(
+                "Téléchargement et vérification…",
+                "Downloading and verifying…",
+              )
+            : tr("Opération en cours…", "Working…")}
         </p>
       )}
       {status?.url && (
-        <p>Accessible sur cet ordinateur · {new URL(status.url).host}</p>
+        <p>
+          {tr(
+            "Accessible sur cet ordinateur ·",
+            "Available on this computer ·",
+          )}{" "}
+          {new URL(status.url).host}
+        </p>
       )}
       {status?.issues?.length > 0 && (
         <div className="batch-checks">
-          <strong>Signalements du navigateur</strong>
+          <strong>{tr("Signalements du navigateur", "Browser reports")}</strong>
           <small>
-            Uniquement dans cet aperçu. Vérifiez le fichier avant de le
-            modifier.
+            {tr(
+              "Uniquement dans cet aperçu. Vérifiez le fichier avant de le modifier.",
+              "These reports apply to this preview only. Check the file before editing it.",
+            )}
           </small>
           {status.issues.map((issue, i) => (
             <div className="row-actions" key={i}>
               <span>
-                {issue.message}
+                {studioLabel(issue.message)}
                 {issue.path ? " · " + issue.path : ""}
-                {issue.line ? " · ligne " + issue.line : ""}
+                {issue.line ? tr(" · ligne ", " · line ") + issue.line : ""}
               </span>
               {issue.path && Object.hasOwn(project.files, issue.path) && (
                 <button
@@ -182,7 +224,7 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
                   type="button"
                   onClick={() => onInspect(issue)}
                 >
-                  Voir le fichier
+                  {tr("Voir le fichier", "View file")}
                 </button>
               )}
             </div>
@@ -191,7 +233,7 @@ export function WebProcesses({ project, onInspect, commandRef, disabled }) {
       )}
       {!!status?.logs?.length && (
         <details>
-          <summary>Journal du serveur</summary>
+          <summary>{tr("Journal du serveur", "Server log")}</summary>
           <pre>{status.logs.join("\n")}</pre>
         </details>
       )}

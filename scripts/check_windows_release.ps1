@@ -17,7 +17,7 @@ if (!$PurgeData) {
     $layout = Join-Path $scratch ('noma-setup-layout-' + [Guid]::NewGuid().ToString('N') + '.exe')
     try {
         $manifest = Join-Path $repoRoot 'setup/app.manifest'
-        & $compiler /nologo /target:exe "/out:$layout" "/win32manifest:$manifest" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll (Join-Path $repoRoot 'tests/SetupLayoutTests.cs')
+        & $compiler /nologo /codepage:65001 /target:exe "/out:$layout" "/win32manifest:$manifest" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll (Join-Path $repoRoot 'tests/SetupLayoutTests.cs')
         if ($LASTEXITCODE -ne 0) { throw 'Could not compile installer layout checks.' }
         & $layout $setup
         if ($LASTEXITCODE -ne 0) { throw 'Installer layout checks failed.' }
@@ -32,6 +32,7 @@ if ($PreviousSetupPath) {
     if ($old.ExitCode -ne 0) { throw 'Previous test installation failed.' }
     $data = Join-Path $target 'data'
     New-Item -ItemType Directory -Force -Path $data | Out-Null
+    [IO.File]::WriteAllText((Join-Path $data 'ui-language.txt'), 'en', [Text.Encoding]::ASCII)
     & (Join-Path $target 'runtime/python.exe') -c "from pathlib import Path; import sys; from backend.storage import Storage; from backend.studio import Studio; p=Path(sys.argv[1]); s=Storage(p/'noma.sqlite3'); s.save_chat({'messages':[{'role':'user','content':'Migration fixture'}]}); s.set('usage','documents'); Studio(p/'studio.sqlite3').create('Migration fixture'); (p/'models').mkdir(exist_ok=True); (p/'models'/'fixture.gguf').write_bytes(b'NOMA fixture')" $data
     if ($LASTEXITCODE -ne 0) { throw 'Could not seed previous data.' }
 }
@@ -81,6 +82,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Installed first-run or shutdown check failed.' }
 
     if ($PreviousSetupPath) {
+        if ([IO.File]::ReadAllText((Join-Path $target 'data/ui-language.txt')) -cne 'en') {
+            throw 'The Windows update did not preserve the UI language.'
+        }
         & (Join-Path $target 'runtime/python.exe') -c "from pathlib import Path; import sys; from backend.storage import Storage; from backend.studio import Studio; p=Path(sys.argv[1]); s=Storage(p/'noma.sqlite3'); assert s.get('usage')=='documents'; assert s.chat(s.chats()[0]['id'])['messages'][0]['content']=='Migration fixture'; assert Studio(p/'studio.sqlite3').list()[0]['title']=='Migration fixture'; assert (p/'models'/'fixture.gguf').read_bytes()==b'NOMA fixture'" (Join-Path $target 'data')
         if ($LASTEXITCODE -ne 0) { throw 'Previous data did not survive the upgrade.' }
     }

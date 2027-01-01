@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // The guest receives source strings, an in-memory module loader and a text sink.
 // No host objects, system environment, browser bindings or file handles are shared.
 export function executeProject(
@@ -28,7 +29,10 @@ function startProject(module, files, entry, write, deadline) {
   output.dispose();
   runtime.setModuleLoader((name) => {
     if (!Object.hasOwn(files, name) || !/\.(?:m?js)$/i.test(name))
-      throw new Error("Module absent du projet : " + name);
+      throw new Error(
+        tr("Module absent du projet : ", "Module not found in this project: ") +
+          name,
+      );
     return files[name];
   });
   function evaluate(source, name, type) {
@@ -37,7 +41,8 @@ function startProject(module, files, entry, write, deadline) {
       const message = context.getProp(result.error, "message");
       try {
         throw new Error(
-          context.getString(message).slice(0, 1000) || "Échec JavaScript",
+          context.getString(message).slice(0, 1000) ||
+            tr("Échec JavaScript", "JavaScript error"),
         );
       } finally {
         message.dispose();
@@ -55,22 +60,33 @@ function startProject(module, files, entry, write, deadline) {
   try {
     evaluate(
       `globalThis.console = Object.freeze({log: (...v) => __print(v.map(String).join(" ").slice(0,1500)), error: (...v) => __print(v.map(String).join(" ").slice(0,1500))});
-      globalThis.assert = (condition, message = "Assertion échouée") => { if (!condition) throw new Error(String(message)); };`,
+      globalThis.assert = (condition, message = ${JSON.stringify(tr("Assertion échouée", "Assertion failed"))}) => { if (!condition) throw new Error(String(message)); };`,
       "studio",
       "global",
     ).dispose();
     moduleResult = evaluate(files[entry], entry, "module");
     while (runtime.hasPendingJob()) {
-      if (Date.now() >= deadline) throw new Error("Temps de calcul atteint.");
+      if (Date.now() >= deadline)
+        throw new Error(tr("Temps de calcul atteint.", "Time limit reached."));
       const jobs = runtime.executePendingJobs(16);
       if (jobs.error) {
         jobs.error.dispose();
-        throw new Error("Erreur dans une tâche asynchrone.");
+        throw new Error(
+          tr(
+            "Erreur dans une tâche asynchrone.",
+            "Error in an asynchronous task.",
+          ),
+        );
       }
     }
     const state = context.getPromiseState(moduleResult);
     if (state.type === "pending")
-      throw new Error("Le module attend une opération indisponible.");
+      throw new Error(
+        tr(
+          "Le module attend une opération indisponible.",
+          "The module is waiting for an unavailable operation.",
+        ),
+      );
     if (state.type === "rejected") {
       const error = context.dump(state.error);
       state.error.dispose();
@@ -108,7 +124,12 @@ export function openGame(module, source) {
   );
   try {
     if (guest.evaluate("typeof globalThis.studioGame", 60) !== "function")
-      throw new Error("Le jeu doit définir globalThis.studioGame.");
+      throw new Error(
+        tr(
+          "Le jeu doit définir globalThis.studioGame.",
+          "The game must define globalThis.studioGame.",
+        ),
+      );
     return {
       close: guest.close,
       frame(keys) {
@@ -141,7 +162,12 @@ export function openGame(module, source) {
               cell[2] < 6,
           )
         )
-          throw new Error("Le jeu a renvoyé une grille invalide.");
+          throw new Error(
+            tr(
+              "Le jeu a renvoyé une grille invalide.",
+              "The game returned an invalid grid.",
+            ),
+          );
         return {
           cells: scene.cells,
           width,

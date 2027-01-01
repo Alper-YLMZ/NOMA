@@ -1,3 +1,4 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useEffect, useState } from "react";
 import {
   CheckCircle,
@@ -7,28 +8,15 @@ import {
   ArrowClockwise,
 } from "@phosphor-icons/react";
 import { api } from "../lib/api.js";
+import {
+  evidenceLocation,
+  findingText,
+  reviewReason,
+  studioLabel,
+} from "../lib/studioMessages.js";
 import { Markdown } from "./Markdown.jsx";
 
-const number = (value) => value.toLocaleString("fr-FR");
-const labelFor = {
-  accept: "Avis favorable",
-  revise: "Révision demandée",
-  inconclusive: "Avis indéterminé",
-};
-const blockNames = {
-  gallery: "Galerie",
-  inquiry: "Contact",
-  records: "Registre",
-  tasks: "Échéances",
-  time: "Interventions",
-  backup: "Sauvegarde",
-  levels: "Stock",
-  delimited: "CSV",
-  formulas: "Calculs",
-  pathfinder: "Jeu de grille",
-  slots: "Réservations",
-};
-
+const number = (value) => value.toLocaleString(locale());
 export function ComponentsChoice({ checked, onChange, disabled }) {
   return (
     <label className="studio-composition">
@@ -39,11 +27,20 @@ export function ComponentsChoice({ checked, onChange, disabled }) {
         onChange={(e) => onChange(e.target.checked)}
       />
       <span>
-        Utiliser les composants locaux compatibles
+        {tr(
+          "Utiliser les composants locaux compatibles",
+          "Use compatible local components",
+        )}
         <small>
           {checked
-            ? "Le modèle peut assembler des modules prêts à l’emploi et en rédiger les contenus. Les sources restent modifiables."
-            : "Le modèle rédigera chaque fichier. Cette option peut prendre plus de temps."}
+            ? tr(
+                "Le modèle peut assembler des modules prêts à l’emploi et en rédiger les contenus. Les sources restent modifiables.",
+                "The model can combine ready-made modules and write their content. You can edit the source files.",
+              )
+            : tr(
+                "Le modèle rédigera chaque fichier. Cette option peut prendre plus de temps.",
+                "The model will write each file from scratch. This can take longer.",
+              )}
         </small>
       </span>
     </label>
@@ -66,12 +63,20 @@ function DraftFiles({ draft }) {
   const current = items.includes(picked) ? picked : items[0];
   return (
     <details>
-      <summary>Consulter la demande et les fichiers enregistrés</summary>
+      <summary>
+        {tr(
+          "Consulter la demande et les fichiers enregistrés",
+          "View the request and saved files",
+        )}
+      </summary>
       <p>{draft.task}</p>
       {items.length > 0 && (
         <>
           <select
-            aria-label="Fichier enregistré dans le brouillon"
+            aria-label={tr(
+              "Fichier enregistré dans le brouillon",
+              "File saved in draft",
+            )}
             value={current}
             onChange={(event) => setPicked(event.target.value)}
           >
@@ -84,7 +89,9 @@ function DraftFiles({ draft }) {
       )}
       {draft.partial && (
         <>
-          <p>Copie incomplète · {draft.partial.path}</p>
+          <p>
+            {tr("Copie incomplète ·", "Incomplete copy ·")} {draft.partial.path}
+          </p>
           <pre>{draft.partial.text}</pre>
         </>
       )}
@@ -139,17 +146,26 @@ export function StudioActivity({
     const step = progress?.step;
     const total = progress?.total;
     return (
-      <section className="studio-activity" aria-label="Travail en cours">
+      <section
+        className="studio-activity"
+        aria-label={tr("Travail en cours", "Work in progress")}
+      >
         <div className="batch-heading">
           <div className="batch-copy">
             <strong role="status">
-              {progress?.phase || "Préparation locale"}
-              {step > 0 && total ? " · " + step + " sur " + total : ""}
+              {progress?.phase || tr("Préparation locale", "Preparing locally")}
+              {step > 0 && total
+                ? " · " + step + tr(" sur ", " of ") + total
+                : ""}
             </strong>
             <span>
               {[progress?.model, progress?.backend?.toUpperCase(), current]
                 .filter(Boolean)
-                .join(" · ") || "Ouverture de la copie de travail"}
+                .join(" · ") ||
+                tr(
+                  "Ouverture de la copie de travail",
+                  "Opening the working copy",
+                )}
             </span>
           </div>
           {progress && (
@@ -168,33 +184,48 @@ export function StudioActivity({
             onClick={() => onStop(progress?.id)}
           >
             <Stop weight="fill" size={14} />{" "}
-            {progress?.stopping ? "Arrêt en cours" : "Arrêter la tâche"}
+            {progress?.stopping
+              ? tr("Arrêt en cours", "Stopping")
+              : tr("Arrêter la tâche", "Stop task")}
           </button>
         </div>
         {total > 0 && step > 0 ? (
           <progress
-            aria-label="Étapes terminées"
+            aria-label={tr("Étapes terminées", "Completed steps")}
             max={total}
             value={step - 1}
           />
         ) : (
-          <progress aria-label="Traitement en cours" />
+          <progress aria-label={tr("Traitement en cours", "Processing")} />
         )}
         <small>
           {offline
-            ? "Suivi temporairement indisponible."
+            ? tr(
+                "Suivi temporairement indisponible.",
+                "Progress temporarily unavailable.",
+              )
             : [
                 progress?.message,
-                progress?.attempt > 1 && "essai " + progress.attempt,
+                progress?.attempt > 1 &&
+                  tr("essai ", "attempt ") + progress.attempt,
                 progress?.characters > 0 &&
-                  number(progress.characters) + " caractères reçus",
+                  number(progress.characters) +
+                    tr(" caractères reçus", " characters received"),
               ]
                 .filter(Boolean)
                 .join(" · ")}
         </small>
         {!!progress?.files?.length && (
           <details>
-            <summary>{progress.files.length} fichier(s) · Détails</summary>
+            <summary>
+              {progress.files.length}{" "}
+              {tr(
+                "fichier(s) · Détails",
+                progress.files.length === 1
+                  ? "file · Details"
+                  : "files · Details",
+              )}
+            </summary>
             <p>{progress.files.join(" · ")}</p>
             {progress.reason && <small>{progress.reason}</small>}
           </details>
@@ -208,13 +239,18 @@ export function StudioActivity({
     (project.proposal?.id ?? null) === draft.previous;
   const n = Object.keys(draft.files).length;
   return (
-    <section className="studio-activity" aria-label="Brouillon de création">
+    <section
+      className="studio-activity"
+      aria-label={tr("Brouillon de création", "Project draft")}
+    >
       <div className="batch-heading">
         <div className="batch-copy">
-          <strong>Brouillon enregistré</strong>
+          <strong>{tr("Brouillon enregistré", "Draft saved")}</strong>
           <span>
-            {n} fichier(s) prêt(s)
-            {draft.partial && " · " + draft.partial.path + " à reprendre"}
+            {n}{" "}
+            {tr("fichier(s) prêt(s)", n === 1 ? "file ready" : "files ready")}
+            {draft.partial &&
+              " · " + draft.partial.path + tr(" à reprendre", " to resume")}
           </span>
         </div>
         <button
@@ -223,7 +259,7 @@ export function StudioActivity({
           disabled={!!pending}
           onClick={onDiscard}
         >
-          Écarter
+          {tr("Écarter", "Discard")}
         </button>
         <button
           type="button"
@@ -231,13 +267,16 @@ export function StudioActivity({
           disabled={!canResume || !fresh || !!pending}
           onClick={onResume}
         >
-          <ArrowClockwise size={16} /> Reprendre la création
+          <ArrowClockwise size={16} />{" "}
+          {tr("Reprendre la création", "Resume creation")}
         </button>
       </div>
       {!fresh && (
         <p>
-          La copie a changé depuis ce brouillon. Ses fichiers restent
-          consultables.
+          {tr(
+            "La copie a changé depuis ce brouillon. Ses fichiers restent consultables.",
+            "The working copy has changed since this draft was saved. You can still view the draft files.",
+          )}
         </p>
       )}
       <DraftFiles draft={draft} />
@@ -246,14 +285,44 @@ export function StudioActivity({
 }
 
 export function ProposalStatus({ proposal }) {
+  const labelFor = {
+    accept: tr("Avis favorable", "Approved"),
+    revise: tr("Révision demandée", "Changes requested"),
+    inconclusive: tr("Avis indéterminé", "Inconclusive"),
+  };
+  const blockNames = {
+    gallery: tr("Galerie", "Gallery"),
+    inquiry: "Contact",
+    records: tr("Registre", "Records"),
+    tasks: tr("Échéances", "Deadlines"),
+    time: tr("Interventions", "Work logs"),
+    backup: tr("Sauvegarde", "Backup"),
+    levels: tr("Stock", "Inventory"),
+    delimited: "CSV",
+    formulas: tr("Calculs", "Calculations"),
+    pathfinder: tr("Jeu de grille", "Grid game"),
+    slots: tr("Réservations", "Bookings"),
+  };
+
   const { checks, review } = proposal;
   const findings = checks?.findings || [];
+  const blocker = findings.find((item) => item.severity === "error");
+  const reason =
+    blocker &&
+    review?.reason ===
+      "Contrôle du projet · " + blocker.path + " · " + blocker.message
+      ? tr("Contrôle du projet · ", "Project check · ") +
+        blocker.path +
+        " · " +
+        findingText(blocker)
+      : reviewReason(review);
   return (
     <>
       <div className="batch-heading">
-        <h3>Vérification croisée</h3>
+        <h3>{tr("Vérification croisée", "Cross-check")}</h3>
         <small>
-          Auteur · {proposal.author || "Ancienne proposition"}
+          {tr("Auteur ·", "Author ·")}{" "}
+          {proposal.author || tr("Ancienne proposition", "Earlier proposal")}
           {checks?.engine && " · " + checks.engine.toUpperCase()}
         </small>
       </div>
@@ -265,37 +334,55 @@ export function ProposalStatus({ proposal }) {
       )}
       {checks && (
         <div className="batch-checks">
-          <strong>Contrôle statique · aucun programme exécuté</strong>
+          <strong>
+            {tr(
+              "Contrôle statique · aucun programme exécuté",
+              "Static checks · no code executed",
+            )}
+          </strong>
           {Object.entries(checks.sources_separated || {}).map(
             ([file, items]) => (
               <small key={file}>
-                {file} · page assemblée à partir des fichiers séparés. Éléments
-                intégrés écartés : {items.join(", ")}.
+                {file}{" "}
+                {tr(
+                  "· page assemblée à partir des fichiers séparés. Éléments intégrés écartés :",
+                  "· page assembled from separate files. Skipped inline elements:",
+                )}{" "}
+                {items.map(studioLabel).join(", ")}.
               </small>
             ),
           )}
           {findings.length ? (
             findings.map((f, i) => (
               <p key={i} className={f.severity === "error" ? "error" : ""}>
-                {f.severity === "error" ? "Erreur" : "À vérifier"} · {f.path}
-                {f.line > 0 && " (" + f.line + ")"} · {f.message}
+                {f.severity === "error"
+                  ? tr("Erreur", "Error")
+                  : tr("À vérifier", "Needs review")}{" "}
+                · {f.path}
+                {f.line > 0 && " (" + f.line + ")"} · {findingText(f)}
               </p>
             ))
           ) : (
             <small>
-              Aucune incohérence repérée par les règles disponibles. Lancez les
-              tests avant utilisation.
+              {tr(
+                "Aucune incohérence repérée par les règles disponibles. Lancez les tests avant utilisation.",
+                "The available checks found no issues. Run the tests before using the project.",
+              )}
             </small>
           )}
           {checks.outstanding?.length > 0 && (
             <details>
               <summary>
-                À traiter dans les autres fichiers · {checks.outstanding.length}
+                {tr(
+                  "À traiter dans les autres fichiers ·",
+                  "Issues in other files ·",
+                )}{" "}
+                {checks.outstanding.length}
               </summary>
               {checks.outstanding.map((f, i) => (
                 <p key={i}>
                   {f.path}
-                  {f.line > 0 && " (" + f.line + ")"} · {f.message}
+                  {f.line > 0 && " (" + f.line + ")"} · {findingText(f)}
                 </p>
               ))}
             </details>
@@ -308,20 +395,28 @@ export function ProposalStatus({ proposal }) {
             {review.verdict === "accept" && <CheckCircle size={18} />}{" "}
             {labelFor[review.verdict]} · {review.name} · {review.seconds} s
           </strong>
-          <Markdown text={review.reason} />
+          <Markdown text={reason} />
           {(review.votes || [review]).map((v) => (
             <details key={v.model}>
               <summary>
                 {v.name} · {labelFor[v.verdict]}
-                {v.batches?.length && " · " + v.batches.length + " lot(s)"}
+                {v.batches?.length &&
+                  " · " +
+                    v.batches.length +
+                    tr(
+                      " lot(s)",
+                      v.batches.length === 1 ? " batch" : " batches",
+                    )}
               </summary>
               {(v.batches || [v]).map((batch, i) => (
                 <div key={i} className="batch-evidence">
                   <strong>
                     {batch.files?.join(" · ")} {labelFor[batch.verdict]}
                   </strong>
-                  <Markdown text={batch.reason} />
-                  {batch.check && <code>{batch.check}</code>}
+                  <Markdown
+                    text={batch === review ? reason : reviewReason(batch)}
+                  />
+                  {batch.check && <code>{evidenceLocation(batch.check)}</code>}
                 </div>
               ))}
             </details>

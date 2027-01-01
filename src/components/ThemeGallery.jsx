@@ -1,5 +1,6 @@
+import { tr } from "../lib/i18n.js";
 import { useEffect, useState } from "react";
-import { THEMES, resolveTheme } from "../lib/theme.js";
+import { themeOptions, resolveTheme } from "../lib/theme.js";
 
 export function ThemeGallery({ value, onChange }) {
   const [dark, setDark] = useState(
@@ -13,12 +14,13 @@ export function ThemeGallery({ value, onChange }) {
   }, []);
   return (
     <fieldset className="theme-gallery">
-      <legend>Thème</legend>
-      {THEMES.map(([id, name]) => (
+      <legend>{tr("Thème", "Theme")}</legend>
+      {themeOptions().map(([id, name]) => (
         <label key={id} className="theme-card">
           <input
             type="radio"
             name="theme"
+            value={id}
             checked={id === value}
             onChange={() => onChange(id)}
           />

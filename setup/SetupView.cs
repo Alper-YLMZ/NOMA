@@ -31,11 +31,18 @@ partial class NomaSetup {
     readonly Label status = Caption("", true);
     readonly Label percent = Caption("", false);
     readonly Surface pathField = new Surface();
-    readonly TextBox directory = new TextBox { Name="directory", BorderStyle=BorderStyle.None, AccessibleName="Dossier d’installation", TabIndex=0 };
-    readonly CheckBox shortcut = new CheckBox { Name="shortcut", Text="Créer un raccourci sur le Bureau", Checked=true, TabIndex=2 };
-    readonly Command browse = new Command { Name="browse", Text="Parcourir…", TabIndex=1 };
+    readonly TextBox directory = new TextBox { Name="directory", BorderStyle=BorderStyle.None, TabIndex=0 };
+    readonly CheckBox shortcut = new CheckBox { Name="shortcut", Checked=true, TabIndex=2 };
+    readonly Command browse = new Command { Name="browse", TabIndex=1 };
     readonly Command secondary = new Command { Name="secondary", TabIndex=3, Quiet=true };
     readonly Command install = new Command { Name="install", TabIndex=4, Primary=true };
+    readonly ComboBox language = new ComboBox {
+        Name="language", DropDownStyle=ComboBoxStyle.DropDownList, TabIndex=5,
+        FlatStyle=HighContrast ? FlatStyle.Standard : FlatStyle.Flat, BackColor=Paper, ForeColor=Ink,
+        DrawMode=HighContrast ? DrawMode.Normal : DrawMode.OwnerDrawFixed
+    };
+    static readonly string[] LanguageCodes = { "system", "en", "fr" };
+    bool languageChanged;
     readonly List<Font> fonts = new List<Font>();
     readonly Bitmap mark;
     readonly string initialPath;
@@ -58,9 +65,28 @@ partial class NomaSetup {
     NomaSetup(string path) {
         initialPath = path;
         existing = File.Exists(Path.Combine(path, InstallSupport.ManifestName)) && File.Exists(Path.Combine(path, "NOMA.exe"));
+        UiLanguage.Load(Path.Combine(path, "data"));
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
-        Text = existing ? "Mise à jour de NOMA" : "Installation de NOMA";
+        language.Items.AddRange(new[] {
+            UiLanguage.SystemLanguage == "fr" ? "Windows · Français" : "Windows · English", "English", "Français"
+        });
+        language.SelectedIndex = Array.IndexOf(LanguageCodes, UiLanguage.Choice);
+        language.DrawItem += PaintLanguage;
+        language.Enter += (s,e) => sheet.Invalidate();
+        language.Leave += (s,e) => sheet.Invalidate();
+        // Keep the native dropdown and keyboard handling. The parent already
+        // paints a focus border around both the globe and the selection.
+        language.SizeChanged += (s,e) => {
+            if (!HighContrast && language.Width > 4 && language.Height > 4)
+                language.Region = new Region(Rectangle.Inflate(language.ClientRectangle, -2, -2));
+        };
+        language.SelectedIndexChanged += (s,e) => {
+            if (working || language.SelectedIndex < 0) return;
+            languageChanged = true;
+            UiLanguage.Select(LanguageCodes[language.SelectedIndex]);
+            RefreshLabels(null);
+        };
         var assembly = Assembly.GetExecutingAssembly();
         Icon = Icon.ExtractAssociatedIcon(assembly.Location);
         using (var stream = assembly.GetManifestResourceStream("NomaMark"))
@@ -78,7 +104,7 @@ partial class NomaSetup {
         pathField.Paint += PaintPath;
         banner.Controls.AddRange(new Control[]{wordmark,version,heading,description});
         banner.Paint += PaintBanner;
-        sheet.Controls.AddRange(new Control[] {banner, first, detail, second, status, percent, pathField, browse, shortcut, secondary, install});
+        sheet.Controls.AddRange(new Control[] {banner, first, detail, second, status, percent, pathField, browse, shortcut, secondary, install, language});
         sheet.Paint += PaintDetails;
         // Stretch horizontally. The viewport should only ever scroll vertically.
         sheet.Dock = DockStyle.Top;
@@ -106,13 +132,14 @@ partial class NomaSetup {
     }
 
     void OptionsChanged() {
-        install.Text = Updating ? "Mettre à jour" : "Installer NOMA";
+        Text = Updating ? UiLanguage.Pick("Mise à jour de NOMA", "Update NOMA") : UiLanguage.Pick("Installation de NOMA", "Install NOMA");
+        install.Text = Updating ? UiLanguage.Pick("Mettre à jour", "Update") : UiLanguage.Pick("Installer NOMA", "Install NOMA");
         description.Text = Updating
-            ? "Conservez le dossier actuel pour retrouver vos données."
-            : "Choisissez où installer NOMA sur ce PC.";
+            ? UiLanguage.Pick("Conservez le dossier actuel pour retrouver vos données.", "Keep the current folder to continue using your data.")
+            : UiLanguage.Pick("Choisissez où installer NOMA sur ce PC.", "Choose where to install NOMA on this PC.");
         status.Text = Updating
-            ? "Vos discussions, projets et modèles seront conservés."
-            : "L’installation est réservée à votre compte Windows.";
+            ? UiLanguage.Pick("Vos discussions, projets et modèles seront conservés.", "Your chats, projects and models will be kept.")
+            : UiLanguage.Pick("L’installation est réservée à votre compte Windows.", "NOMA will be installed for your Windows account only.");
         Arrange();
     }
 
@@ -124,59 +151,72 @@ partial class NomaSetup {
         pathField.Visible = browse.Visible = shortcut.Visible = options;
         detail.Visible = second.Visible = overview;
         percent.Visible = busy;
+        language.Visible = next == Page.Welcome || options;
         install.Visible = !busy;
         secondary.Enabled = true;
-        secondary.Text = options ? "Retour" : next == Page.Done ? "Fermer" : "Annuler";
         AcceptButton = busy ? null : install;
         CancelButton = secondary;
         secondary.DialogResult = DialogResult.None;
-        if (next == Page.Welcome) {
-            heading.Text = existing ? "Mettre NOMA à jour" : "Bienvenue dans NOMA";
-            description.Text = existing ? "Installez la nouvelle version sur cet ordinateur."
-                : "Écrivez, explorez et développez en local.";
-            first.Text = existing ? "Votre espace est préservé" : "Adapté à votre ordinateur";
-            detail.Text = existing ? "Retrouvez vos discussions, vos projets et vos modèles."
-                : "NOMA teste et sélectionne les modèles adaptés à votre PC.";
-            second.Text = existing ? "Contrôle d’intégrité" : "Vos échanges restent sur ce PC";
-            status.Text = existing ? "NOMA vérifie les fichiers avant de remplacer la version installée."
-                : "Une fois les modèles téléchargés, discutez hors connexion.";
-            install.Text = "Continuer";
-        } else if (options) {
-            heading.Text = "Options d’installation";
-            first.Text = "Dossier d’installation";
-            OptionsChanged();
-            if (notice != null) status.Text = notice;
-        } else if (busy) {
-            heading.Text = Updating ? "Mise à jour en cours" : "Installation en cours";
-            description.Text = "Gardez cette fenêtre ouverte.";
-            ProgressChanged(0, "Vérification de l’archive…");
-        } else {
-            heading.Text = Updating ? "NOMA est à jour" : "NOMA est installée";
-            description.Text = "La version " + InstallSupport.Version + " est prête à être utilisée.";
-            first.Text = Updating ? "Reprenez votre travail" : "Personnalisez votre espace";
-            detail.Text = Updating ? "Vos données sont restées dans leur dossier d’origine."
-                : "Choisissez un thème et lancez le calibrage au premier démarrage.";
-            second.Text = "Retrouvez NOMA";
-            status.Text = shortcut.Checked ? "Ouvrez NOMA depuis le Bureau ou le menu Démarrer."
-                : "Ouvrez NOMA depuis le menu Démarrer.";
-            install.Text = "Ouvrir NOMA";
-        }
-        Arrange();
+        RefreshLabels(notice);
         if (Visible) {
             (busy ? secondary : install).Focus();
             viewport.AutoScrollPosition = Point.Empty;
         }
     }
 
+    // Keep the path, checkbox, current page and keyboard focus when switching.
+    void RefreshLabels(string notice) {
+        Text = (page == Page.Welcome ? existing : Updating)
+            ? UiLanguage.Pick("Mise à jour de NOMA", "Update NOMA") : UiLanguage.Pick("Installation de NOMA", "Install NOMA");
+        language.AccessibleName = UiLanguage.Pick("Langue de NOMA", "NOMA language");
+        directory.AccessibleName = UiLanguage.Pick("Dossier d’installation", "Installation folder");
+        browse.Text = UiLanguage.Pick("Parcourir…", "Browse…");
+        shortcut.Text = UiLanguage.Pick("Créer un raccourci sur le Bureau", "Create a desktop shortcut");
+        secondary.Text = page == Page.Options ? UiLanguage.Pick("Retour", "Back")
+            : page == Page.Done ? UiLanguage.Pick("Fermer", "Close") : UiLanguage.Pick("Annuler", "Cancel");
+        if (page == Page.Welcome) {
+            heading.Text = existing ? UiLanguage.Pick("Mettre NOMA à jour", "Update NOMA") : UiLanguage.Pick("Bienvenue dans NOMA", "Welcome to NOMA");
+            description.Text = existing ? UiLanguage.Pick("Installez la nouvelle version sur cet ordinateur.", "Install the latest version on this computer.")
+                : UiLanguage.Pick("Écrivez, explorez et développez en local.", "Write, explore and code locally.");
+            first.Text = existing ? UiLanguage.Pick("Votre espace est préservé", "Keep your workspace") : UiLanguage.Pick("Adapté à votre ordinateur", "Tuned to your computer");
+            detail.Text = existing ? UiLanguage.Pick("Retrouvez vos discussions, vos projets et vos modèles.", "Pick up where you left off with your chats, projects and models.")
+                : UiLanguage.Pick("NOMA teste et sélectionne les modèles adaptés à votre PC.", "NOMA tests and selects models that work well on your PC.");
+            second.Text = existing ? UiLanguage.Pick("Contrôle d’intégrité", "File integrity check") : UiLanguage.Pick("Vos échanges restent sur ce PC", "Your chats stay on this PC");
+            status.Text = existing ? UiLanguage.Pick("NOMA vérifie les fichiers avant de remplacer la version installée.", "NOMA checks the files before replacing the installed version.")
+                : UiLanguage.Pick("Une fois les modèles téléchargés, discutez hors connexion.", "Once your models are downloaded, you can chat offline.");
+            install.Text = UiLanguage.Pick("Continuer", "Continue");
+        } else if (page == Page.Options) {
+            heading.Text = UiLanguage.Pick("Options d’installation", "Installation options");
+            first.Text = UiLanguage.Pick("Dossier d’installation", "Installation folder");
+            OptionsChanged();
+            if (notice != null) status.Text = notice;
+        } else if (page == Page.Installing) {
+            heading.Text = Updating ? UiLanguage.Pick("Mise à jour en cours", "Updating NOMA") : UiLanguage.Pick("Installation en cours", "Installing NOMA");
+            description.Text = UiLanguage.Pick("Gardez cette fenêtre ouverte.", "Keep this window open.");
+            ProgressChanged(0, UiLanguage.Pick("Vérification de l’archive…", "Checking the archive…"));
+        } else {
+            heading.Text = Updating ? UiLanguage.Pick("NOMA est à jour", "NOMA is up to date") : UiLanguage.Pick("NOMA est installée", "NOMA is installed");
+            description.Text = String.Format(UiLanguage.Pick("La version {0} est prête à être utilisée.", "Version {0} is ready to use."), InstallSupport.Version);
+            first.Text = Updating ? UiLanguage.Pick("Reprenez votre travail", "Pick up where you left off") : UiLanguage.Pick("Personnalisez votre espace", "Make it yours");
+            detail.Text = Updating ? UiLanguage.Pick("Vos données sont restées dans leur dossier d’origine.", "Your data is still in its original folder.")
+                : UiLanguage.Pick("Choisissez un thème et lancez le calibrage au premier démarrage.", "Choose a theme and run calibration the first time you open NOMA.");
+            second.Text = UiLanguage.Pick("Retrouvez NOMA", "Where to find NOMA");
+            status.Text = shortcut.Checked ? UiLanguage.Pick("Ouvrez NOMA depuis le Bureau ou le menu Démarrer.", "Open NOMA from your desktop or the Start menu.")
+                : UiLanguage.Pick("Ouvrez NOMA depuis le menu Démarrer.", "Open NOMA from the Start menu.");
+            install.Text = UiLanguage.Pick("Ouvrir NOMA", "Open NOMA");
+        }
+        Arrange();
+    }
+
     void ProgressChanged(int value, string message) {
         amount = Math.Max(0, Math.Min(100, value));
         commitStarted = amount >= 75;
         secondary.Enabled = !commitStarted;
-        percent.Text = amount + " %";
-        first.Text = amount < 5 ? "Vérification de l’archive" : amount < 75 ? "Préparation des fichiers"
-            : amount < 97 ? "Installation des fichiers" : "Finalisation";
+        percent.Text = amount + UiLanguage.Pick(" %", "%");
+        first.Text = amount < 5 ? UiLanguage.Pick("Vérification de l’archive", "Checking the archive") : amount < 75 ? UiLanguage.Pick("Préparation des fichiers", "Preparing files")
+            : amount < 97 ? UiLanguage.Pick("Installation des fichiers", "Installing files") : UiLanguage.Pick("Finalisation", "Finishing up");
         status.Text = message;
-        if (commitStarted) description.Text = "NOMA finalise les fichiers et les raccourcis.";
+        if (commitStarted) description.Text = UiLanguage.Pick("NOMA finalise les fichiers et les raccourcis.", "NOMA is finishing the installation and creating shortcuts.");
         Arrange();
     }
 
@@ -201,7 +241,8 @@ partial class NomaSetup {
         heading.Font = Face(29, true);
         first.Font = second.Font = percent.Font = emphasis;
         description.Font = detail.Font = status.Font = shortcut.Font = body;
-        directory.Font = Face(14);
+        language.Font = directory.Font = Face(14);
+        if (!HighContrast) language.ItemHeight = Math.Max(Px(24), language.Font.Height + Px(5));
         foreach (var command in new[] { browse, secondary, install }) {
             command.Font = Face(15, true);
             command.ScaleFactor = scale;
@@ -274,12 +315,16 @@ partial class NomaSetup {
                 y = Place(second,x,y+Px(22),w-x-pad) + Px(3);
                 y = Place(status,x,y,w-x-pad);
             }
-            int footer = Px(85);
-            footerY = Math.Max(y + Px(26), viewport.ClientSize.Height - footer);
             int end = w - pad;
             int preferred = Math.Max(Px(142), TextRenderer.MeasureText(install.Text,install.Font).Width + Px(54));
             int main = Math.Min(preferred, full - Px(94));
-            install.SetBounds(end-main,footerY+Px(19),main,Px(46));
+            int comboWidth = TextRenderer.MeasureText((string)language.Items[0],language.Font).Width + Px(35);
+            int spacing = (page == Page.Welcome || page == Page.Options) && full < comboWidth + main + Px(165) ? Px(53) : 0;
+            int footer = Px(85) + spacing;
+            footerY = Math.Max(y + Px(26), viewport.ClientSize.Height - footer);
+            language.SetBounds(pad + Px(37), footerY + Px(42) - language.PreferredHeight/2,
+                Math.Min(full - Px(46), comboWidth), language.PreferredHeight);
+            install.SetBounds(end-main,footerY+Px(19)+spacing,main,Px(46));
             secondary.SetBounds((page == Page.Installing ? end : install.Left-Px(6))-Px(88),install.Top,Px(88),install.Height);
             sheet.Height = footerY+footer;
             sheet.Invalidate();
@@ -339,10 +384,30 @@ partial class NomaSetup {
             scale * (directory.Focused ? 2f : 1f))) g.DrawPath(pen,path);
     }
 
+    void PaintLanguage(object sender, DrawItemEventArgs e) {
+        if (e.Index < 0) return;
+        bool selected = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+        using (var fill = new SolidBrush(selected ? Accent : Paper))
+            e.Graphics.FillRectangle(fill, e.Bounds);
+        TextRenderer.DrawText(e.Graphics, (string)language.Items[e.Index], language.Font, e.Bounds,
+            selected ? Paper : Ink, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+    }
+
     void PaintDetails(object sender, PaintEventArgs e) {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var line = new Pen(Rule,scale)) g.DrawLine(line,0,footerY,sheet.Width,footerY);
+        if (language.Visible) {
+            int cx = language.Left - Px(16), cy = language.Top + language.Height/2;
+            using (var outline = Rounded(new RectangleF(language.Left-Px(36),cy-Px(20),language.Width+Px(44),Px(40)),Px(9)))
+            using (var pen = new Pen(language.Focused ? Accent : HighContrast ? Ink : Color.FromArgb(201,193,211),
+                scale * (language.Focused ? 2f : 1f))) g.DrawPath(pen,outline);
+            using (var pen = new Pen(HighContrast ? Ink : Accent,1.35f*scale)) {
+                g.DrawEllipse(pen,cx-Px(8),cy-Px(8),Px(16),Px(16));
+                g.DrawEllipse(pen,cx-Px(4),cy-Px(8),Px(8),Px(16));
+                g.DrawLine(pen,cx-Px(8),cy,cx+Px(8),cy);
+            }
+        }
         if (page == Page.Installing) {
             var bar = new RectangleF(first.Left, first.Bottom + Px(13), percent.Right-first.Left, Px(8));
             using (var track = Rounded(bar,Px(4)))
@@ -389,6 +454,8 @@ partial class NomaSetup {
         internal Command() {
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
+            BackColor = Paper;
+            UseVisualStyleBackColor = false;
             Cursor = Cursors.Hand;
             UseMnemonic = false;
             DoubleBuffered = true;
@@ -401,6 +468,9 @@ partial class NomaSetup {
             var g = e.Graphics;
             float k = ScaleFactor;
             if (HighContrast) { base.OnPaint(e); return; }
+            // Flat buttons can reuse a native buffer after navigation or hover.
+            // Repaint the full rectangle, including the pixels outside the round corners.
+            g.Clear(Parent == null ? Paper : Parent.BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Color bg = Primary ? pressed ? Color.FromArgb(65,40,89) : hover ? Color.FromArgb(82,51,110) : Accent
                 : pressed ? Rule : hover ? Color.FromArgb(246,242,250) : Paper;

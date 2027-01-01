@@ -1,3 +1,4 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useState } from "react";
 import {
   Plus,
@@ -41,14 +42,14 @@ export function Sidebar({
     folders.some((folder) => folder.id === filter)
       ? filter
       : "all";
-  const query = search.trim().toLocaleLowerCase("fr");
+  const query = search.trim().toLocaleLowerCase(locale());
   const chats = allChats.filter(
     (chat) =>
       (activeFilter === "all" ||
         (activeFilter === "loose"
           ? !chat.folder
           : chat.folder === activeFilter)) &&
-      chat.title.toLocaleLowerCase("fr").includes(query),
+      chat.title.toLocaleLowerCase(locale()).includes(query),
   );
   function row(chat) {
     return (
@@ -68,7 +69,7 @@ export function Sidebar({
         </button>
         <button
           className="chat-menu icon-button"
-          aria-label={`Options pour ${chat.title}`}
+          aria-label={`${tr("Options pour", "Options for")} ${chat.title}`}
           disabled={busy}
           onClick={() => onEdit(chat)}
         >
@@ -89,10 +90,12 @@ export function Sidebar({
           className="collapse-button icon-button"
           aria-label={
             collapsed
-              ? "Déplier la barre latérale"
-              : "Réduire la barre latérale"
+              ? tr("Déplier la barre latérale", "Expand sidebar")
+              : tr("Réduire la barre latérale", "Collapse sidebar")
           }
-          title={collapsed ? "Déplier" : "Réduire"}
+          title={
+            collapsed ? tr("Déplier", "Expand") : tr("Réduire", "Collapse")
+          }
           aria-expanded={!collapsed}
           aria-controls="sidebar-library"
           onClick={() => setCollapsed(!collapsed)}
@@ -104,22 +107,25 @@ export function Sidebar({
         className="new-chat"
         onClick={newChat}
         disabled={busy}
-        aria-label="Nouvelle discussion"
-        title="Nouvelle discussion"
+        aria-label={tr("Nouvelle discussion", "New chat")}
+        title={tr("Nouvelle discussion", "New chat")}
       >
         <Plus size={21} />
-        <span>Nouvelle discussion</span>
+        <span>{tr("Nouvelle discussion", "New chat")}</span>
       </button>
-      <nav className="workspace-links" aria-label="Espaces NOMA">
+      <nav
+        className="workspace-links"
+        aria-label={tr("Espaces NOMA", "NOMA workspaces")}
+      >
         <button
           className="text-button"
-          aria-label="Rédaction de documents"
+          aria-label={tr("Rédaction de documents", "Document editor")}
           aria-current={panel === "documents" ? "page" : undefined}
-          title="Rédaction de documents"
+          title={tr("Rédaction de documents", "Document editor")}
           onClick={() => setPanel("documents")}
         >
           <FileDoc size={19} />
-          <span>Rédaction</span>
+          <span>{tr("Rédaction", "Writing")}</span>
         </button>
         <button
           className="text-button"
@@ -140,31 +146,34 @@ export function Sidebar({
         <label className="history-search">
           <MagnifyingGlass size={16} />
           <input
-            aria-label="Rechercher une discussion"
-            placeholder="Rechercher"
+            aria-label={tr("Rechercher une discussion", "Search chats")}
+            placeholder={tr("Rechercher", "Search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </label>
         <div className="library-heading">
-          <h2>Bibliothèque</h2>
+          <h2>{tr("Bibliothèque", "Library")}</h2>
           <button
             className="icon-button"
             onClick={() => onFolder(null)}
-            aria-label="Nouveau dossier"
-            title="Nouveau dossier"
+            aria-label={tr("Nouveau dossier", "New folder")}
+            title={tr("Nouveau dossier", "New folder")}
           >
             <FolderPlus size={17} />
           </button>
         </div>
-        <nav className="folder-nav" aria-label="Bibliothèque des discussions">
+        <nav
+          className="folder-nav"
+          aria-label={tr("Bibliothèque des discussions", "Chat library")}
+        >
           <button
             className={activeFilter === "all" ? "active" : ""}
             aria-current={activeFilter === "all" ? "page" : undefined}
             onClick={() => setFilter("all")}
           >
             <ChatsCircle size={16} />
-            <span>Toutes les discussions</span>
+            <span>{tr("Toutes les discussions", "All chats")}</span>
             <small className="folder-count">{allChats.length}</small>
           </button>
           <button
@@ -173,7 +182,7 @@ export function Sidebar({
             onClick={() => setFilter("loose")}
           >
             <Folder size={16} />
-            <span>Sans dossier</span>
+            <span>{tr("Sans dossier", "No folder")}</span>
             <small className="folder-count">
               {allChats.filter((c) => !c.folder).length}
             </small>
@@ -190,7 +199,7 @@ export function Sidebar({
               </button>
               <button
                 className="icon-button"
-                aria-label={`Modifier le dossier ${folder.name}`}
+                aria-label={`${tr("Modifier le dossier", "Edit folder")} ${folder.name}`}
                 onClick={() => onFolder(folder)}
               >
                 <DotsThree size={18} />
@@ -201,15 +210,18 @@ export function Sidebar({
         <div className="history-heading">
           <h2>
             {activeFilter === "all"
-              ? "Discussions récentes"
+              ? tr("Discussions récentes", "Recent chats")
               : activeFilter === "loose"
-                ? "Sans dossier"
+                ? tr("Sans dossier", "No folder")
                 : folders.find((f) => f.id === activeFilter)?.name}
           </h2>
           <button
             className="icon-button organize-button"
-            aria-label="Organiser les discussions avec NOMA"
-            title="Proposer un classement"
+            aria-label={tr(
+              "Organiser les discussions avec NOMA",
+              "Organize chats with NOMA",
+            )}
+            title={tr("Proposer un classement", "Suggest folders")}
             disabled={busy || !status?.profile || !allChats.length}
             onClick={onOrganize}
           >
@@ -227,7 +239,9 @@ export function Sidebar({
             </>
           ) : (
             <p className="empty-history">
-              {search ? "Aucune discussion trouvée." : "Aucune discussion ici."}
+              {search
+                ? tr("Aucune discussion trouvée.", "No matching chats.")
+                : tr("Aucune discussion ici.", "No chats here yet.")}
             </p>
           )}
         </div>
@@ -235,27 +249,27 @@ export function Sidebar({
       <button
         className="machine-shortcut"
         onClick={() => setPanel("machine")}
-        title="Calibrage de cet ordinateur"
+        title={tr("Calibrage de cet ordinateur", "Calibrate this computer")}
       >
         <Monitor size={29} />
         <span>
-          <strong>Cet ordinateur</strong>
+          <strong>{tr("Cet ordinateur", "This computer")}</strong>
           <small>
             {status?.job?.active
-              ? "Préparation en cours…"
+              ? tr("Préparation en cours…", "Preparing…")
               : status?.profile
-                ? "Profil calibré"
-                : "À préparer"}
+                ? tr("Profil calibré", "Calibrated")
+                : tr("À préparer", "Setup needed")}
           </small>
         </span>
       </button>
       <button
         className="settings-link"
         onClick={() => setPanel("settings")}
-        title="Réglages"
+        title={tr("Réglages", "Settings")}
       >
         <GearSix size={24} />
-        <span>Réglages</span>
+        <span>{tr("Réglages", "Settings")}</span>
       </button>
     </aside>
   );

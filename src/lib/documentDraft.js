@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 export const documentFonts = {
   default: {
     label: "NOMA",
@@ -42,7 +43,12 @@ export function documentStyle(style) {
 export function replaceDocumentPassage(source, start, end, replacement) {
   const result = source.slice(0, start) + replacement + source.slice(end);
   if (result.length > 100000)
-    throw new Error("Le document dépasserait la limite de 100 000 caractères.");
+    throw new Error(
+      tr(
+        "Le document dépasserait la limite de 100 000 caractères.",
+        "The document would exceed 100,000 characters.",
+      ),
+    );
   return result;
 }
 
@@ -56,7 +62,10 @@ export function draftFromAnswer(content) {
     .match(/^#\s+([^\n]+)/m)?.[1]
     ?.replace(/[*_]+/g, "")
     .trim();
-  return { title: (heading || "Document NOMA").slice(0, 100), text };
+  return {
+    title: (heading || tr("Document NOMA", "NOMA document")).slice(0, 100),
+    text,
+  };
 }
 
 export function documentPreviewBody(title, text) {

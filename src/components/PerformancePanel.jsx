@@ -1,12 +1,15 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { BenchmarkResult } from "./BenchmarkResult.jsx";
 const number = (value, digits = 1) =>
   value == null
-    ? "Non mesuré"
-    : value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
+    ? tr("Non mesuré", "Not measured")
+    : value.toLocaleString(locale(), { maximumFractionDigits: digits });
 const gb = (value) =>
-  value == null ? "Non mesurée" : `${number(value / 1024 ** 3)} Go`;
+  value == null
+    ? tr("Non mesurée", "Not measured")
+    : `${number(value / 1024 ** 3)} ${tr("Go", "GB")}`;
 
 export function ResourceReadings({ status }) {
   const r = status.resources;
@@ -16,20 +19,33 @@ export function ResourceReadings({ status }) {
       <span>CPU {number(r.cpu_percent, 0)} %</span>
       <span>RAM {number(r.memory_percent, 0)} %</span>
       <span>
-        CPU :{" "}
-        {r.cpu_c == null ? "capteur indisponible" : `${number(r.cpu_c)} °C`}
+        {tr("CPU :", "CPU")}{" "}
+        {r.cpu_c == null
+          ? tr("capteur indisponible", "sensor unavailable")
+          : `${number(r.cpu_c)} °C`}
       </span>
       <span>
-        GPU :{" "}
-        {r.gpu_c == null ? "capteur indisponible" : `${number(r.gpu_c)} °C`}
+        {tr("GPU :", "GPU")}{" "}
+        {r.gpu_c == null
+          ? tr("capteur indisponible", "sensor unavailable")
+          : `${number(r.gpu_c)} °C`}
       </span>
       {r.gpu_hotspot_c != null && (
-        <span>Point chaud GPU {number(r.gpu_hotspot_c)} °C</span>
+        <span>
+          {tr("Point chaud GPU ", "GPU hot spot ")}
+          {number(r.gpu_hotspot_c)} °C
+        </span>
       )}
       <small>
         {[r.cpu_source, r.gpu_source].filter(Boolean).join(" · ") ||
-          "Aucune température accessible. Aucun pilote de surveillance n’est installé automatiquement."}{" "}
-        · {r.on_battery ? "Sur batterie" : "Sur secteur / sans batterie"}
+          tr(
+            "Aucune température accessible. Aucun pilote de surveillance n’est installé automatiquement.",
+            "No temperature readings available. No monitoring drivers are installed automatically.",
+          )}{" "}
+        ·{" "}
+        {r.on_battery
+          ? tr("Sur batterie", "On battery")
+          : tr("Sur secteur / sans batterie", "Plugged in / no battery")}
       </small>
     </div>
   );
@@ -81,9 +97,11 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
     <section className="settings-section performance-panel">
       {section !== "benchmarks" && (
         <>
-          <h3>Ressources et températures</h3>
+          <h3>
+            {tr("Ressources et températures", "Resources and temperatures")}
+          </h3>
           <label className="workbench-field">
-            Utilisation de l’ordinateur
+            {tr("Utilisation de l’ordinateur", "Resource usage")}
             <select
               value={status.resource_mode || "balanced"}
               disabled={disabled}
@@ -92,17 +110,28 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
               }
             >
               <option value="assistant">
-                Assistant · réserver des ressources
+                {tr(
+                  "Assistant · réserver des ressources",
+                  "Assistant · leave resources free",
+                )}
               </option>
-              <option value="balanced">Équilibré · usage quotidien</option>
-              <option value="power">Puissance maximale · sur secteur</option>
+              <option value="balanced">
+                {tr("Équilibré · usage quotidien", "Balanced · everyday use")}
+              </option>
+              <option value="power">
+                {tr(
+                  "Puissance maximale · sur secteur",
+                  "Maximum power · plugged in",
+                )}
+              </option>
             </select>
           </label>
           <ResourceReadings status={status} />
           <p>
-            Les capteurs accessibles sont relus régulièrement. Une température
-            inconnue reste inconnue : NOMA continue avec ses garde-fous de
-            mémoire disponible et sa surveillance des ressources.
+            {tr(
+              "Les capteurs accessibles sont relus régulièrement. Une température inconnue reste inconnue : NOMA continue avec ses garde-fous de mémoire disponible et sa surveillance des ressources.",
+              "NOMA polls available sensors regularly. When temperatures are unavailable, memory safeguards and resource monitoring remain active.",
+            )}
           </p>
           <form
             className="thermal-form"
@@ -120,7 +149,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
             }}
           >
             <label>
-              Seuil de pause CPU (°C)
+              {tr("Seuil de pause CPU (°C)", "CPU pause threshold (°C)")}
               <input
                 type="number"
                 required
@@ -132,7 +161,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
               />
             </label>
             <label>
-              Seuil de pause GPU (°C)
+              {tr("Seuil de pause GPU (°C)", "GPU pause threshold (°C)")}
               <input
                 type="number"
                 required
@@ -144,25 +173,28 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
               />
             </label>
             <button className="secondary" disabled={savingLimits}>
-              {savingLimits ? "Enregistrement…" : "Enregistrer les seuils"}
+              {savingLimits
+                ? tr("Enregistrement…", "Saving…")
+                : tr("Enregistrer les seuils", "Save thresholds")}
             </button>
           </form>
           <p role="status" className="thermal-status">
-            Seuils actifs · CPU {r.cpu_limit} °C, GPU {r.gpu_limit} °C.
+            {tr("Seuils actifs · CPU ", "Active thresholds · CPU ")}
+            {r.cpu_limit} °C, GPU {r.gpu_limit} °C.
             {(Number(cpu) !== r.cpu_limit || Number(gpu) !== r.gpu_limit) &&
-              " Modifications en attente d’enregistrement."}
+              tr(
+                " Modifications en attente d’enregistrement.",
+                " Unsaved changes.",
+              )}
           </p>
           <small>
-            Limites conservatrices de NOMA, pas les limites constructeur. Une
-            valeur indisponible ne prouve pas un refroidissement. La nouvelle
-            limite s’applique aussi pendant une pause, dès la prochaine mesure
-            valide. Une pause conserve la RAM et la VRAM. La chaleur réduit
-            d’abord la cadence, puis met le calcul en attente si nécessaire. La
-            reprise est automatique, sans délai maximal de refroidissement. Une
-            pression mémoire critique peut encore arrêter la réponse.
+            {tr(
+              "Limites conservatrices de NOMA, pas les limites constructeur. Une valeur indisponible ne prouve pas un refroidissement. La nouvelle limite s’applique aussi pendant une pause, dès la prochaine mesure valide. Une pause conserve la RAM et la VRAM. La chaleur réduit d’abord la cadence, puis met le calcul en attente si nécessaire. La reprise est automatique, sans délai maximal de refroidissement. Une pression mémoire critique peut encore arrêter la réponse.",
+              "These are conservative NOMA thresholds, not manufacturer limits. A missing reading does not indicate cooling. New thresholds apply at the next valid reading, even while paused. A pause keeps RAM and VRAM allocated. NOMA slows down first, then pauses if necessary. It resumes automatically after cooling, with no time limit. Critically low memory can still stop the response.",
+            )}
           </small>
           <details>
-            <summary>Moteurs d’inférence</summary>
+            <summary>{tr("Moteurs d’inférence", "Inference engines")}</summary>
             <ul className="backend-list">
               {(status.backends || []).map((b) => (
                 <li key={b.id}>
@@ -172,28 +204,32 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
               ))}
             </ul>
             <p>
-              Le calibrage compare les moteurs disponibles. ROCm et SYCL restent
-              expérimentaux et nécessitent un runtime préparé. Aucun pilote ni
-              toolkit système n’est installé. Metal, MLX et NPU ne sont pas
-              encore intégrés à cette version Windows.
+              {tr(
+                "Le calibrage compare les moteurs disponibles. ROCm et SYCL restent expérimentaux et nécessitent un runtime préparé. Aucun pilote ni toolkit système n’est installé. Metal, MLX et NPU ne sont pas encore intégrés à cette version Windows.",
+                "Calibration compares available engines. ROCm and SYCL are experimental and require a prepared runtime. NOMA installs no drivers or system toolkits. This Windows version does not yet support Metal, MLX or NPUs.",
+              )}
             </p>
           </details>
         </>
       )}
       {section !== "thermal" && (
         <details open={section === "benchmarks"}>
-          <summary>Mesures locales et comparaison</summary>
+          <summary>
+            {tr(
+              "Mesures locales et comparaison",
+              "Local tests and comparisons",
+            )}
+          </summary>
           <p>
-            Le protocole rapide chronomètre la réponse et vérifie deux consignes
-            courtes et trois résultats numériques. L’essai approfondi ajoute
-            notamment des exercices de mécanique à plusieurs étapes et une
-            vérification statique de code Python. Comparez les modèles avec le
-            même moteur et le même protocole.
+            {tr(
+              "Le protocole rapide chronomètre la réponse et vérifie deux consignes courtes et trois résultats numériques. L’essai approfondi ajoute notamment des exercices de mécanique à plusieurs étapes et une vérification statique de code Python. Comparez les modèles avec le même moteur et le même protocole.",
+              "The quick test times responses and checks two short instructions and three numerical answers. The extended test adds multi-step mechanics problems and static Python checks. Use the same engine and test for fair comparisons.",
+            )}
           </p>
           {status.profile && (
             <div className="compare-models">
               <label>
-                Premier modèle
+                {tr("Premier modèle", "First model")}
                 <select
                   value={first}
                   disabled={disabled}
@@ -202,25 +238,27 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                     if (e.target.value === second) setSecond("");
                   }}
                 >
-                  <option value="">Choisir</option>
+                  <option value="">{tr("Choisir", "Choose")}</option>
                   {options.map((m) => (
                     <option value={m.id} key={m.id}>
                       {m.name}
                       {m.installed
                         ? ""
-                        : ` · ${(m.size / 1024 ** 3).toFixed(1)} Go à télécharger`}
+                        : ` · ${number(m.size / 1024 ** 3)} ${tr("Go à télécharger", "GB to download")}`}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                Second modèle (facultatif)
+                {tr("Second modèle (facultatif)", "Second model (optional)")}
                 <select
                   value={second}
                   disabled={disabled}
                   onChange={(e) => setSecond(e.target.value)}
                 >
-                  <option value="">Un seul modèle</option>
+                  <option value="">
+                    {tr("Un seul modèle", "One model only")}
+                  </option>
                   {options
                     .filter((m) => m.id !== first)
                     .map((m) => (
@@ -228,32 +266,38 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                         {m.name}
                         {m.installed
                           ? ""
-                          : ` · ${(m.size / 1024 ** 3).toFixed(1)} Go à télécharger`}
+                          : ` · ${number(m.size / 1024 ** 3)} ${tr("Go à télécharger", "GB to download")}`}
                       </option>
                     ))}
                 </select>
               </label>
               <label>
-                Profondeur de l’essai
+                {tr("Profondeur de l’essai", "Test depth")}
                 <select
                   value={depth}
                   disabled={disabled}
                   onChange={(e) => setDepth(e.target.value)}
                 >
                   <option value="quick">
-                    Rapide · {status.benchmark_cases?.quick ?? 6} demandes
+                    {tr("Rapide · ", "Quick · ")}
+                    {status.benchmark_cases?.quick ?? 6}
+                    {tr(" demandes", " prompts")}
                   </option>
                   <option value="extended">
-                    Approfondi · {status.benchmark_cases?.extended ?? 28}{" "}
-                    demandes par modèle
+                    {tr("Approfondi · ", "Extended · ")}
+                    {status.benchmark_cases?.extended ?? 28}{" "}
+                    {tr("demandes par modèle", "prompts per model")}
                   </option>
                   <option value="window">
-                    Contexte · 3 longueurs de texte
+                    {tr(
+                      "Contexte · 3 longueurs de texte",
+                      "Context · 3 text lengths",
+                    )}
                   </option>
                 </select>
               </label>
               <label>
-                Moteur à tester
+                {tr("Moteur à tester", "Engine to test")}
                 <select
                   value={backend}
                   disabled={disabled}
@@ -274,7 +318,10 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   checked={useCache}
                   onChange={(e) => setUseCache(e.target.checked)}
                 />
-                Réutiliser les essais identiques de moins de 7 jours
+                {tr(
+                  "Réutiliser les essais identiques de moins de 7 jours",
+                  "Reuse identical tests from the last 7 days",
+                )}
               </label>
               <button
                 className="primary"
@@ -290,7 +337,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   )
                 }
               >
-                Lancer l’essai
+                {tr("Lancer l’essai", "Run test")}
               </button>
             </div>
           )}
@@ -301,7 +348,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                 className="text-button"
                 onClick={() => act(() => api("cancel", {}))}
               >
-                Interrompre
+                {tr("Interrompre", "Stop")}
               </button>
             </div>
           )}
@@ -310,7 +357,7 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
           )}
           {records.length > 0 && (
             <label className="benchmark-filter">
-              Afficher
+              {tr("Afficher", "Show")}
               <select
                 value={resultsDepth}
                 onChange={(e) => {
@@ -319,26 +366,41 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                   setSelected(null);
                 }}
               >
-                <option value="all">Tous les essais</option>
-                <option value="quick">Essais rapides</option>
-                <option value="extended">Essais approfondis</option>
-                <option value="reasoning">Problèmes de raisonnement</option>
-                <option value="window">Fenêtre de contexte</option>
+                <option value="all">
+                  {tr("Tous les essais", "All tests")}
+                </option>
+                <option value="quick">
+                  {tr("Essais rapides", "Quick tests")}
+                </option>
+                <option value="extended">
+                  {tr("Essais approfondis", "Extended tests")}
+                </option>
+                <option value="reasoning">
+                  {tr("Problèmes de raisonnement", "Reasoning tasks")}
+                </option>
+                <option value="window">
+                  {tr("Fenêtre de contexte", "Context window")}
+                </option>
               </select>
             </label>
           )}
           <div className="benchmark-table">
             <table>
-              <caption>Derniers essais de cet ordinateur</caption>
+              <caption>
+                {tr(
+                  "Derniers essais de cet ordinateur",
+                  "Recent tests on this computer",
+                )}
+              </caption>
               <thead>
                 <tr>
-                  <th>Modèle / moteur</th>
-                  <th>Débit</th>
-                  <th>Premier token</th>
-                  <th>Chargement</th>
-                  <th>RAM résidente max.</th>
-                  <th>Exactitude</th>
-                  <th>Mécanique</th>
+                  <th>{tr("Modèle / moteur", "Model / engine")}</th>
+                  <th>{tr("Débit", "Speed")}</th>
+                  <th>{tr("Premier token", "First token")}</th>
+                  <th>{tr("Chargement", "Load time")}</th>
+                  <th>{tr("RAM résidente max.", "Peak resident RAM")}</th>
+                  <th>{tr("Exactitude", "Accuracy")}</th>
+                  <th>{tr("Mécanique", "Mechanics")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -355,13 +417,13 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
                         {row.backend.toUpperCase()} ·{" "}
                         {
                           {
-                            reasoning: "Raisonnement",
-                            extended: "Approfondi",
-                            window: "Contexte",
-                            quick: "Rapide",
+                            reasoning: tr("Raisonnement", "Reasoning"),
+                            extended: tr("Approfondi", "Deep"),
+                            window: tr("Contexte", "Context"),
+                            quick: tr("Rapide", "Quick"),
                           }[row.depth || "quick"]
                         }{" "}
-                        · {new Date(row.at * 1000).toLocaleString("fr-FR")}
+                        · {new Date(row.at * 1000).toLocaleString(locale())}
                       </small>
                     </td>
                     <td>{number(row.tokens_per_second)} t/s</td>
@@ -385,23 +447,35 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
           </div>
           {visibleRecords.length > shown && (
             <button className="secondary" onClick={() => setShown(shown + 12)}>
-              Afficher les essais suivants ({visibleRecords.length - shown})
+              {tr("Afficher les essais suivants (", "Show more tests (")}
+              {visibleRecords.length - shown})
             </button>
           )}
           {selected && <BenchmarkResult id={selected} />}
           {!visibleRecords.length && (
-            <p>Aucun résultat pour ce type d’essai.</p>
+            <p>
+              {tr(
+                "Aucun résultat pour ce type d’essai.",
+                "No results for this test type.",
+              )}
+            </p>
           )}
           {visibleRecords[0] && (
             <p>
-              Dernier essai affiché : {number(visibleRecords[0].seconds)} s de
-              génération au total · VRAM du modèle :{" "}
-              {gb(visibleRecords[0].resources?.gpu_process_memory_peak_bytes)} ·
-              énergie GPU estimée :{" "}
+              {tr("Dernier essai affiché : ", "Last test shown · ")}
+              {number(visibleRecords[0].seconds)}
+              {tr(
+                " s de génération au total · VRAM du modèle :",
+                " s total generation time · model VRAM",
+              )}{" "}
+              {gb(visibleRecords[0].resources?.gpu_process_memory_peak_bytes)}
+              {tr(" · énergie GPU estimée :", " · estimated GPU energy")}{" "}
               {number(visibleRecords[0].resources?.gpu_energy_j)}{" "}
-              {visibleRecords[0].resources?.gpu_energy_j == null ? "" : "J"}.
-              Les mesures GPU couvrent aussi les autres applications ; l’énergie
-              totale du PC n’est pas mesurée.
+              {visibleRecords[0].resources?.gpu_energy_j == null ? "" : "J"}
+              {tr(
+                ". Les mesures GPU couvrent aussi les autres applications ; l’énergie totale du PC n’est pas mesurée.",
+                ". GPU measurements include other apps. Total computer energy use is not measured.",
+              )}
             </p>
           )}
           <button
@@ -409,13 +483,13 @@ export function PerformancePanel({ status, act, busy, section = "all" }) {
             disabled={exporting || !records.length}
             onClick={() => act(download)}
           >
-            Exporter les mesures en JSON
+            {tr("Exporter les mesures en JSON", "Export measurements as JSON")}
           </button>
           <p className="safety-note">
-            L’export contient les modèles, résultats et caractéristiques
-            CPU/GPU/RAM, sans discussions, profil personnel, chemin local ni clé
-            API. Rien n’est envoyé. Relisez le fichier avant de le partager
-            volontairement. La base communautaire reste un projet futur.
+            {tr(
+              "L’export contient les modèles, résultats et caractéristiques CPU/GPU/RAM, sans discussions, profil personnel, chemin local ni clé API. Rien n’est envoyé. Relisez le fichier avant de le partager volontairement. La base communautaire reste un projet futur.",
+              "The export includes models, results and CPU, GPU and RAM details. It excludes chats, personal profile data, local paths and API keys. Nothing is sent. Review the file before sharing it. A community database is planned for a future release.",
+            )}
           </p>
         </details>
       )}

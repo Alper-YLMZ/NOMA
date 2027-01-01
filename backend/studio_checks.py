@@ -192,20 +192,25 @@ def flask_dependencies(files, trees, report):
             if address not in routes:
                 if not any(regex.fullmatch(address) for regex in patterns):
                     report(file, "endpoint", f"L’appel à {address} ne correspond à aucune route Flask détectée.",
-                           line, warning=dynamic)
+                           line, warning=dynamic,
+                           english=f"No detected Flask route matches {address}.")
             elif match[3] == ",":
                 method, keys = literal_body(text[match.end():match.end()+4200])
                 missing = required.get((address,method),set()) - keys
                 if missing:
                     report(file, "json-fields", f"{method} {address} · clé(s) JSON requise(s) manquante(s) : "
                            + ", ".join(sorted(missing))+". Ajoutez les contrôles de saisie absents.",
-                           line, warning=dynamic)
+                           line, warning=dynamic,
+                           english=f"{method} {address} · missing required JSON keys: "
+                           + ", ".join(sorted(missing)) + ". Add the missing input controls.")
                 elif method and method not in routes[address]:
                     report(file, "method", f"L’appel à {address} utilise {method}, absent des méthodes déclarées.",
-                           line, warning=dynamic)
+                           line, warning=dynamic,
+                           english=f"The request to {address} uses {method}, which this route does not accept.")
             elif match[3]==")" and "GET" not in routes[address]:
                 report(file, "method", f"L’appel à {address} utilise GET, absent des méthodes déclarées.",
-                       line, warning=dynamic)
+                       line, warning=dynamic,
+                       english=f"The request to {address} uses GET, which this route does not accept.")
 
 
 def main_only_schema(tree):
@@ -228,12 +233,16 @@ def inspect_project(files):
     """Find concrete mismatches and separate hypotheses from blocking evidence."""
     findings, seen, trees, symbols, stars = [], set(), {}, {}, set()
 
-    def report(path, code, message, line=0, *, warning=False):
+    def report(path, code, message, line=0, *, warning=False, english=None):
         entry = (path, code, message)
         if entry not in seen and len(findings) < 80:
             seen.add(entry)
-            findings.append({"path":path, "code":code, "message":message, "line":line,
-                             "severity":"warning" if warning else "error"})
+            # Keep the canonical diagnostic stable for comparison, repair and existing drafts.
+            finding = {"path": path, "code": code, "message": message, "line": line,
+                       "severity": "warning" if warning else "error"}
+            if english:
+                finding["message_en"] = english
+            findings.append(finding)
 
     for path, source in files.items():
         if path.endswith(".py"):
@@ -252,10 +261,12 @@ def inspect_project(files):
                 forms.feed(source)
                 forms.close()
                 for line, tag in forms.remote:
-                    report(path, "remote", f"Ressource distante dans <{tag}>. L’aperçu local la bloquera.", line)
+                    report(path, "remote", f"Ressource distante dans <{tag}>. L’aperçu local la bloquera.", line,
+                           english=f"Remote resource in <{tag}>. The local preview will block it.")
                 if "/templates/" not in "/"+path and "{{" not in source:
                     for missing in missing_assets(files,path):
-                        report(path,"asset",f"Ressource absente : {missing}.")
+                        report(path,"asset",f"Ressource absente : {missing}.",
+                               english=f"Missing resource: {missing}.")
             except (ValueError, AssertionError, RecursionError) as exc:
                 report(path, "asset", str(exc)[:240])
         elif path.endswith(".game.js"):
@@ -269,15 +280,19 @@ def inspect_project(files):
                     ))
                     report(path, "coordinates", "La copie de « "+m[1]+" » par étalement d’un tableau produit "
                            "les clés 0 et 1. Construisez les coordonnées x et y avant le premier affichage.",
-                           source.count("\n",0,m.start())+1, warning=not reads_xy)
+                           source.count("\n",0,m.start())+1, warning=not reads_xy,
+                           english=f"Spreading the {m[1]} array creates keys 0 and 1. Set the x and y coordinates before drawing the first frame.")
         if path.endswith((".js",".mjs")):
             line = adjacent_literal(source)
             if line:
-                report(path, "quote", f"Ligne {line} · nom collé à une chaîne. Utilisez des guillemets doubles autour des textes avec apostrophe.", line)
+                report(path, "quote", f"Ligne {line} · nom collé à une chaîne. Utilisez des guillemets doubles autour des textes avec apostrophe.", line,
+                       english=f"Line {line} · an identifier touches a string. Use double quotes around text containing apostrophes.")
         if path.endswith((".js",".mjs")) and remote_script(source):
-            report(path, "remote", "URL distante dans un script. Les ressources et appels réseau externes seront bloqués en aperçu.", warning=True)
+            report(path, "remote", "URL distante dans un script. Les ressources et appels réseau externes seront bloqués en aperçu.", warning=True,
+                   english="Remote URL in a script. Preview blocks external resources and network requests.")
         if path.endswith(".css") and re.search(r"(?:@import\s+|url\(\s*)['\"]?(?:https?:)?//",source,re.I):
-            report(path,"remote","La feuille de style charge une ressource distante bloquée en aperçu.")
+            report(path,"remote","La feuille de style charge une ressource distante bloquée en aperçu.",
+                   english="The stylesheet loads a remote resource that the preview will block.")
 
     flask_dependencies(files, trees, report)
     for path, tree in trees.items():
@@ -289,7 +304,8 @@ def inspect_project(files):
                              if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx,ast.Load)), 0)
                 if line:
                     report(path,"undefined",f"Nom non défini ou import manquant : {name}.",line,
-                           warning=name.startswith("__") or "exec(" in source)
+                           warning=name.startswith("__") or "exec(" in source,
+                           english=f"Undefined name or missing import: {name}.")
         parent = PurePosixPath(path).parent
         for node, module, names in local_imports(tree):
             local = module.replace(".", "/")
@@ -298,13 +314,16 @@ def inspect_project(files):
             if target:
                 if target not in stars and "__getattr__" not in defined(symbols[target]) and not target.endswith("/__init__.py"):
                     for name in set(names)-defined(symbols[target])-{"*"}:
-                        report(path,"symbol",f"« {name} » n’est pas défini dans {target}.",node.lineno)
+                        report(path,"symbol",f"« {name} » n’est pas défini dans {target}.",node.lineno,
+                               english=f"“{name}” is not defined in {target}.")
             elif module.split(".")[0] not in sys.stdlib_module_names | FLASK_MODULES:
                 report(path,"module",f"Module « {module} » introuvable dans la copie et le moteur Python isolé.",node.lineno,
-                       warning=bool(node.col_offset) or "." in module)
+                       warning=bool(node.col_offset) or "." in module,
+                       english=f"Module “{module}” was not found in the working copy or the isolated Python runtime.")
         for sub in fallback_assignments(tree):
             report(path, "sample", "Des données préremplies peuvent remplacer les lignes CSV rejetées. "
-                   "Signalez les erreurs au lieu de substituer des valeurs.", sub.lineno, warning=True)
+                   "Signalez les erreurs au lieu de substituer des valeurs.", sub.lineno, warning=True,
+                   english="Sample data may replace rejected CSV rows. Report import errors instead of substituting values.")
         if not any(module == "flask" for _,module,_ in local_imports(tree)):
             continue
         roots = list(endpoints(tree))
@@ -317,9 +336,11 @@ def inspect_project(files):
                 key, value = identifier(node.func), string(node.args[0])
                 if key == "render_template" and value and not any(k in files for k in ("templates/"+value, str(parent/"templates"/value))):
                     report(path,"template",f"Le modèle templates/{value} est absent.",node.lineno,
-                           warning="template_folder" in source)
+                           warning="template_folder" in source,
+                           english=f"Missing template: templates/{value}.")
                 if key in {"open_resource","open","Path"} and value.lower().endswith(".sql") and value not in files and str(parent/value) not in files:
-                    report(path,"schema",f"Le schéma {value} n’est pas livré.",node.lineno)
+                    report(path,"schema",f"Le schéma {value} n’est pas livré.",node.lineno,
+                           english=f"Missing database schema: {value}.")
                 if key in {"execute","executemany","executescript"}:
                     found_sql = True
                     initialized |= "CREATE TABLE" in value.upper()
@@ -327,7 +348,8 @@ def inspect_project(files):
                         and re.search(r"\b(?:start|debut)\w*\s*<=",value,re.I)
                         and re.search(r"\b(?:end|fin)\w*\s*>=",value,re.I)):
                         report(path,"interval","Bornes inclusives dans le contrôle de créneaux. Vérifiez le chevauchement "
-                               "partiel et la contiguïté avec début < fin demandée ET fin > début demandé.",node.lineno,warning=True)
+                               "partiel et la contiguïté avec début < fin demandée ET fin > début demandé.",node.lineno,warning=True,
+                               english="Time slots use inclusive bounds. Check partial overlaps and adjacent slots with start < requested end AND end > requested start.")
             if isinstance(node, ast.Constant) and isinstance(node.value,str) and "<form" in node.value.lower():
                 try:
                     forms = FormTargets()
@@ -336,13 +358,15 @@ def inspect_project(files):
                         if not address and len(routes) == 1:
                             address = next(iter(routes))
                         if address and routes.get(address) and "POST" not in routes[address]:
-                            report(path,"method",f"Le formulaire envoie POST mais {address} ne l’accepte pas.",node.lineno)
+                            report(path,"method",f"Le formulaire envoie POST mais {address} ne l’accepte pas.",node.lineno,
+                                   english=f"The form sends POST, which {address} does not accept.")
                 except (ValueError, AssertionError, RecursionError):
                     continue
         if (main_only_schema(tree) or found_sql and not initialized
                 and re.search(r"if __name__\s*==\s*['\"]__main__['\"][\s\S]*?\binit\w*\(",source)):
             report(path,"startup","Vérifiez que le schéma est préparé à l’import de l’application. Flask Studio "
-                   "ne lance pas le bloc __main__.",warning=True)
+                   "ne lance pas le bloc __main__.",warning=True,
+                   english="Make sure the schema is initialized when the app is imported. Studio does not run the Flask app’s __main__ block.")
     return findings
 
 

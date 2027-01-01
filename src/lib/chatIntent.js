@@ -8,6 +8,16 @@ export function organizationRequest(text) {
     .replace(/\s+/g, " ")
     .trim();
   if (request.length > 220) return false;
+  // Only standalone, affirmative requests may open the folder preview.
+  const english = request
+    .replace(/^(?:hey|hello|hi|noma)[ ,]+/, "")
+    .replace(/^(?:please |(?:could|can|would) you (?:please )?)/, "");
+  if (
+    /^(?:organi[sz]e|sort|group|categorize|categorise) (?:all )?my (?:(?:recent )?(?:chats|conversations)|chat history)(?: (?:into folders|by (?:topic|subject|category|folder)s?)){0,2}(?:,? please)?[ .!?]*$/.test(
+      english,
+    )
+  )
+    return true;
   const command = request
     .replace(/^(?:bonjour|salut|noma)[ ,]+/, "")
     .replace(/^(?:s il te plait|merci de|stp)[ ,]+/, "")

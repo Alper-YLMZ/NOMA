@@ -1,7 +1,7 @@
 :root {
   font-family: "Century Gothic", "Segoe UI", sans-serif;
   color: #252927;
-  background: #f7f6f2;
+  background: var(--paper);
   font-synthesis: none;
   font-size: 15px;
   --paper: #f7f6f2;
@@ -2023,6 +2023,7 @@ dialog[open]::backdrop {
   max-width: 1240px;
   margin: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -2045,6 +2046,54 @@ dialog[open]::backdrop {
   gap: 7px;
   color: var(--muted);
   font-size: 12px;
+}
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 24px;
+}
+.language-picker {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  color: var(--green);
+  max-width: 100%;
+}
+.language-picker svg {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 12px;
+}
+.language-picker select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 8px 12px 8px 39px;
+  background-color: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.language-picker select:hover {
+  border-color: var(--green);
+}
+.language-picker select:focus-visible {
+  outline: 2px solid var(--focus, var(--green));
+  outline-offset: 3px;
+}
+@media (max-width: 690px) {
+  .setup-actions .setup-local {
+    display: none;
+  }
+  .setup-actions {
+    justify-content: flex-start;
+  }
 }
 .setup-layout {
   max-width: 1120px;

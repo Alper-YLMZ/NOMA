@@ -10,6 +10,7 @@ import time
 import uuid
 
 from .engine import MODES, EngineBusy
+from .ui_messages import ENGLISH
 
 
 ALIASES = {"noma": "auto", "noma-auto": "auto", **{f"noma-{key}": key for key in MODES}}
@@ -127,7 +128,14 @@ class DeveloperHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def error_text(self, message):
+        language = getattr(self.server.api.service, "language", None)
+        if language and language.active == "en":
+            return ENGLISH.get(message, message)
+        return message
+
     def error(self, message, code=400):
+        message = self.error_text(message)
         self.reply({"error": {"message": message, "type": "noma_error", "code": code}}, code)
 
     def authorized(self):
@@ -321,7 +329,7 @@ class DeveloperHandler(BaseHTTPRequestHandler):
                     self.wfile.write(
                         (
                             "data: "
-                            + json.dumps({"error": {"message": message}})
+                            + json.dumps({"error": {"message": self.error_text(message)}})
                             + "\n\ndata: [DONE]\n\n"
                         ).encode()
                     )

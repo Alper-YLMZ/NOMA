@@ -278,7 +278,7 @@ def run(engine, model, backend, progress, cancel, depth="quick", on_case=None):
             "prose_timeout_seconds": 40,
             "temperature": 0,
             "seed": 42,
-            "application_version": "0.8.3",
+            "application_version": "0.8.5",
             "thinking": uses_thinking,
             "reasoning_budget": policy["budget"],
             "personalized": False,

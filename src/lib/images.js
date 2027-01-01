@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 const TYPES = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -13,27 +14,54 @@ export function isImageFile(file) {
 
 export function prepareImage(file) {
   if (file.size > 8 * 1024 * 1024)
-    return Promise.reject(new Error("Choisissez une image de moins de 8 Mo."));
+    return Promise.reject(
+      new Error(
+        tr(
+          "Choisissez une image de moins de 8 Mo.",
+          "Choose an image smaller than 8 MB.",
+        ),
+      ),
+    );
   const extension = file.name.split(".").pop().toLowerCase();
   const mime = TYPES[extension] || file.type;
   if (!Object.values(TYPES).includes(mime))
-    return Promise.reject(new Error("Utilisez une image JPEG, PNG ou WebP."));
+    return Promise.reject(
+      new Error(
+        tr(
+          "Utilisez une image JPEG, PNG ou WebP.",
+          "Use a JPEG, PNG or WebP image.",
+        ),
+      ),
+    );
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () =>
       reject(
         new Error(
-          "La lecture du fichier a échoué. Vérifiez qu’il est disponible sur cet ordinateur.",
+          tr(
+            "La lecture du fichier a échoué. Vérifiez qu’il est disponible sur cet ordinateur.",
+            "Couldn’t read this file. Check that it is available on this computer.",
+          ),
         ),
       );
     reader.onabort = () =>
-      reject(new Error("La lecture de l’image a été interrompue."));
+      reject(
+        new Error(
+          tr(
+            "La lecture de l’image a été interrompue.",
+            "Image reading was interrupted.",
+          ),
+        ),
+      );
     reader.onload = () => {
       const image = new Image();
       image.onerror = () =>
         reject(
           new Error(
-            "Ce fichier ne contient pas une image PNG, JPEG ou WebP lisible. Essayez de l’exporter à nouveau.",
+            tr(
+              "Ce fichier ne contient pas une image PNG, JPEG ou WebP lisible. Essayez de l’exporter à nouveau.",
+              "This file does not contain a readable PNG, JPEG or WebP image. Try exporting it again.",
+            ),
           ),
         );
       image.onload = () => {
@@ -44,7 +72,10 @@ export function prepareImage(file) {
             image.naturalWidth * image.naturalHeight > 40_000_000
           )
             throw new Error(
-              "Cette image est trop grande. Choisissez une version de moins de 40 mégapixels.",
+              tr(
+                "Cette image est trop grande. Choisissez une version de moins de 40 mégapixels.",
+                "This image is too large. Choose one under 40 megapixels.",
+              ),
             );
           const ratio = Math.min(
             1,
@@ -56,7 +87,10 @@ export function prepareImage(file) {
           const context = canvas.getContext("2d");
           if (!context)
             throw new Error(
-              "La préparation de l’image n’est pas disponible dans cette fenêtre.",
+              tr(
+                "La préparation de l’image n’est pas disponible dans cette fenêtre.",
+                "Image processing is unavailable in this window.",
+              ),
             );
           // JPEG has no alpha channel: preserve transparent PNGs against paper white.
           context.fillStyle = "#ffffff";

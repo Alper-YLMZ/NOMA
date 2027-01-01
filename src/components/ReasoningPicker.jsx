@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { CaretDown, CheckCircle } from "@phosphor-icons/react";
 import { MODES } from "../lib/reasoningModes.js";
@@ -124,7 +125,7 @@ export function ReasoningPicker({ value, disabled, onChange }) {
         ref={trigger}
         type="button"
         className="reasoning-trigger"
-        aria-label={`Niveau de réflexion, ${name}`}
+        aria-label={`${tr("Niveau de réflexion", "Reasoning level")}, ${name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -144,11 +145,11 @@ export function ReasoningPicker({ value, disabled, onChange }) {
           className="reasoning-menu"
           id={id}
           role="menu"
-          aria-label="Niveau de réflexion"
+          aria-label={tr("Niveau de réflexion", "Reasoning level")}
           ref={menu}
         >
           <div className="reasoning-heading" aria-hidden="true">
-            Niveau de réflexion
+            {tr("Niveau de réflexion", "Reasoning level")}
           </div>
           {MODES.map(({ id: key, name, detail, icon: Glyph }, index) => (
             <button

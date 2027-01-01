@@ -33,7 +33,9 @@ npm run test:sites
 .\scripts\test_windows.ps1
 ```
 
-Run `npm run build` before `npm run test:sites`. GitHub Actions also checks the Python service and frontend on Linux. The Windows runner verifies the installer update rollback, including retired web assets. Windows setup layout checks also exercise both first installation and update screens at four simulated display scales.
+Run `npm run build` before `npm run test:sites`. GitHub Actions also checks the Python service and frontend on Linux. The Windows runner verifies the installer update rollback, including retired web assets. Windows setup layout checks exercise both first installation and update screens in English and French at four simulated display scales.
+
+For a browser check, build the client and run `node scripts/test_language_ui.mjs` with Edge and the optional Playwright package available to Node. It starts the local service in a temporary data directory, switches languages during setup, restarts the service and checks the saved preference. The later workspace checks simulate a calibrated profile to avoid downloading models. Set `NOMA_UI_SCREENSHOTS` to an output directory to keep screenshots. To test a packaged build, set `NOMA_TEST_PYTHON` and `NOMA_TEST_ENTRY` to its absolute paths for `runtime/python.exe` and `app/noma.py`.
 
 ## Build the Windows distribution
 

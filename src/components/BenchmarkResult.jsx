@@ -1,29 +1,34 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
 
-const LABELS = {
-  numeric: "Calcul numérique",
-  mechanics: "Mécanique",
-  logic: "Logique",
-  instructions: "Consignes",
-  reading: "Compréhension",
-  translation: "Traduction",
-  technical: "Analyse technique",
-  physics: "Physique",
-  complex: "Problème à plusieurs étapes",
-  prose: "Rédaction sous contraintes",
-  math: "Mathématiques",
-  false_premise: "Prémisses incorrectes",
-  long_context: "Rappel en contexte",
-  context: "Rappel dans la fenêtre du modèle",
-  code: "Python · AST statique",
-};
 const num = (v) =>
   v == null
-    ? "Non mesuré"
-    : v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+    ? tr("Non mesuré", "Not measured")
+    : v.toLocaleString(locale(), { maximumFractionDigits: 2 });
 
 export function BenchmarkResult({ id }) {
+  const LABELS = {
+    numeric: tr("Calcul numérique", "Arithmetic"),
+    mechanics: tr("Mécanique", "Mechanics"),
+    logic: tr("Logique", "Logic"),
+    instructions: tr("Consignes", "Following instructions"),
+    reading: tr("Compréhension", "Reading comprehension"),
+    translation: tr("Traduction", "Translation"),
+    technical: tr("Analyse technique", "Technical analysis"),
+    physics: tr("Physique", "Physics"),
+    complex: tr("Problème à plusieurs étapes", "Multi-step problem"),
+    prose: tr("Rédaction sous contraintes", "Constrained writing"),
+    math: tr("Mathématiques", "Mathematics"),
+    false_premise: tr("Prémisses incorrectes", "False premises"),
+    long_context: tr("Rappel en contexte", "Context recall"),
+    context: tr(
+      "Rappel dans la fenêtre du modèle",
+      "Recall within the model’s context window",
+    ),
+    code: tr("Python · AST statique", "Python · static AST"),
+  };
+
   const [record, setRecord] = useState(null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -42,7 +47,8 @@ export function BenchmarkResult({ id }) {
     };
   }, [id]);
   if (error) return <p role="alert">{error}</p>;
-  if (!record) return <p role="status">Lecture du résultat…</p>;
+  if (!record)
+    return <p role="status">{tr("Lecture du résultat…", "Loading result…")}</p>;
   const samples = record.resources?.samples || [];
   const start = samples[0]?.at || 0,
     duration = Math.max(1, (samples.at(-1)?.at || 0) - start);
@@ -68,11 +74,17 @@ export function BenchmarkResult({ id }) {
       <p>
         {record.suite} ·{" "}
         {
-          { extended: "Approfondi", window: "Contexte", quick: "Rapide" }[
-            record.depth || "quick"
-          ]
+          {
+            extended: tr("Approfondi", "Extended"),
+            reasoning: tr("Raisonnement", "Reasoning"),
+            window: tr("Contexte", "Context"),
+            quick: tr("Rapide", "Quick"),
+          }[record.depth || "quick"]
         }{" "}
-        · {record.on_battery ? "Batterie" : "Secteur"}
+        ·{" "}
+        {record.on_battery
+          ? tr("Batterie", "Battery")
+          : tr("Secteur", "Plugged in")}
       </p>
       <div className="benchmark-categories">
         {Object.entries(categories).map(([key, result]) => (
@@ -93,23 +105,33 @@ export function BenchmarkResult({ id }) {
       <p>{record.quality?.scope}</p>
       <dl className="settings-facts">
         <div>
-          <dt>Temps total, chargement compris</dt>
+          <dt>
+            {tr(
+              "Temps total, chargement compris",
+              "Total time including loading",
+            )}
+          </dt>
           <dd>{num(record.elapsed_seconds)} s</dd>
         </div>
         <div>
-          <dt>Durée de génération totale</dt>
+          <dt>{tr("Durée de génération totale", "Total generation time")}</dt>
           <dd>{num(record.seconds)} s</dd>
         </div>
         <div>
-          <dt>Premier token moyen</dt>
+          <dt>{tr("Premier token moyen", "Average time to first token")}</dt>
           <dd>{num(record.first_token)} s</dd>
         </div>
         <div>
-          <dt>Chargement</dt>
+          <dt>{tr("Chargement", "Load time")}</dt>
           <dd>{num(record.load_seconds)} s</dd>
         </div>
         <div>
-          <dt>CPU · initial / moyen / max.</dt>
+          <dt>
+            {tr(
+              "CPU · initial / moyen / max.",
+              "CPU · initial / average / peak",
+            )}
+          </dt>
           <dd>
             {num(record.resources?.cpu_initial_c)} /{" "}
             {num(record.resources?.cpu_average_c)} /{" "}
@@ -117,7 +139,12 @@ export function BenchmarkResult({ id }) {
           </dd>
         </div>
         <div>
-          <dt>GPU · initial / moyen / max.</dt>
+          <dt>
+            {tr(
+              "GPU · initial / moyen / max.",
+              "GPU · initial / average / peak",
+            )}
+          </dt>
           <dd>
             {num(record.resources?.gpu_initial_c)} /{" "}
             {num(record.resources?.gpu_average_c)} /{" "}
@@ -125,15 +152,20 @@ export function BenchmarkResult({ id }) {
           </dd>
         </div>
         <div>
-          <dt>Énergie GPU échantillonnée</dt>
+          <dt>{tr("Énergie GPU échantillonnée", "Sampled GPU energy")}</dt>
           <dd>
             {num(record.resources?.gpu_energy_j)}{" "}
             {record.resources?.gpu_energy_j != null &&
-              "J · périphérique entier"}
+              tr("J · périphérique entier", "J · entire device")}
           </dd>
         </div>
         <div>
-          <dt>Contexte / seed / sortie par exercice</dt>
+          <dt>
+            {tr(
+              "Contexte / seed / sortie par exercice",
+              "Context / seed / output per task",
+            )}
+          </dt>
           <dd>
             {record.protocol?.context} / {record.protocol?.seed} /{" "}
             {record.protocol?.max_output_tokens} tokens
@@ -141,7 +173,12 @@ export function BenchmarkResult({ id }) {
         </div>
         {record.protocol?.reasoning_budget > 0 && (
           <div>
-            <dt>Budget de réflexion par exercice</dt>
+            <dt>
+              {tr(
+                "Budget de réflexion par exercice",
+                "Reasoning budget per task",
+              )}
+            </dt>
             <dd>{record.protocol.reasoning_budget} tokens</dd>
           </div>
         )}
@@ -149,12 +186,21 @@ export function BenchmarkResult({ id }) {
       {samples.some((row) => row.cpu_c != null || row.gpu_c != null) ? (
         <figure className="resource-chart">
           <figcaption>
-            Températures pendant l’essai <span>CPU forêt · GPU gris</span>
+            {tr(
+              "Températures pendant l’essai ",
+              "Temperatures during the test ",
+            )}
+            <span>
+              {tr("CPU forêt · GPU gris", "CPU in green · GPU in gray")}
+            </span>
           </figcaption>
           <svg
             viewBox="0 0 780 230"
             role="img"
-            aria-label="Températures réellement échantillonnées pendant cet essai, en degrés Celsius"
+            aria-label={tr(
+              "Températures réellement échantillonnées pendant cet essai, en degrés Celsius",
+              "Temperatures sampled during this test, in degrees Celsius",
+            )}
           >
             <line x1="50" x2="750" y1="200" y2="200" className="chart-grid" />
             <text x="10" y="35">
@@ -170,7 +216,7 @@ export function BenchmarkResult({ id }) {
               className="chart-line chart-secondary"
             />
             <text x="50" y="223">
-              Début
+              {tr("Début", "Start")}
             </text>
             <text x="750" y="223" textAnchor="end">
               {num(duration)} s
@@ -179,43 +225,57 @@ export function BenchmarkResult({ id }) {
         </figure>
       ) : (
         <p>
-          Aucune courbe thermique : aucun capteur exploitable n’a été enregistré
-          pendant cet essai.
+          {tr(
+            "Aucune courbe thermique : aucun capteur exploitable n’a été enregistré pendant cet essai.",
+            "No temperature chart available. No usable sensor readings were recorded during this test.",
+          )}
         </p>
       )}
       <details>
-        <summary>Exercices et réponses vérifiées</summary>
+        <summary>
+          {tr("Exercices et réponses vérifiées", "Tasks and verified answers")}
+        </summary>
         {record.cases?.map((row) => (
           <div className="benchmark-case" key={row.case}>
             <strong>
               {LABELS[row.category] || row.case}
               {row.raw_prompt_tokens
-                ? " · " + row.raw_prompt_tokens + " tokens de texte"
+                ? " · " +
+                  row.raw_prompt_tokens +
+                  tr(" tokens de texte", " output tokens")
                 : ""}{" "}
               ·{" "}
               {row.correct === null
-                ? "Non noté"
+                ? tr("Non noté", "Not scored")
                 : row.correct
-                  ? "Réussi"
-                  : "Non réussi"}
+                  ? tr("Réussi", "Passed")
+                  : tr("Non réussi", "Failed")}
             </strong>
             {row.prompt && <p>{row.prompt}</p>}
-            <pre>{row.answer || "Réponse vide"}</pre>
+            <pre>{row.answer || tr("Réponse vide", "Empty response")}</pre>
             {row.numeric_result === true && !row.correct && (
               <p>
-                Valeur numérique attendue trouvée. La réponse ne respecte pas le
-                format demandé.
+                {tr(
+                  "Valeur numérique attendue trouvée. La réponse ne respecte pas le format demandé.",
+                  "The expected number was found, but the answer did not follow the requested format.",
+                )}
               </p>
             )}
             {row.expected != null && (
               <p>
-                Attendu :{" "}
+                {tr("Attendu :", "Expected")}{" "}
                 {row.expected === "python_square"
-                  ? "Une fonction carre(x) qui renvoie x × x"
+                  ? tr(
+                      "Une fonction carre(x) qui renvoie x × x",
+                      "A function named carre(x) that returns x × x",
+                    )
                   : row.expected === "notice_rubric"
-                    ? "Avis de 12 à 35 mots, fermeture et réouverture aux jours indiqués."
+                    ? tr(
+                        "Avis de 12 à 35 mots, fermeture et réouverture aux jours indiqués.",
+                        "A 12–35 word notice with the specified closing and reopening days.",
+                      )
                     : Array.isArray(row.expected)
-                      ? row.expected.join(" ou ")
+                      ? row.expected.join(tr(" ou ", " or "))
                       : typeof row.expected === "object"
                         ? JSON.stringify(row.expected)
                         : row.expected}
@@ -229,10 +289,10 @@ export function BenchmarkResult({ id }) {
         ))}
       </details>
       <p className="safety-note">
-        Les tests imposent un format exact. Un échec peut venir du format plutôt
-        que du raisonnement. Le code est analysé statiquement et n’est jamais
-        exécuté. Ce petit échantillon ne constitue pas un classement général des
-        modèles.
+        {tr(
+          "Les tests imposent un format exact. Un échec peut venir du format plutôt que du raisonnement. Le code est analysé statiquement et n’est jamais exécuté. Ce petit échantillon ne constitue pas un classement général des modèles.",
+          "Tests expect an exact format. A formatting error can cause an otherwise correct answer to fail. Code is inspected statically and never executed. This small sample does not rank overall model performance.",
+        )}
       </p>
     </section>
   );

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { Marked } from "marked";
 import { mathExtensions } from "./math.js";
 import { documentFormula, wordFormula, linear } from "./documentMath.js";
@@ -63,7 +64,12 @@ function inline(tokens, inherited = {}) {
 
 function blocks(tokens, depth = 0) {
   if (depth > 8)
-    throw new Error("Le document contient des listes trop imbriquées.");
+    throw new Error(
+      tr(
+        "Le document contient des listes trop imbriquées.",
+        "The document contains too many levels of nested lists.",
+      ),
+    );
   return tokens.flatMap((token) => {
     switch (token.type) {
       case "blockMath":
@@ -122,7 +128,10 @@ export function documentModel(title, text, style) {
   text = text.trim();
   if (!title || !text || text.length > 100_000) {
     throw new Error(
-      "Ajoutez un titre et un document de 100 000 caractères maximum.",
+      tr(
+        "Ajoutez un titre et un document de 100 000 caractères maximum.",
+        "Enter a title and a document of up to 100,000 characters.",
+      ),
     );
   }
   const result = blocks(lexer.lexer(text));
@@ -146,7 +155,7 @@ export function docFileName(title, extension) {
     .replace(/[. ]+$/, "");
   const name =
     !stem || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(stem)
-      ? "Document NOMA"
+      ? tr("Document NOMA", "NOMA document")
       : stem;
   return `${name}.${extension}`;
 }
@@ -353,7 +362,12 @@ async function embedMathFont(pdfMake) {
   } else {
     const response = await fetch(url);
     if (!response.ok)
-      throw new Error("Police mathématique locale indisponible.");
+      throw new Error(
+        tr(
+          "Police mathématique locale indisponible.",
+          "Local math font unavailable.",
+        ),
+      );
     bytes = new Uint8Array(await response.arrayBuffer());
   }
   let binary = "";

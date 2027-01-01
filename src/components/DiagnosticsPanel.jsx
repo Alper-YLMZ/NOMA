@@ -1,20 +1,41 @@
+import { tr, locale } from "../lib/i18n.js";
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
-const finishLabels = {
-  model_stop: "Réponse terminée par le modèle",
-  deterministic_tool: "Calcul terminé par l’outil local · aucun modèle utilisé",
-  user_stop: "Arrêt demandé",
-  critical_memory: "Mémoire disponible critique",
-  client_token_limit: "Limite demandée par le client API",
-  engine_or_connection_error: "Erreur du moteur ou de la connexion",
-  client_disconnected: "Interface déconnectée",
-  governor_error: "Contrôle du moteur indisponible",
-  request_failed: "Échec de la demande",
-  previous_session_ended: "Session précédente interrompue",
-  running: "En cours",
-  finished: "Terminée",
-};
+
 export function DiagnosticsPanel({ status, act, selected }) {
+  const finishLabels = {
+    model_stop: tr(
+      "Réponse terminée par le modèle",
+      "Model finished the response",
+    ),
+    deterministic_tool: tr(
+      "Calcul terminé par l’outil local · aucun modèle utilisé",
+      "Local calculation complete · no model used",
+    ),
+    user_stop: tr("Arrêt demandé", "Stop requested"),
+    critical_memory: tr("Mémoire disponible critique", "Critically low memory"),
+    client_token_limit: tr(
+      "Limite demandée par le client API",
+      "API client limit reached",
+    ),
+    engine_or_connection_error: tr(
+      "Erreur du moteur ou de la connexion",
+      "Engine or connection error",
+    ),
+    client_disconnected: tr("Interface déconnectée", "Interface disconnected"),
+    governor_error: tr(
+      "Contrôle du moteur indisponible",
+      "Engine controls unavailable",
+    ),
+    request_failed: tr("Échec de la demande", "Request failed"),
+    previous_session_ended: tr(
+      "Session précédente interrompue",
+      "Previous session interrupted",
+    ),
+    running: tr("En cours", "Running"),
+    finished: tr("Terminée", "Completed"),
+  };
+
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -45,7 +66,13 @@ export function DiagnosticsPanel({ status, act, selected }) {
     const response = await fetch(`/api/generation-log/${id}`, {
       headers: { "X-Noma-Client": "1" },
     });
-    if (!response.ok) throw new Error("Ce journal n’est plus disponible.");
+    if (!response.ok)
+      throw new Error(
+        tr(
+          "Ce journal n’est plus disponible.",
+          "This log is no longer available.",
+        ),
+      );
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
     link.href = url;
@@ -57,16 +84,16 @@ export function DiagnosticsPanel({ status, act, selected }) {
   return (
     <>
       <p>
-        Journaux locaux par réponse : compteurs de tokens du moteur,
-        températures disponibles avec leur date de mesure, RAM, cadence, pauses,
-        reprises et motif de fin. Les fragments réseau ne sont pas assimilés à
-        des tokens.
+        {tr(
+          "Journaux locaux par réponse : compteurs de tokens du moteur, températures disponibles avec leur date de mesure, RAM, cadence, pauses, reprises et motif de fin. Les fragments réseau ne sont pas assimilés à des tokens.",
+          "Local logs show engine token counts, timestamped temperature readings where available, RAM, speed, pauses, resumptions and the reason each response ended. Network chunks are counted separately from tokens.",
+        )}
       </p>
       <p>
-        Le texte de vos messages, le code produit, les clés API et le
-        raisonnement interne ne sont pas recopiés dans ces journaux. Ils
-        contiennent des identifiants de discussion et de matériel. Aucun envoi
-        automatique.
+        {tr(
+          "Le texte de vos messages, le code produit, les clés API et le raisonnement interne ne sont pas recopiés dans ces journaux. Ils contiennent des identifiants de discussion et de matériel. Aucun envoi automatique.",
+          "These logs omit your messages, generated code, API keys and private reasoning. They include chat and device identifiers. Nothing is sent automatically.",
+        )}
       </p>
       <form
         className="thermal-form"
@@ -81,10 +108,13 @@ export function DiagnosticsPanel({ status, act, selected }) {
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
-          Journal détaillé pour les prochaines réponses
+          {tr(
+            "Journal détaillé pour les prochaines réponses",
+            "Record detailed logs for future responses",
+          )}
         </label>
         <label>
-          Conservation (jours)
+          {tr("Conservation (jours)", "Retention (days)")}
           <input
             type="number"
             min="1"
@@ -93,44 +123,49 @@ export function DiagnosticsPanel({ status, act, selected }) {
             onChange={(e) => setDays(Number(e.target.value))}
           />
         </label>
-        <button className="secondary">Enregistrer</button>
+        <button className="secondary">{tr("Enregistrer", "Save")}</button>
       </form>
       <p className="safety-note">
-        Les anciens journaux terminés sont purgés au-delà de cette durée ou de
-        512 Mo. Un capteur est échantillonné moins souvent que les tokens : sa
-        dernière valeur n’est pas une nouvelle mesure à chaque token. Un arrêt
-        brutal de Windows peut laisser un journal partiel.
+        {tr(
+          "Les anciens journaux terminés sont purgés au-delà de cette durée ou de 512 Mo. Un capteur est échantillonné moins souvent que les tokens : sa dernière valeur n’est pas une nouvelle mesure à chaque token. Un arrêt brutal de Windows peut laisser un journal partiel.",
+          "Completed logs are removed after this period or when storage exceeds 512 MB. Sensors update less often than tokens, so readings may repeat. An unexpected Windows shutdown may leave a partial log.",
+        )}
       </p>
       <button
         className="secondary"
         disabled={loading}
         onClick={() => setRevision((n) => n + 1)}
       >
-        {loading ? "Chargement…" : "Actualiser les diagnostics"}
+        {loading
+          ? tr("Chargement…", "Loading…")
+          : tr("Actualiser les diagnostics", "Refresh diagnostics")}
       </button>
       {error && <p role="alert">{error}</p>}
       {!loading && !error && !visible.length && (
         <p>
-          Aucun diagnostic disponible pour cette sélection. Les anciennes
-          réponses ne peuvent pas être instrumentées rétroactivement.
+          {tr(
+            "Aucun diagnostic disponible pour cette sélection. Les anciennes réponses ne peuvent pas être instrumentées rétroactivement.",
+            "No diagnostics for this selection. Logging cannot be added retroactively.",
+          )}
         </p>
       )}
       {visible.map((row) => (
         <section className="diagnostic-row" key={row.id}>
           <strong>
-            {row.model || "Chargement non terminé"} ·{" "}
-            {row.backend?.toUpperCase() || "moteur inconnu"}
+            {row.model || tr("Chargement non terminé", "Loading incomplete")} ·{" "}
+            {row.backend?.toUpperCase() ||
+              tr("moteur inconnu", "unknown engine")}
           </strong>
           <small>
-            {new Date(row.created * 1000).toLocaleString("fr-FR")} ·{" "}
-            {row.stats?.tokens ?? "non mesuré"} tokens
+            {new Date(row.created * 1000).toLocaleString(locale())} ·{" "}
+            {row.stats?.tokens ?? tr("non mesuré", "not measured")} tokens
             {row.stats?.token_count_final
-              ? " (décompte final)"
-              : " (partiel ou indisponible)"}
+              ? tr(" (décompte final)", " (final count)")
+              : tr(" (partiel ou indisponible)", " (partial or unavailable)")}
           </small>
           <dl>
             <div>
-              <dt>Fin</dt>
+              <dt>{tr("Fin", "End")}</dt>
               <dd>
                 {finishLabels[row.stats?.finish_cause || row.state] ||
                   row.stats?.finish_cause ||
@@ -138,27 +173,29 @@ export function DiagnosticsPanel({ status, act, selected }) {
               </dd>
             </div>
             <div>
-              <dt>Durée</dt>
-              <dd>{row.stats?.seconds?.toLocaleString("fr-FR") ?? "—"} s</dd>
+              <dt>{tr("Durée", "Duration")}</dt>
+              <dd>{row.stats?.seconds?.toLocaleString(locale()) ?? "—"} s</dd>
             </div>
             <div>
-              <dt>Pauses / cadence réduite</dt>
+              <dt>
+                {tr("Pauses / cadence réduite", "Pauses / reduced speed")}
+              </dt>
               <dd>
                 {row.stats?.paused_seconds ?? 0} /{" "}
                 {row.stats?.throttled_seconds ?? 0} s
               </dd>
             </div>
             <div>
-              <dt>Fenêtres de contexte</dt>
+              <dt>{tr("Fenêtres de contexte", "Context windows")}</dt>
               <dd>{row.stats?.segments ?? "—"}</dd>
             </div>
           </dl>
           <small>
             {row.journal?.dropped_events
-              ? `${row.journal.dropped_events} événements non enregistrés.`
+              ? `${row.journal.dropped_events} ${tr("événements non enregistrés.", "unrecorded events.")}`
               : ""}
             {row.journal?.error
-              ? `Erreur de journal : ${row.journal.error}`
+              ? `${tr("Erreur de journal :", "Log error ·")} ${row.journal.error}`
               : ""}
           </small>
           <button
@@ -167,8 +204,14 @@ export function DiagnosticsPanel({ status, act, selected }) {
             onClick={() => act(() => download(row.id))}
           >
             {row.available
-              ? "Télécharger le journal compressé"
-              : "Journal désactivé, absent ou expiré"}
+              ? tr(
+                  "Télécharger le journal compressé",
+                  "Download compressed log",
+                )
+              : tr(
+                  "Journal désactivé, absent ou expiré",
+                  "Logging disabled, missing or expired",
+                )}
           </button>
         </section>
       ))}

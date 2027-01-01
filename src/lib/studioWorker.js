@@ -1,3 +1,4 @@
+import { tr, setLocale } from "./i18n.js";
 import {
   newQuickJSWASMModuleFromVariant,
   newVariant,
@@ -13,6 +14,7 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ scene: game.frame(data.keys) });
       return;
     }
+    setLocale(data.language);
     const module = await newQuickJSWASMModuleFromVariant(
       newVariant(variant, {
         wasmLocation: new URL(binary, self.location.href).href,
@@ -36,7 +38,7 @@ self.onmessage = async ({ data }) => {
     self.postMessage({
       done: true,
       success: false,
-      line: error.message || "Erreur d’exécution.",
+      line: error.message || tr("Erreur d’exécution.", "Execution error."),
     });
   }
 };

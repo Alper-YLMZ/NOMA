@@ -1,21 +1,25 @@
-export const THEMES = [
-  ["violet", "Violet NOMA"],
-  ["system", "Suivre Windows"],
-  ["natural", "Forêt"],
-  ["dark", "Soir"],
-  ["latte", "Latte"],
-  ["horizon", "Horizon"],
-  ["twilight", "Crépuscule"],
-  ["iris", "Iris"],
-  ["graphite", "Graphite"],
-  ["aurora", "Aurore"],
-  ["kyoto", "Kyoto"],
-  ["sahara", "Sahara"],
-  ["tropical", "Minuit tropical"],
-  ["lagoon", "Lagon"],
-  ["ember", "Braise"],
-  ["sakura", "Sakura"],
-];
+import { tr } from "./i18n.js";
+export function themeOptions() {
+  return [
+    ["violet", tr("Violet NOMA", "NOMA Violet")],
+    ["system", tr("Suivre Windows", "Use Windows theme")],
+    ["natural", tr("Forêt", "Forest")],
+    ["dark", tr("Soir", "Evening")],
+    ["latte", "Latte"],
+    ["horizon", "Horizon"],
+    ["twilight", tr("Crépuscule", "Twilight")],
+    ["iris", "Iris"],
+    ["graphite", "Graphite"],
+    ["aurora", tr("Aurore", "Dawn")],
+    ["kyoto", "Kyoto"],
+    ["sahara", "Sahara"],
+    ["tropical", tr("Minuit tropical", "Tropical Midnight")],
+    ["lagoon", tr("Lagon", "Lagoon")],
+    ["ember", tr("Braise", "Ember")],
+    ["sakura", "Sakura"],
+  ];
+}
+export const THEMES = themeOptions();
 
 const DARK_THEMES = new Set([
   "dark",
@@ -31,10 +35,16 @@ export function isDarkTheme(theme) {
   return DARK_THEMES.has(theme);
 }
 
+export function preferredTheme(preferences) {
+  if (!preferences?.onboarded) return "violet";
+  return preferences.theme || "violet";
+}
+
 export function resolveTheme(preference, systemDark) {
-  if (preference === "violet") return systemDark ? "violet-night" : "iris";
+  if (preference === "violet" || !THEMES.some(([id]) => id === preference))
+    return systemDark ? "violet-night" : "violet";
   if (preference === "system") return systemDark ? "dark" : "natural";
-  return THEMES.some(([name]) => name === preference) ? preference : "natural";
+  return preference;
 }
 
 export function watchTheme(preference, media, apply) {

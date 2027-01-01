@@ -1,4 +1,21 @@
+import { tr } from "./i18n.js";
 import { api } from "./api.js";
+
+// The local service uses these wire values regardless of the interface language.
+export function terminalStatus(outcome) {
+  switch (outcome) {
+    case "Arrêté":
+      return tr(outcome, "Stopped");
+    case "Terminé":
+      return tr(outcome, "Completed");
+    case "Erreur":
+      return tr(outcome, "Error");
+    case "Autorisé · résultat en attente":
+      return tr(outcome, "Approved · waiting for the result");
+    default:
+      return outcome;
+  }
+}
 
 export async function testSnapshot(snapshot, signal, log, projectId) {
   if (snapshot.native_guest) {
@@ -13,10 +30,10 @@ export async function testSnapshot(snapshot, signal, log, projectId) {
           log(line);
         consumed = state.first + state.lines.length;
         if (state.outcome === "Terminé") return;
-        if (state.outcome) throw new Error(state.outcome);
+        if (state.outcome) throw new Error(terminalStatus(state.outcome));
         await new Promise((resolve) => setTimeout(resolve, 300));
       }
-      throw new Error("Arrêté");
+      throw new Error(tr("Arrêté", "Stopped"));
     } finally {
       if (signal.aborted)
         await api("studio", { action: "terminal-stop", ...body });
@@ -24,7 +41,7 @@ export async function testSnapshot(snapshot, signal, log, projectId) {
   }
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(new Error("Arrêté"));
+      reject(new Error(tr("Arrêté", "Stopped")));
       return;
     }
     const worker = snapshot.build
@@ -34,13 +51,13 @@ export async function testSnapshot(snapshot, signal, log, projectId) {
       : new Worker(new URL("./studioWorker.js", import.meta.url), {
           type: "module",
         });
-    const stop = () => finish(new Error("Arrêté"));
+    const stop = () => finish(new Error(tr("Arrêté", "Stopped")));
     const channel = new BroadcastChannel("noma-studio-permissions");
     channel.onmessage = ({ data }) => {
       if (data === projectId) stop();
     };
     const timer = setTimeout(
-      () => finish(new Error("Délai de test atteint.")),
+      () => finish(new Error(tr("Délai de test atteint.", "Tests timed out."))),
       30000,
     );
     function finish(error, artifact) {
@@ -56,11 +73,17 @@ export async function testSnapshot(snapshot, signal, log, projectId) {
       if (data.line !== undefined) log(data.line);
       if (data.done)
         finish(
-          data.success ? null : new Error(data.line || "Échec des tests"),
+          data.success
+            ? null
+            : new Error(data.line || tr("Échec des tests", "Tests failed")),
           data.artifact,
         );
     };
     worker.onerror = (event) => finish(new Error(event.message));
-    worker.postMessage({ files: snapshot.files, entries: snapshot.entries });
+    worker.postMessage({
+      language: tr("fr", "en"),
+      files: snapshot.files,
+      entries: snapshot.entries,
+    });
   });
 }

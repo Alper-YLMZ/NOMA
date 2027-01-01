@@ -119,18 +119,21 @@ def check_page(files, entry, report):
                    and sum(path.endswith(".html") for path in files) == 1)
     for path, text, start in parser.order + parser.deferred:
         if path != entry and path in seen:
-            report(entry, "duplicate-script", f"{path} est chargé plusieurs fois par {entry}.", warning=True)
+            report(entry, "duplicate-script", f"{path} est chargé plusieurs fois par {entry}.", warning=True,
+                   english=f"{entry} loads {path} more than once.")
             continue
         seen.add(path)
         if static_form:
             for field, offset in form_binding_errors(text,parser.ids):
                 report(path, "form-control", f"#{field} absent de {entry}. Le script lit sa valeur. "
                        f"Créez un champ de saisie avec un libellé et id = '{field}' au chargement du formulaire.",
-                       start+offset, warning=True)
+                       start+offset, warning=True,
+                       english=f"#{field} is missing from {entry}. A script reads its value. Add a labeled input with id = '{field}' when the form loads.")
         # Repeated var/function declarations are permitted in classic scripts.
         for name, kind, line in declarations(text):
             prior = shared.get(name)
             if prior and ({prior[0],kind} & {"let","const","class"}):
                 report(path, "global", f"Conflit de portée pour {name} sur {entry} avec {prior[1]}. "
-                       "Encapsulez le script ou utilisez l’API du premier module.", start+line-1, warning=True)
+                       "Encapsulez le script ou utilisez l’API du premier module.", start+line-1, warning=True,
+                       english=f"Scope conflict for {name} in {entry} with {prior[1]}. Isolate the script or use the first module’s API.")
             shared[name] = (kind,path)

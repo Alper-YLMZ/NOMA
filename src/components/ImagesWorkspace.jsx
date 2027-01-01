@@ -1,3 +1,4 @@
+import { tr } from "../lib/i18n.js";
 import { useState, useEffect } from "react";
 import { ArrowLeft, DownloadSimple, ImageSquare } from "@phosphor-icons/react";
 import { api } from "../lib/api.js";
@@ -73,7 +74,8 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
   return (
     <main className="images-workspace">
       <button className="text-button" onClick={onClose}>
-        <ArrowLeft size={17} /> Retour au chat
+        <ArrowLeft size={17} />
+        {tr(" Retour au chat", " Back to chat")}
       </button>
       <header>
         <ImageSquare size={30} />
@@ -85,23 +87,30 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
         </p>
       )}
       {!state ? (
-        <p role="status">Lecture du profil matériel…</p>
+        <p role="status">
+          {tr("Lecture du profil matériel…", "Reading your hardware profile…")}
+        </p>
       ) : (
         <>
           <div className="images-grid">
             <section>
               <h2>
                 {state.ready
-                  ? "Décrire une scène"
-                  : "Préparer le générateur local"}
+                  ? tr("Décrire une scène", "Describe a scene")
+                  : tr(
+                      "Préparer le générateur local",
+                      "Set up local image generation",
+                    )}
               </h2>
               <p>
                 {state.model} · 512 × 512 pixels · {state.backend.toUpperCase()}
               </p>
               {!ready || !state.eligible ? (
                 <p>
-                  Le générateur demande un calibrage terminé et au moins 16 Go
-                  de RAM installée.
+                  {tr(
+                    "Le générateur demande un calibrage terminé et au moins 16 Go de RAM installée.",
+                    "Image generation requires completed calibration and at least 16 GB of installed RAM.",
+                  )}
                 </p>
               ) : state.ready ? (
                 <form
@@ -111,7 +120,7 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                   }}
                 >
                   <label htmlFor="image-description">
-                    Description de l’image
+                    {tr("Description de l’image", "Image description")}
                   </label>
                   <textarea
                     id="image-description"
@@ -119,7 +128,10 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                     maxLength={1200}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="Une tasse en céramique violette près d’une fenêtre, lumière du matin"
+                    placeholder={tr(
+                      "Une tasse en céramique violette près d’une fenêtre, lumière du matin",
+                      "A purple ceramic cup by a window in the morning light",
+                    )}
                   />
                   <label className="image-adapt">
                     <input
@@ -128,36 +140,54 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                       onChange={(e) => setAdapt(e.target.checked)}
                     />
                     <span>
-                      Adapter la description au générateur
-                      <small>Traduction en anglais avec le modèle local</small>
+                      {tr(
+                        "Adapter la description au générateur",
+                        "Adapt the prompt for the generator",
+                      )}
+                      <small>
+                        {tr(
+                          "Traduction en anglais avec le modèle local",
+                          "Translate into English using the local model",
+                        )}
+                      </small>
                     </span>
                   </label>
                   <small>
-                    {(state.available_bytes / 1024 ** 3).toFixed(1)} Gio de RAM
-                    libre · 9 Gio requis au démarrage
+                    {(state.available_bytes / 1024 ** 3).toFixed(1)}
+                    {tr(
+                      " Gio de RAM libre · 9 Gio requis au démarrage",
+                      " GiB of RAM free · 9 GiB needed to start",
+                    )}
                   </small>
                   <button
                     className="primary"
                     disabled={blocked || !prompt.trim()}
                   >
-                    Générer sur cet ordinateur
+                    {tr(
+                      "Générer sur cet ordinateur",
+                      "Generate on this computer",
+                    )}
                   </button>
                 </form>
               ) : (
                 <>
                   <p>
-                    Cette préparation facultative télécharge environ{" "}
-                    {(state.download_bytes / 1e9).toFixed(2)} Go depuis les
-                    dépôts des modèles et du moteur. Le chat et l’API restent
-                    disponibles pendant le téléchargement. Les descriptions et
-                    les images restent sur votre ordinateur.
+                    {tr(
+                      "Cette préparation facultative télécharge environ",
+                      "This optional setup downloads about",
+                    )}{" "}
+                    {(state.download_bytes / 1e9).toFixed(2)}
+                    {tr(
+                      " Go depuis les dépôts des modèles et du moteur. Le chat et l’API restent disponibles pendant le téléchargement. Les descriptions et les images restent sur votre ordinateur.",
+                      " GB from the model and engine repositories. Chat and the API stay available during the download. Your prompts and images stay on your computer.",
+                    )}
                   </p>
                   <button
                     className="primary"
                     disabled={blocked}
                     onClick={() => submit("prepare")}
                   >
-                    Télécharger et préparer
+                    {tr("Télécharger et préparer", "Download and set up")}
                   </button>
                 </>
               )}
@@ -168,7 +198,10 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                     state.job.action === "prepare" &&
                     state.job.progress != null && (
                       <progress
-                        aria-label="Fichier image en cours"
+                        aria-label={tr(
+                          "Fichier image en cours",
+                          "Image in progress",
+                        )}
                         value={state.job.progress}
                         max={100}
                       />
@@ -178,7 +211,12 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
               )}
               {state.job.adapted && chosen === state.job.image_id && (
                 <details className="image-caption">
-                  <summary>Description transmise au moteur local</summary>
+                  <summary>
+                    {tr(
+                      "Description transmise au moteur local",
+                      "Prompt sent to the local engine",
+                    )}
+                  </summary>
                   <p lang="en">{state.job.adapted}</p>
                 </details>
               )}
@@ -191,27 +229,37 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                     )
                   }
                 >
-                  Interrompre
+                  {tr("Interrompre", "Stop")}
                 </button>
               )}
             </section>
             {image && (
               <figure>
-                <img src={image} alt="Résultat de la génération locale" />
+                <img
+                  src={image}
+                  alt={tr(
+                    "Résultat de la génération locale",
+                    "Locally generated image",
+                  )}
+                />
                 <figcaption>
                   <a
                     className="secondary"
                     href={image}
                     download={"NOMA-" + chosen.slice(0, 8) + ".png"}
                   >
-                    <DownloadSimple size={17} /> Enregistrer le PNG
+                    <DownloadSimple size={17} />
+                    {tr(" Enregistrer le PNG", " Save PNG")}
                   </a>
                   <button
                     className="text-button"
                     onClick={async () => {
                       if (
                         !window.confirm(
-                          "Supprimer cette image de la galerie locale ?",
+                          tr(
+                            "Supprimer cette image de la galerie locale ?",
+                            "Delete this image from the local gallery?",
+                          ),
                         )
                       )
                         return;
@@ -229,7 +277,7 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                       }
                     }}
                   >
-                    Supprimer de la galerie
+                    {tr("Supprimer de la galerie", "Delete from gallery")}
                   </button>
                 </figcaption>
               </figure>
@@ -237,7 +285,7 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
           </div>
           {state.gallery.length > 1 && (
             <label>
-              Images récentes{" "}
+              {tr("Images récentes", "Recent images")}{" "}
               <select
                 value={chosen}
                 onChange={(e) => setSelected(e.target.value)}
@@ -245,7 +293,7 @@ export function ImagesWorkspace({ ready, busy, onClose }) {
                 {state.gallery.map((id, i) => (
                   <option value={id} key={id}>
                     {i === 0
-                      ? "Dernière image"
+                      ? tr("Dernière image", "Latest image")
                       : "Image " + (state.gallery.length - i)}{" "}
                     · {id.slice(0, 8)}
                   </option>

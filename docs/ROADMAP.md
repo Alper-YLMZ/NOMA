@@ -1,8 +1,8 @@
 # Feuille de route
 
-## Préversion 0.8.3
+## Préversion 0.8.5
 
-La nouvelle fenêtre Windows, la sélection du niveau de réflexion, les conversations Studio et le parcours de mise à jour font partie de la préversion. Les prochaines validations prioritaires concernent les écrans de portables, les GPU intégrés et les projets Web générés avec des modèles légers. [Essais et limites](VALIDATION-0.8.3.md)
+NOMA propose le français et l’anglais dès le premier écran de l’installateur. Les prochains essais porteront sur les portables Windows 11, les GPU intégrés, la qualité des réponses en anglais et les projets Web générés avec des modèles légers. [Essais et limites](VALIDATION-0.8.5.md)
 
 ## Mesures de référence de la version 0.6
 

@@ -1,13 +1,14 @@
+import { tr } from "../lib/i18n.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { BrandMark } from "./BrandMark.jsx";
 
-const spaces = [
-  ["chat", "NOMA", "Assistant personnel"],
-  ["studio", "NOMA Studio", "Création et code"],
-];
-
 export function SpaceSwitcher({ studio = false, disabled = false, onSelect }) {
+  const spaces = [
+    ["chat", "NOMA", tr("Assistant personnel", "Personal assistant")],
+    ["studio", "NOMA Studio", tr("Création et code", "Build and code")],
+  ];
+
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
@@ -67,8 +68,10 @@ export function SpaceSwitcher({ studio = false, disabled = false, onSelect }) {
         type="button"
         ref={trigger}
         disabled={disabled}
-        aria-label="Changer d’espace"
-        title={spaces[selected][1] + " · Changer d’espace"}
+        aria-label={tr("Changer d’espace", "Switch workspace")}
+        title={
+          spaces[selected][1] + tr(" · Changer d’espace", " · Switch workspace")
+        }
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
@@ -86,7 +89,7 @@ export function SpaceSwitcher({ studio = false, disabled = false, onSelect }) {
           className="space-options"
           id={menuId}
           role="menu"
-          aria-label="Espaces"
+          aria-label={tr("Espaces", "Workspaces")}
         >
           {spaces.map(([key, label, description], index) => (
             <button

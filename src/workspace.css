@@ -583,6 +583,7 @@ dialog .secondary {
 }
 .settings-facts > div {
   display: grid;
+  align-items: center;
   grid-template-columns: minmax(130px, 0.7fr) minmax(0, 1fr);
   gap: 18px;
   padding: 11px 0;
